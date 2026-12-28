@@ -1,9 +1,10 @@
 import type { Project } from "./types";
+import { read, readwrite } from "./db";
 import { uid } from "./defaults";
 import { projectSchema } from "./project-schema";
 import { forgetUnsaved, readUnsaved, withUnsaved } from "./unsaved";
 
-const DB = "crochet-studio", STORE = "kv", UNREADABLE = "unreadable", LIBRARY = "library";
+const UNREADABLE = "unreadable", LIBRARY = "library";
 /** Where versions with a single project kept it. */
 const LEGACY = "current";
 const projectKey = (id: string) => `project:${id}`;
@@ -19,36 +20,6 @@ export interface StoredWork {
   project: Project | null;
   /** Raw projects that failed validation, set aside so autosave cannot overwrite them. */
   unreadable: unknown[];
-}
-
-function open(): Promise<IDBDatabase> {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-}
-
-/** Runs one transaction and settles only once it is committed or aborted. */
-async function readwrite(run: (store: IDBObjectStore) => void): Promise<void> {
-  const db = await open();
-  try {
-    await new Promise<void>((res, rej) => {
-      const tx = db.transaction(STORE, "readwrite");
-      tx.oncomplete = () => res();
-      // A full disk aborts the transaction without an error event.
-      tx.onabort = () => rej(tx.error ?? new Error("El navegador canceló la operación"));
-      run(tx.objectStore(STORE));
-    });
-  } finally {
-    db.close();
-  }
-}
-
-function read<T>(store: IDBObjectStore, key: string, then: (value: T | undefined) => void) {
-  const request = store.get(key) as IDBRequest<T | undefined>;
-  request.onsuccess = () => then(request.result);
 }
 
 const readLibrary = (store: IDBObjectStore, then: (library: Library) => void) =>
