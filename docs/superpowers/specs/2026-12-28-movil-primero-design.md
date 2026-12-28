@@ -1,6 +1,6 @@
 # Punto a Punto, pensado primero para el celular
 
-Fecha: 2026-12-28. Estado: borrador, pendiente de aprobación.
+Fecha: 2026-12-28. Estado: aprobado por Johnny el 2026-12-28.
 
 Lo marcado **(P)** es una propuesta de quien escribe este documento, no algo que
 Johnny haya pedido o visto. Lo demás lo pidió Johnny o lo aprobó sobre los bocetos.
@@ -153,9 +153,9 @@ abiertos aunque se borre la foto; lo único que no se puede es recalcular.
 - **Con retoques, notas o avance no se recalcula solo.** Cuenta como retoque pintar
   puntos y también cambiar, renombrar, agregar, fusionar o borrar un hilo de la
   paleta. Eso último hoy no se registra: hay que guardarlo con el proyecto. Los
-  proyectos anteriores que ya tienen patrón se tratan como retocados. Aparece "Cambiaste el número de
-  colores. El patrón sigue como estaba", con el botón "Actualizar"; al tocarlo se
-  dice qué se pierde y se pide confirmar. Se puede seguir tejiendo sin actualizar.
+  proyectos anteriores que ya tienen patrón se tratan como retocados. Aparece
+  "Cambiaste el número de colores. El patrón sigue como estaba", con el botón
+  "Actualizar"; al tocarlo se dice qué se pierde y se pide confirmar. Se puede seguir tejiendo sin actualizar.
 - Cambiar un color de la paleta o fusionar dos no recalcula, igual que hoy.
 - Mover el número de colores saca una paleta nueva de la foto. Los demás ajustes
   conservan los hilos que hay, salvo que esté activada la paleta automática. Hoy, con
@@ -179,8 +179,9 @@ Pasos: **Inicio → Vueltas → Color y medida → Tejer**.
 
   **(P)** Al tocar "Vuelta 6 de 11" se abre la lista de vueltas, con agregar,
   duplicar, eliminar y "Ajustar desde aquí hacia afuera".
-Cambiar una vuelta ya tejida hace retroceder el avance, lo avisa y se recupera con
-deshacer, como funciona hoy; no se agrega una confirmación a cada cambio.
+
+  Cambiar una vuelta ya tejida hace retroceder el avance, lo avisa y se recupera con
+  deshacer, como funciona hoy; no se agrega una confirmación a cada cambio.
 
 - **Color y medida.** Color, ancho del punto y alto del punto, con la medida final.
 
