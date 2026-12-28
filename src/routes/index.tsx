@@ -1,19 +1,21 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import { Download, FolderOpen, Moon, Sun, Plus, ChevronRight, Check, Flower2, Layers, WandSparkles, Spool, ShieldCheck, CircleHelp, X } from 'lucide-react';
+import { Download, FolderOpen, Library, Moon, Sun, Plus, ChevronRight, Check, Flower2, Layers, WandSparkles, Spool, ShieldCheck, CircleHelp, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useProject, type SaveStatus } from '@/hooks/use-project';
 import { defaultProject, NEW_PROJECT_NAME } from '@/lib/crochet/defaults';
 import { addImage } from '@/lib/crochet/layers';
-import { downloadUnreadable, importProject, exportProject } from '@/lib/crochet/storage';
+import { downloadUnreadable, importProject, exportProject, type ProjectSummary } from '@/lib/crochet/storage';
+import type { Project } from '@/lib/crochet/types';
 import { MAX_NAME } from '@/lib/crochet/project-schema';
 import { SetupPanel } from '@/components/crochet/SetupPanel';
 import { Composer } from '@/components/crochet/Composer';
 import { Compiler } from '@/components/crochet/Compiler';
 import { Tracker } from '@/components/crochet/Tracker';
 import { ExportPdfButton } from '@/components/crochet/ExportPdfButton';
+import { ProjectsDialog } from '@/components/crochet/ProjectsDialog';
 import { OutdatedNotice } from '@/components/crochet/OutdatedNotice';
 
 export const Route=createFileRoute('/')({
@@ -24,36 +26,51 @@ export const Route=createFileRoute('/')({
 const stages=[{label:'Diseñar',detail:'Lienzo y puntada',icon:Layers},{label:'Compilar',detail:'Patrón y colores',icon:WandSparkles},{label:'Tejer',detail:'Tu progreso',icon:Spool}];
 const saveLabels:Record<SaveStatus,string>={idle:'Local',saving:'Guardando…',saved:'Guardado',error:'No se pudo guardar',blocked:'Sin guardar'};
 function Index(){
-  const {project,update,replace,saved,loaded,unreadable,discardUnreadable}=useProject();
+  const {id,project,update,create,open,flush,saved,loaded,unreadable,discardUnreadable}=useProject();
   const search=Route.useSearch(); const navigate=Route.useNavigate();
   const stage=Math.max(0,Math.min(2,Math.floor(search.phase??0)));
   const setStage=(phase:number)=>{void navigate({search:prev=>({...prev,phase})});};
-  const [dark,setDark]=useState(false),[help,setHelp]=useState(false);
+  const [dark,setDark]=useState(false),[help,setHelp]=useState(false),[library,setLibrary]=useState(false);
   const input=useRef<HTMLInputElement>(null);
   useEffect(()=>{const d=localStorage.getItem('punto-theme')==='dark';setDark(d);document.documentElement.classList.toggle('dark',d);},[]);
   const toggle=()=>{const d=!dark;setDark(d);document.documentElement.classList.toggle('dark',d);localStorage.setItem('punto-theme',d?'dark':'light');};
-  const newProject=()=>{if(!window.confirm('¿Crear un proyecto nuevo? Exporta el actual si quieres conservarlo.'))return;replace({...defaultProject(),name:NEW_PROJECT_NAME,layers:[],pattern:null,palette:[],progress:{mode:'row',step:5,position:0}});setStage(0);toast.success('Proyecto nuevo creado');};
-  const openFile=async(file:File)=>{
-    try{
-      const p=await importProject(file);
-      if(!window.confirm(`¿Reemplazar «${project.name}» por «${p.name}»? Exporta el actual si quieres conservarlo.`))return;
-      replace(p);setStage(0);toast.success('Proyecto importado');
-    }catch{toast.error('El archivo no es un proyecto válido.');}
+  const switching=useRef(false);
+  /** Saves the open project before leaving it; if that fails, asks whether to lose its changes. */
+  const leave=async(next:()=>Promise<void>,failure:string)=>{
+    if(switching.current)return;
+    switching.current=true;
+    try{if(await flush()||window.confirm(`No se pudo guardar «${project.name}». Si sigues, perderás sus últimos cambios. ¿Continuar?`))await next();}
+    catch{toast.error(failure);}
+    finally{switching.current=false;}
   };
+  const newProject=()=>leave(async()=>{
+    await create({...defaultProject(),name:NEW_PROJECT_NAME,layers:[],pattern:null,palette:[],progress:{mode:'row',step:5,position:0}});
+    setStage(0);toast.success('Proyecto nuevo creado');
+  },'No se pudo crear el proyecto. Sigues en el anterior.');
+  const openFile=async(file:File)=>{
+    let p:Project;
+    try{p=await importProject(file);}catch{toast.error('El archivo no es un proyecto válido.');return;}
+    await leave(async()=>{await create(p);setStage(0);toast.success('Proyecto importado');},'No se pudo guardar el proyecto importado. Sigues en el anterior.');
+  };
+  const openSaved=(p:ProjectSummary)=>leave(async()=>{
+    if(await open(p.id))setLibrary(false);
+    else toast.error(`No se pudo abrir «${p.name}».`);
+  },`No se pudo abrir «${p.name}». Inténtalo de nuevo.`);
   const discard=async()=>{
     if(!window.confirm('¿Descartar el proyecto que no se pudo leer? Se borrará de este navegador y no se podrá recuperar.'))return;
     try{await discardUnreadable();}catch{toast.error('No se pudo descartar. Inténtalo de nuevo.');}
   };
   return <div className="app-shell">
     <header className="app-header"><Link to="/" className="brand"><span className="brand-symbol"><Flower2 strokeWidth={1.4}/></span><span>Punto a Punto<small>TU TALLER DE CROCHET</small></span></Link><div className="header-actions"><span className="local-tag"><ShieldCheck/>Solo en tu dispositivo</span><Button variant="ghost" size="icon" title={dark?'Modo claro':'Modo oscuro'} aria-label={dark?'Modo claro':'Modo oscuro'} onClick={toggle}>{dark?<Sun/>:<Moon/>}</Button><Button variant="ghost" size="icon" title="Ayuda" aria-label="Ayuda" onClick={()=>setHelp(true)}><CircleHelp/></Button></div></header>
-    <div className="project-bar"><div className="project-title"><span className="label-xs">MI PROYECTO</span><input aria-label="Nombre del proyecto" maxLength={MAX_NAME} value={project.name} onChange={e=>update(p=>({...p,name:e.target.value}))}/><span className="save-status">{saved==='saved'?<Check/>:<span className="save-dot"/>}{saveLabels[saved]}</span></div><div className="project-actions"><Button variant="ghost" size="sm" onClick={newProject}><Plus/>Nuevo</Button><Button variant="outline" size="sm" onClick={()=>input.current?.click()}><FolderOpen/><span>Importar</span></Button><Button variant="outline" size="sm" onClick={()=>exportProject(project)}><Download/><span>Exportar proyecto</span></Button><ExportPdfButton project={project}/><input type="file" ref={input} accept=".json,application/json" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;const field=e.target;await openFile(f);field.value='';}}/></div></div>
-    {unreadable.length>0&&<div className="work-alert" role="alert"><p><strong>El proyecto guardado no se pudo leer.</strong> Lo apartamos para no sobrescribirlo. Descarga una copia antes de descartarlo.</p><div><Button variant="outline" size="sm" onClick={()=>downloadUnreadable(unreadable)}>Descargar copia</Button><Button variant="ghost" size="sm" onClick={()=>void discard()}>Descartar</Button></div></div>}
+    <div className="project-bar"><div className="project-title"><span className="label-xs">MI PROYECTO</span><input aria-label="Nombre del proyecto" maxLength={MAX_NAME} value={project.name} onChange={e=>update(p=>({...p,name:e.target.value}))}/><span className="save-status">{saved==='saved'?<Check/>:<span className="save-dot"/>}{saveLabels[saved]}</span></div><div className="project-actions"><Button variant="ghost" size="sm" disabled={!loaded} onClick={()=>void newProject()}><Plus/>Nuevo</Button><Button variant="outline" size="sm" disabled={!loaded} onClick={()=>setLibrary(true)}><Library/><span>Mis proyectos</span></Button><Button variant="outline" size="sm" disabled={!loaded} onClick={()=>input.current?.click()}><FolderOpen/><span>Importar</span></Button><Button variant="outline" size="sm" onClick={()=>exportProject(project)}><Download/><span>Exportar proyecto</span></Button><ExportPdfButton project={project}/><input type="file" ref={input} accept=".json,application/json" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;const field=e.target;await openFile(f);field.value='';}}/></div></div>
+    {unreadable.length>0&&<div className="work-alert" role="alert"><p><strong>Un proyecto guardado no se pudo leer.</strong> Lo apartamos para no sobrescribirlo. Descarga una copia antes de descartarlo.</p><div><Button variant="outline" size="sm" onClick={()=>downloadUnreadable(unreadable)}>Descargar copia</Button><Button variant="ghost" size="sm" onClick={()=>void discard()}>Descartar</Button></div></div>}
     {saved==='blocked'&&<div className="work-alert" role="alert"><p><strong>Tus cambios no se están guardando.</strong> No pudimos abrir el almacenamiento de este navegador. Exporta el proyecto antes de cerrar y recarga la página para volver a intentarlo.</p></div>}
     <nav className="workflow-nav" aria-label="Fases del proyecto">{stages.map((s,i)=><Button key={s.label} variant="ghost" className={`workflow-step ${stage===i?'active':''}`} onClick={()=>setStage(i)} aria-current={stage===i?'step':undefined}><span className="step-number">{i+1}</span><span><strong>{s.label}</strong><small>{s.detail}</small></span>{i<2&&<ChevronRight className="step-chevron"/>}</Button>)}<span className="workflow-caption">Una imagen. Muchos puntos. Algo tuyo.</span></nav>
     {loaded&&stage===1&&<OutdatedNotice project={project}/>}
     {loaded&&stage===2&&<OutdatedNotice project={project} onCompile={()=>setStage(1)}/>}
-    <main className="studio-main" key={dark?'dark':'light'}>{!loaded?<div className="loading-project">Abriendo tu taller…</div>:stage===0?<div className="design-layout"><aside className="studio-sidebar design-settings"><SetupPanel settings={project.settings} onChange={s=>update(p=>({...p,settings:s}))}/><div className="design-note"><Flower2/><strong>Cada punto, una posibilidad.</strong><span>{project.settings.cols} × {project.settings.rows} · {project.settings.cols*project.settings.rows} puntos</span></div><Button className="w-full" onClick={()=>setStage(1)}><WandSparkles/>Continuar a compilar<ChevronRight/></Button></aside><Composer settings={project.settings} layers={project.layers} background={project.compile.background} onLayers={fn=>update(p=>({...p,layers:fn(p.layers)}))} onAddImage={layer=>update(p=>addImage(p,layer))}/></div>:stage===1?<Compiler project={project} update={update}/>:<Tracker project={project} update={update}/>}</main>
+    <main className="studio-main" key={`${id}-${dark?'dark':'light'}`}>{!loaded?<div className="loading-project">Abriendo tu taller…</div>:stage===0?<div className="design-layout"><aside className="studio-sidebar design-settings"><SetupPanel settings={project.settings} onChange={s=>update(p=>({...p,settings:s}))}/><div className="design-note"><Flower2/><strong>Cada punto, una posibilidad.</strong><span>{project.settings.cols} × {project.settings.rows} · {project.settings.cols*project.settings.rows} puntos</span></div><Button className="w-full" onClick={()=>setStage(1)}><WandSparkles/>Continuar a compilar<ChevronRight/></Button></aside><Composer settings={project.settings} layers={project.layers} background={project.compile.background} onLayers={fn=>update(p=>({...p,layers:fn(p.layers)}))} onAddImage={layer=>update(p=>addImage(p,layer))}/></div>:stage===1?<Compiler project={project} update={update}/>:<Tracker project={project} update={update}/>}</main>
     <footer className="app-footer"><span><ShieldCheck/>Tus imágenes y tu progreso se quedan contigo.</span><span>Hecho para crear, punto a punto.<Flower2/></span></footer>
-    <Dialog open={help} onOpenChange={setHelp}><DialogContent><DialogHeader><DialogTitle>Tu taller, punto a punto</DialogTitle><DialogDescription>Todo tu proyecto se guarda automáticamente en este navegador.</DialogDescription></DialogHeader><div className="help-content"><p><b>Diseñar.</b> Sube imágenes y arrástralas sobre el lienzo. Selecciona una capa para recortarla o transformarla. Usa la rueda para acercarte y arrastra el fondo para mover la vista.</p><p><b>Compilar.</b> Ajusta la imagen y compila el patrón. El pincel, el borrador, el bote y el cuentagotas te permiten retocar los puntos.</p><p><b>Tejer.</b> Avanza por filas, columnas o grupos. Las flechas y la barra espaciadora también avanzan el tejido.</p><p><b>Lleva tu proyecto.</b> Exporta un archivo JSON para conservar otra copia o retomarlo en otro dispositivo.</p><p><b>Imprime tu patrón.</b> Descárgalo en PDF con el gráfico, los hilos y las instrucciones escritas para tejer sin la app.</p></div></DialogContent></Dialog>
+    <ProjectsDialog open={library} onOpenChange={setLibrary} currentId={id} flush={flush} onOpenProject={openSaved}/>
+    <Dialog open={help} onOpenChange={setHelp}><DialogContent><DialogHeader><DialogTitle>Tu taller, punto a punto</DialogTitle><DialogDescription>Tus proyectos se guardan automáticamente en este navegador.</DialogDescription></DialogHeader><div className="help-content"><p><b>Diseñar.</b> Sube imágenes y arrástralas sobre el lienzo. Selecciona una capa para recortarla o transformarla. Usa la rueda para acercarte y arrastra el fondo para mover la vista.</p><p><b>Compilar.</b> Ajusta la imagen y compila el patrón. El pincel, el borrador, el bote y el cuentagotas te permiten retocar los puntos.</p><p><b>Tejer.</b> Avanza por filas, columnas o grupos. Las flechas y la barra espaciadora también avanzan el tejido.</p><p><b>Mis proyectos.</b> Empieza o importa otro patrón sin perder el actual y vuelve a cualquiera cuando quieras.</p><p><b>Lleva tu proyecto.</b> Exporta un archivo JSON para conservar otra copia o retomarlo en otro dispositivo.</p><p><b>Imprime tu patrón.</b> Descárgalo en PDF con el gráfico, los hilos y las instrucciones escritas para tejer sin la app.</p></div></DialogContent></Dialog>
   </div>;
 }

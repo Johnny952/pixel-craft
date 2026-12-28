@@ -3,6 +3,7 @@ import { afterEach,beforeEach,describe,expect,it,vi } from 'vitest';
 import { installFakeIndexedDB } from '@/test/fake-indexeddb';
 import { defaultProject } from '@/lib/crochet/defaults';
 import type { Project } from '@/lib/crochet/types';
+import { listProjects,saveProject } from '@/lib/crochet/storage';
 import { useProject } from './use-project';
 
 let db: ReturnType<typeof installFakeIndexedDB>;
@@ -12,38 +13,40 @@ afterEach(()=>{cleanup();vi.useRealTimers();localStorage.clear();});
 const wait=(ms=0)=>act(()=>vi.advanceTimersByTimeAsync(ms));
 const start=async()=>{const h=renderHook(()=>useProject());await wait();return h;};
 const named=(name:string):Project=>({...defaultProject(),name});
-const stored=()=>(db.read('current') as Project|undefined)?.name;
+const seed=(id:string,p:Project)=>saveProject(id,p);
+const projectOf=(id:string)=>db.read(`project:${id}`) as Project|undefined;
+const stored=(id:string)=>projectOf(id)?.name;
 
 describe('useProject',()=>{
   it('saves a change after a pause',async()=>{
     const {result}=await start();act(()=>result.current.update(p=>({...p,name:'Manta'})));
     expect(result.current.saved).toBe('saving');await wait(600);
-    expect(stored()).toBe('Manta');expect(result.current.saved).toBe('saved');
+    expect(stored(result.current.id)).toBe('Manta');expect(result.current.saved).toBe('saved');
   });
   it('an idle tab does not overwrite newer work from another tab',async()=>{
-    db.seed('current',named('Viejo'));const {result}=await start();expect(result.current.saved).toBe('saved');
-    db.seed('current',named('Nuevo'));await wait(1000);
+    await seed('a',named('Viejo'));const {result}=await start();expect(result.current.saved).toBe('saved');
+    await seed('a',named('Nuevo'));await wait(1000);
     window.dispatchEvent(new Event('pagehide'));await wait();
-    expect(stored()).toBe('Nuevo');
+    expect(stored('a')).toBe('Nuevo');
   });
   it('leaving the page saves a change that was still waiting',async()=>{
     const {result}=await start();act(()=>result.current.update(p=>({...p,name:'Prisa'})));
     window.dispatchEvent(new Event('pagehide'));await wait();
-    expect(stored()).toBe('Prisa');
+    expect(stored(result.current.id)).toBe('Prisa');
   });
   it('says so when saving fails, and saves on the next change',async()=>{
     const {result}=await start();db.fail.commit=true;
     act(()=>result.current.update(p=>({...p,name:'A'})));await wait(600);
     expect(result.current.saved).toBe('error');
     db.fail.commit=false;act(()=>result.current.update(p=>({...p,name:'B'})));await wait(600);
-    expect(result.current.saved).toBe('saved');expect(stored()).toBe('B');
+    expect(result.current.saved).toBe('saved');expect(stored(result.current.id)).toBe('B');
   });
   it('never writes over a project it failed to read',async()=>{
-    db.seed('current',named('Intacto'));db.fail.read=true;const {result}=await start();
+    await seed('a',named('Intacto'));db.fail.read=true;const {result}=await start();
     expect(result.current.loaded).toBe(true);expect(result.current.saved).toBe('blocked');
     db.fail.read=false;act(()=>result.current.update(p=>({...p,name:'Encima'})));await wait(600);
     window.dispatchEvent(new Event('pagehide'));await wait();
-    expect(stored()).toBe('Intacto');expect(result.current.saved).toBe('blocked');
+    expect(stored('a')).toBe('Intacto');expect(result.current.saved).toBe('blocked');
   });
   it('offers the unreadable copy until it is discarded',async()=>{
     db.seed('current',{roto:true});const {result}=await start();
@@ -52,8 +55,58 @@ describe('useProject',()=>{
     expect(result.current.unreadable).toEqual([]);expect(db.read('unreadable')).toBeUndefined();
   });
   it('stores the one-time palette migration',async()=>{
-    localStorage.clear();const p=named('Antiguo');db.seed('current',{...p,compile:{...p.compile,autoPalette:true}});
+    localStorage.clear();const p=named('Antiguo');await seed('a',{...p,compile:{...p.compile,autoPalette:true}});
     await start();await wait(600);
-    expect((db.read('current') as Project).compile.autoPalette).toBe(false);
+    expect(projectOf('a')?.compile.autoPalette).toBe(false);
+  });
+});
+
+describe('several projects',()=>{
+  it('a new project is stored apart and is the one that opens next time',async()=>{
+    await seed('a',named('Manta'));const {result,unmount}=await start();
+    await act(()=>result.current.create(named('Gorro')));
+    expect(result.current.project.name).toBe('Gorro');expect(result.current.saved).toBe('saved');
+    expect(stored('a')).toBe('Manta');expect(stored(result.current.id)).toBe('Gorro');
+    unmount();expect((await start()).result.current.project.name).toBe('Gorro');
+  });
+  it('opening another project first saves what was pending, each in its place',async()=>{
+    await seed('a',named('Manta'));await seed('b',named('Gorro'));const {result}=await start();
+    act(()=>result.current.update(p=>({...p,name:'Manta azul'})));
+    let opened;await act(async()=>{opened=await result.current.open('b');});await wait(1000);
+    expect(opened).toBe(true);expect(result.current.id).toBe('b');expect(result.current.project.name).toBe('Gorro');
+    expect(stored('a')).toBe('Manta azul');expect(stored('b')).toBe('Gorro');
+  });
+  it('ignores a change that arrives late from the previous project',async()=>{
+    await seed('a',named('Manta'));await seed('b',named('Gorro'));const {result}=await start();
+    const late=result.current.update;await act(async()=>{await result.current.open('b');});
+    act(()=>late(p=>({...p,name:'Tarde'})));await wait(600);
+    expect(result.current.project.name).toBe('Gorro');expect(stored('b')).toBe('Gorro');
+  });
+  it('stays in the project when the other one cannot be read, and offers its copy',async()=>{
+    await seed('a',named('Manta'));await seed('b',named('Gorro'));const {result}=await start();
+    db.seed('project:b',{roto:true});
+    let opened;await act(async()=>{opened=await result.current.open('b');});
+    expect(opened).toBe(false);expect(result.current.id).toBe('a');expect(result.current.unreadable).toEqual([{roto:true}]);
+  });
+  it('stays in the project when the new one cannot be stored',async()=>{
+    await seed('a',named('Manta'));const {result}=await start();db.fail.commit=true;
+    await act(async()=>{await expect(result.current.create(named('Gorro'))).rejects.toThrow('disk full');});
+    expect(result.current.id).toBe('a');expect(result.current.project.name).toBe('Manta');
+  });
+  it('flush tells whether everything is saved',async()=>{
+    const {result}=await start();const flush=()=>act(()=>result.current.flush());
+    expect(await flush()).toBe(true);
+    act(()=>result.current.update(p=>({...p,name:'A'})));db.fail.commit=true;expect(await flush()).toBe(false);
+    db.fail.commit=false;expect(await flush()).toBe(true);expect(stored(result.current.id)).toBe('A');
+  });
+  it('without storage, a new project still opens and is not claimed as saved',async()=>{
+    db.fail.open=true;const {result}=await start();
+    await act(()=>result.current.create(named('Gorro')));
+    expect(result.current.project.name).toBe('Gorro');expect(result.current.saved).toBe('blocked');
+    act(()=>result.current.update(p=>({...p,name:'Gorro 2'})));
+    let ok;await act(async()=>{ok=await result.current.flush();});expect(ok).toBe(false);
+  });
+  it('the untouched example is not listed',async()=>{
+    await start();await wait(1000);expect(await listProjects()).toEqual([]);
   });
 });

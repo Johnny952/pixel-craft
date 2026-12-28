@@ -31,7 +31,7 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | Recompilar | Conserva el progreso si el tamaño no cambia; si se van a perder progreso o puntos retocados, pregunta antes |
 | Retocar puntos mientras se compila | Se conserva el retoque y se descarta esa compilación, con aviso |
 | "Ir a fila" | Solo se mueve al confirmar un número (Intro o salir del campo) |
-| Importar | Pregunta antes de reemplazar el proyecto actual |
+| Importar | Añade el archivo como otro proyecto; el actual se conserva |
 | Pestaña antigua sin cambios | Ya no sobrescribe al ocultarse lo que guardó otra pestaña |
 | Subir una foto sobre la demo sin tocar | La foto sustituye a la demo y la primera compilación toma los colores de la foto. Si la demo tiene progreso, puntos o colores cambiados, u otras capas, la foto se añade y no se toca nada |
 | Renombrar o recolorear un hilo | Se conserva el historial de deshacer; quitar, fusionar o añadir hilos lo borra |
@@ -66,11 +66,23 @@ Límites del PDF:
 - Un patrón muy grande ocupa muchas hojas y bloquea la página un momento: con 800 × 800 puntos fueron 687 hojas y unos 2 segundos.
 - No incluye el progreso ni una estimación de lana.
 
+## Varios proyectos (cambio hecho)
+
+- "Mis proyectos" lista lo guardado en el navegador (nombre, medida y fecha del último cambio) y permite abrir o eliminar.
+- "Nuevo" e "Importar" añaden un proyecto; ya no reemplazan el actual.
+- Antes de cambiar se guarda lo pendiente. Si no se puede, la app pregunta antes de perder esos cambios.
+- Al recargar se abre el último proyecto abierto. El proyecto guardado por la versión anterior pasa a la lista sin hacer nada.
+- Eliminar pide confirmación y es definitivo. El proyecto abierto no se puede eliminar: hay que abrir otro antes.
+- El ejemplo inicial no aparece en la lista hasta que se modifica.
+- Cada proyecto se guarda bajo su propia clave, así que dos pestañas con proyectos distintos no se pisan.
+
+Código: `src/lib/crochet/storage.ts`, `src/hooks/use-project.ts` y `src/components/crochet/ProjectsDialog.tsx`.
+
 ## Concepto
 
 **A favor:** seguimiento punto por punto con zigzag y esquina de inicio, proceso en el dispositivo y compilación en un worker.
 
-**Carencias:** un solo proyecto a la vez, y filet y mosaico solo duplican la resolución (no aplican la técnica real).
+**Carencias:** filet y mosaico solo duplican la resolución (no aplican la técnica real).
 
 ## Errores comprobados
 
@@ -124,7 +136,7 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 ## Propuestas, en orden recomendado
 
 1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas y avisar entre pestañas.
-2. **Patrón y biblioteca.** Exportar a PDF, hecho. Faltan: exportar a PNG; varios proyectos; tamaño en cm y estimación de lana; elegir entre foto propia y demo al empezar.
+2. **Patrón y biblioteca.** Exportar a PDF y varios proyectos, hecho. Faltan: exportar a PNG; tamaño en cm y estimación de lana; elegir entre foto propia y demo al empezar.
 3. **Tejer con comodidad.** Uso sin conexión (PWA), pantalla siempre encendida, notas y marcas por fila, temporizador, números de fila y columna, limpieza de puntos sueltos.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 
