@@ -1,31 +1,26 @@
-# Etapa 1: Build
-FROM node:20-alpine AS builder
-
+# Etapa 1: build
+FROM oven/bun:1.3.12-alpine AS builder
 WORKDIR /app
 
-# Copiar archivos de dependencias
-COPY package*.json ./
+COPY package.json bun.lock bunfig.toml ./
+RUN bun install --frozen-lockfile
 
-# Instalar dependencias
-RUN npm ci
-
-# Copiar el resto del código
 COPY . .
+# Por defecto el build apunta a Cloudflare; aquí generamos un servidor Node.
+ENV NITRO_PRESET=node-server
+RUN bun run build
 
-# Build de producción
-RUN npm run build
+# Etapa 2: producción (.output ya incluye las dependencias necesarias)
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=80
 
-# Etapa 2: Producción
-FROM nginx:alpine
+COPY --from=builder /app/.output ./.output
 
-# Copiar archivos build desde la etapa anterior
-COPY --from=builder /app/dist /usr/share/nginx/html
-
-# Copiar configuración personalizada de nginx (opcional pero recomendado para SPAs)
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-
-# Exponer puerto 80
+USER node
 EXPOSE 80
 
-# Comando para iniciar nginx
-CMD ["nginx", "-g", "daemon off;"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/" || exit 1
+
+CMD ["node", ".output/server/index.mjs"]

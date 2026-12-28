@@ -1,0 +1,39 @@
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Download, FolderOpen, Moon, Sun, Plus, ChevronRight, Check, Flower2, Layers, WandSparkles, Spool, ShieldCheck, CircleHelp, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { useProject } from '@/hooks/use-project';
+import { defaultProject } from '@/lib/crochet/defaults';
+import { importProject, exportProject } from '@/lib/crochet/storage';
+import { SetupPanel } from '@/components/crochet/SetupPanel';
+import { Composer } from '@/components/crochet/Composer';
+import { Compiler } from '@/components/crochet/Compiler';
+import { Tracker } from '@/components/crochet/Tracker';
+
+export const Route=createFileRoute('/')({
+  validateSearch: (search: Record<string, unknown>): { phase?: number } => typeof search['phase']==='number'&&Number.isFinite(search['phase'])?{phase:search['phase']}:{},
+  head:()=>({meta:[{title:'Punto a Punto — Tu taller de crochet'},{name:'description',content:'Transforma tus imágenes en patrones de crochet, personaliza tus hilos y sigue tu tejido punto a punto. Todo queda en tu dispositivo.'},{property:'og:title',content:'Punto a Punto — Tu taller de crochet'},{property:'og:description',content:'Diseña, compila y teje patrones de crochet con tus imágenes y colores.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}),
+  component:Index,
+});
+const stages=[{label:'Diseñar',detail:'Lienzo y puntada',icon:Layers},{label:'Compilar',detail:'Patrón y colores',icon:WandSparkles},{label:'Tejer',detail:'Tu progreso',icon:Spool}];
+function Index(){
+  const {project,update,replace,saved,loaded}=useProject();
+  const search=Route.useSearch(); const navigate=Route.useNavigate();
+  const stage=Math.max(0,Math.min(2,Math.floor(search.phase??0)));
+  const setStage=(phase:number)=>{void navigate({search:prev=>({...prev,phase})});};
+  const [dark,setDark]=useState(false),[help,setHelp]=useState(false);
+  const input=useRef<HTMLInputElement>(null);
+  useEffect(()=>{const d=localStorage.getItem('punto-theme')==='dark';setDark(d);document.documentElement.classList.toggle('dark',d);},[]);
+  const toggle=()=>{const d=!dark;setDark(d);document.documentElement.classList.toggle('dark',d);localStorage.setItem('punto-theme',d?'dark':'light');};
+  const newProject=()=>{if(!window.confirm('¿Crear un proyecto nuevo? Exporta el actual si quieres conservarlo.'))return;replace({...defaultProject(),name:'Mi nuevo patrón',layers:[],pattern:null,palette:[],progress:{mode:'row',step:5,position:0}});setStage(0);toast.success('Proyecto nuevo creado');};
+  return <div className="app-shell">
+    <header className="app-header"><Link to="/" className="brand"><span className="brand-symbol"><Flower2 strokeWidth={1.4}/></span><span>Punto a Punto<small>TU TALLER DE CROCHET</small></span></Link><div className="header-actions"><span className="local-tag"><ShieldCheck/>Solo en tu dispositivo</span><Button variant="ghost" size="icon" title={dark?'Modo claro':'Modo oscuro'} aria-label={dark?'Modo claro':'Modo oscuro'} onClick={toggle}>{dark?<Sun/>:<Moon/>}</Button><Button variant="ghost" size="icon" title="Ayuda" aria-label="Ayuda" onClick={()=>setHelp(true)}><CircleHelp/></Button></div></header>
+    <div className="project-bar"><div className="project-title"><span className="label-xs">MI PROYECTO</span><input aria-label="Nombre del proyecto" value={project.name} onChange={e=>update(p=>({...p,name:e.target.value}))}/><span className="save-status">{saved==='saved'?<Check/>:<span className="save-dot"/>}{saved==='saved'?'Guardado':saved==='saving'?'Guardando…':'Local'}</span></div><div className="project-actions"><Button variant="ghost" size="sm" onClick={newProject}><Plus/>Nuevo</Button><Button variant="outline" size="sm" onClick={()=>input.current?.click()}><FolderOpen/><span>Importar</span></Button><Button variant="outline" size="sm" onClick={()=>exportProject(project)}><Download/><span>Exportar proyecto</span></Button><input type="file" ref={input} accept=".json,application/json" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const p=await importProject(f);replace(p);setStage(0);toast.success('Proyecto importado');}catch{toast.error('El archivo no es un proyecto válido.');}e.target.value='';}}/></div></div>
+    <nav className="workflow-nav" aria-label="Fases del proyecto">{stages.map((s,i)=><Button key={s.label} variant="ghost" className={`workflow-step ${stage===i?'active':''}`} onClick={()=>setStage(i)} aria-current={stage===i?'step':undefined}><span className="step-number">{i+1}</span><span><strong>{s.label}</strong><small>{s.detail}</small></span>{i<2&&<ChevronRight className="step-chevron"/>}</Button>)}<span className="workflow-caption">Una imagen. Muchos puntos. Algo tuyo.</span></nav>
+    <main className="studio-main" key={dark?'dark':'light'}>{!loaded?<div className="loading-project">Abriendo tu taller…</div>:stage===0?<div className="design-layout"><aside className="studio-sidebar design-settings"><SetupPanel settings={project.settings} onChange={s=>update(p=>({...p,settings:s}))}/><div className="design-note"><Flower2/><strong>Cada punto, una posibilidad.</strong><span>{project.settings.cols} × {project.settings.rows} · {project.settings.cols*project.settings.rows} puntos</span></div><Button className="w-full" onClick={()=>setStage(1)}><WandSparkles/>Continuar a compilar<ChevronRight/></Button></aside><Composer settings={project.settings} layers={project.layers} background={project.compile.background} onLayers={fn=>update(p=>({...p,layers:fn(p.layers)}))}/></div>:stage===1?<Compiler project={project} update={update}/>:<Tracker project={project} update={update}/>}</main>
+    <footer className="app-footer"><span><ShieldCheck/>Tus imágenes y tu progreso se quedan contigo.</span><span>Hecho para crear, punto a punto.<Flower2/></span></footer>
+    <Dialog open={help} onOpenChange={setHelp}><DialogContent><DialogHeader><DialogTitle>Tu taller, punto a punto</DialogTitle><DialogDescription>Todo tu proyecto se guarda automáticamente en este navegador.</DialogDescription></DialogHeader><div className="help-content"><p><b>Diseñar.</b> Sube imágenes y arrástralas sobre el lienzo. Selecciona una capa para recortarla o transformarla. Usa la rueda para acercarte y arrastra el fondo para mover la vista.</p><p><b>Compilar.</b> Ajusta la imagen y compila el patrón. El pincel, el borrador, el bote y el cuentagotas te permiten retocar los puntos.</p><p><b>Tejer.</b> Avanza por filas, columnas o grupos. Las flechas y la barra espaciadora también avanzan el tejido.</p><p><b>Lleva tu proyecto.</b> Exporta un archivo JSON para conservar otra copia o retomarlo en otro dispositivo.</p></div></DialogContent></Dialog>
+  </div>;
+}

@@ -1,0 +1,71 @@
+export type StitchId = "sc" | "hdc" | "dc" | "c2c" | "filet" | "mosaic" | "custom";
+export type ReadingMode = "zigzag" | "linear" | "diagonal";
+export type Corner = "bl" | "br" | "tl" | "tr";
+
+export interface Settings {
+  cols: number;
+  rows: number;
+  stitch: StitchId;
+  gaugeStitches: number; // stitches per 10cm (custom)
+  gaugeRows: number; // rows per 10cm (custom)
+  reading: ReadingMode;
+  start: Corner;
+}
+
+export interface Crop { x: number; y: number; w: number; h: number } // fractions 0..1
+
+export interface Layer {
+  id: string;
+  name: string;
+  src: string; // data URL
+  naturalW: number;
+  naturalH: number;
+  x: number; // center, world px
+  y: number;
+  scale: number; // world px per source px
+  rotation: number; // degrees
+  flipX: boolean;
+  flipY: boolean;
+  opacity: number;
+  crop: Crop;
+  visible: boolean;
+}
+
+export interface PaletteColor { id: string; hex: string; name: string }
+
+export type Resample = "nearest" | "bilinear" | "lanczos" | "area";
+export type Quantizer = "kmeans" | "median";
+export type Dither = "none" | "fs" | "ordered";
+
+export interface CompileOptions {
+  brightness: number; // -100..100
+  contrast: number; // -100..100
+  saturation: number; // -100..100
+  sharpen: number; // 0..200 (%)
+  smoothing: number; // 0..10 bilateral strength
+  posterize: number; // 0 = off, else levels 2..16
+  resample: Resample;
+  colors: number; // 2..32
+  quantizer: Quantizer;
+  autoPalette: boolean;
+  dither: Dither;
+  ditherStrength: number; // 0..100
+  background: string; // hex fill for empty areas
+}
+
+export interface Pattern { cols: number; rows: number; cells: number[] } // palette index, -1 = empty
+
+export type AdvanceMode = "row" | "col" | "stitch";
+
+export interface Progress { mode: AdvanceMode; step: number; position: number }
+
+export interface Project {
+  version: 1;
+  name: string;
+  settings: Settings;
+  layers: Layer[];
+  compile: CompileOptions;
+  palette: PaletteColor[];
+  pattern: Pattern | null;
+  progress: Progress;
+}
