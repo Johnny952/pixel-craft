@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Project } from "@/lib/crochet/types";
 import { defaultProject, uid } from "@/lib/crochet/defaults";
 import { discardUnreadable as deleteUnreadable, loadProject, openProject, saveProject } from "@/lib/crochet/storage";
+import { keepUnsaved } from "@/lib/crochet/unsaved";
 
 export type Updater = (fn: (p: Project) => Project) => void;
 
@@ -79,11 +80,16 @@ export function useProject() {
   useEffect(()=>{
     if(!writable)return;
     // Only unsaved work: an idle tab must not overwrite what another tab saved later.
-    const leave=()=>void flush();
+    const leave=()=>{
+      const was=persisted.current, now=latest.current;
+      // The save below may not finish if the page is closing. A project never stored has nothing to add this to.
+      if(now!==was&&now.id===was.id&&was!==blank)keepUnsaved(now.id,was.project,now.project);
+      void flush();
+    };
     const hidden=()=>{if(document.visibilityState==="hidden")leave();};
     window.addEventListener("pagehide",leave);document.addEventListener("visibilitychange",hidden);
     return()=>{window.removeEventListener("pagehide",leave);document.removeEventListener("visibilitychange",hidden);};
-  },[writable,flush]);
+  },[writable,flush,blank]);
 
   const discardUnreadable = useCallback(async () => { await deleteUnreadable(); setUnreadable([]); }, []);
   const show = useCallback((next: Doc) => {

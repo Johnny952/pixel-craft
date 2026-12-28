@@ -219,7 +219,15 @@ En *Tejer*, "Empezar" y "Pausar" miden el tiempo dedicado a cada proyecto. Empie
 - No cuenta con la app oculta (otra pestaña, otra app o la pantalla apagada) ni con el equipo suspendido. Al volver, sigue solo.
 - El tiempo dedicado al ejemplo no pasa al proyecto propio cuando la primera foto lo sustituye.
 
-**Límites:** si se olvida pausar con la app a la vista, sigue contando. Salir de *Tejer*, recargar o cambiar entre tema claro y oscuro lo pausa. Al recargar, cerrar o cambiar de proyecto sin pausar se pueden perder hasta 30 segundos: el tiempo se guarda cada 30 segundos, al pausar y al ocultar la app, pero el navegador no espera a que termine un guardado iniciado al cerrar. Por lo mismo, un avance hecho menos de 0,6 segundos antes de recargar también se puede perder; esto ya ocurría antes del temporizador.
+**Límites:** si se olvida pausar con la app a la vista, sigue contando. Salir de *Tejer*, recargar o cambiar entre tema claro y oscuro lo pausa. Al cambiar de proyecto sin pausar se pueden perder hasta 30 segundos.
+
+## Avance que se perdía al recargar (corregido)
+
+Los cambios se guardan 0,6 segundos después de hacerlos, y el navegador no espera a que termine un guardado iniciado al cerrar. Por eso se perdía lo último hecho justo antes de recargar o cerrar. Ahora, al salir, lo pendiente se anota además en `localStorage`, que sí termina a tiempo, y se incorpora al proyecto al volver a abrirlo. Solo se anotan las partes que cambiaron, no las imágenes si siguen igual. Incluye los segundos del temporizador.
+
+**Límites:** no cubre un cierre forzado (batería agotada, app terminada por el sistema estando a la vista). Tampoco un cambio demasiado grande para `localStorage` (unos 5 MB), como añadir una foto y recargar al instante, ni el primer cambio de un proyecto que aún no se había guardado nunca.
+
+**Probado** en Chrome de escritorio con la versión compilada: avanzar y, a los 0,1 y 1,5 segundos, recargar (de dos formas) o volver a entrar en la página. En los seis casos se conservaron el avance y el tiempo. No se ha probado en un móvil real.
 
 ## Manos libres (propuesta, sin implementar)
 

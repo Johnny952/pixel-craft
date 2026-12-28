@@ -8,7 +8,7 @@ const MAX_GAP = 5000;
 
 /**
  * Counts seconds while it runs and the page is visible, and hands them over to be stored: every 30 seconds,
- * when it stops and when the page is hidden or closed (a browser may not finish a save started while closing). Returns the seconds not handed over yet.
+ * when it stops and when the page is hidden or closed. Returns the seconds not handed over yet.
  */
 export function useStopwatch(running: boolean, onElapsed: (seconds: number) => void): number {
   const [pending, setPending] = useState(0);

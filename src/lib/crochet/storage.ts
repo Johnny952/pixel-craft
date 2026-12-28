@@ -1,6 +1,7 @@
 import type { Project } from "./types";
 import { uid } from "./defaults";
 import { projectSchema } from "./project-schema";
+import { forgetUnsaved, readUnsaved, withUnsaved } from "./unsaved";
 
 const DB = "crochet-studio", STORE = "kv", UNREADABLE = "unreadable", LIBRARY = "library";
 /** Where versions with a single project kept it. */
@@ -93,7 +94,23 @@ function readProject(store: IDBObjectStore, library: Library, id: string, work: 
 /** `activate` makes it the project the app starts with; otherwise that one only changes if there is none. */
 export async function saveProject(id: string, p: Project, activate = false) {
   projectSchema.parse(p); // never replace a good project with one that would not load
+  const unsaved = readUnsaved(id);
   await readwrite((store) => readLibrary(store, (library) => putProject(store, library, id, p, activate)));
+  // This save is newer than those changes, unless they were written while it was running.
+  if (unsaved !== null && readUnsaved(id) === unsaved) forgetUnsaved(id);
+}
+
+/** Adds what was left unsaved when the page closed. If it cannot be stored now, it stays for the next time. */
+async function restoreUnsaved(id: string, stored: Project): Promise<Project> {
+  const unsaved = readUnsaved(id);
+  if (unsaved === null) return stored;
+  const restored = withUnsaved(stored, unsaved);
+  if (!restored) {
+    forgetUnsaved(id);
+    return stored;
+  }
+  await saveProject(id, restored).catch(() => {});
+  return restored;
 }
 
 async function openStored(pick: (store: IDBObjectStore, library: Library, work: StoredWork) => void): Promise<StoredWork> {
@@ -104,6 +121,7 @@ async function openStored(pick: (store: IDBObjectStore, library: Library, work: 
       readLibrary(store, (library) => pick(store, library, work));
     }),
   );
+  if (work.id && work.project) work.project = await restoreUnsaved(work.id, work.project);
   return work;
 }
 
@@ -139,6 +157,7 @@ export async function deleteProject(id: string) {
     store.delete(projectKey(id));
     store.put(without(library, id), LIBRARY);
   }));
+  forgetUnsaved(id);
 }
 
 export async function discardUnreadable() {

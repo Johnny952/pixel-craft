@@ -48,6 +48,23 @@ describe('useProject',()=>{
     window.dispatchEvent(new Event('pagehide'));await wait();
     expect(stored(result.current.id)).toBe('Prisa');
   });
+  // The browser drops the save that starts while the page unloads.
+  const reload=async(h:{unmount:()=>void})=>{
+    db.fail.commit=true;window.dispatchEvent(new Event('pagehide'));await wait();
+    h.unmount();db.fail.commit=false;return start();
+  };
+  it('a change made just before reloading is still there',async()=>{
+    await seed('a',named('Manta'));const h=await start();
+    act(()=>h.result.current.update(p=>({...p,workedSeconds:90,progress:{...p.progress,position:64}})));
+    const {result}=await reload(h);
+    expect(result.current.project.progress.position).toBe(64);expect(result.current.project.workedSeconds).toBe(90);
+    expect(projectOf('a')?.progress.position).toBe(64);expect(result.current.saved).toBe('saved');
+  });
+  it('reloading with nothing pending leaves nothing behind',async()=>{
+    await seed('a',named('Manta'));const h=await start();const before=localStorage.length;
+    window.dispatchEvent(new Event('pagehide'));await wait();
+    expect(localStorage.length).toBe(before);h.unmount();
+  });
   it('says so when saving fails, and saves on the next change',async()=>{
     const {result}=await start();db.fail.commit=true;
     act(()=>result.current.update(p=>({...p,name:'A'})));await wait(600);
