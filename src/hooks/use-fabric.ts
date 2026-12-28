@@ -101,6 +101,7 @@ export function useFabric() {
   const latest = useRef(doc);
   latest.current = doc;
   const persisted = useRef(doc); // the last state known to be in the browser; another fabric is unsaved
+  const leaving = useRef(() => {});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const writable = loaded && saved !== "blocked";
 
@@ -169,17 +170,24 @@ export function useFabric() {
   useEffect(() => {
     if (!writable) return;
     // Only unsaved work: an idle tab must not overwrite what another tab saved later.
-    const leave = () => {
+    const keep = () => {
       const was = persisted.current,
         now = latest.current;
-      // The save below may not finish if the page is closing.
-      if (was.fabric && now.fabric && now.id === was.id && now.fabric !== was.fabric) {
-        fabricUnsaved.keep(now.id, was.fabric, now.fabric);
-      }
+      if (isPersisted(now)) return true;
+      // A fabric never stored has nothing to add this to.
+      if (!was.fabric || !now.fabric || now.id !== was.id) return false;
+      return fabricUnsaved.keep(now.id, was.fabric, now.fabric);
+    };
+    const leave = () => {
+      keep(); // the save may not finish if the page is closing
       void flush();
     };
     const hidden = () => {
       if (document.visibilityState === "hidden") leave();
+    };
+    // Coming back loads what was kept: a save still running then could end after that load and be missed.
+    leaving.current = () => {
+      if (!keep()) void flush();
     };
     window.addEventListener("pagehide", leave);
     document.addEventListener("visibilitychange", hidden);
@@ -187,7 +195,9 @@ export function useFabric() {
       window.removeEventListener("pagehide", leave);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [writable, flush]);
+  }, [writable, flush, isPersisted]);
+  // Going to another section closes this one without a pagehide.
+  useEffect(() => () => leaving.current(), []);
 
   const discardUnreadable = useCallback(async () => {
     await discardUnreadableFabric();

@@ -38,7 +38,7 @@ class FakeCaches {
 let caches: FakeCaches;
 let network: (request: Req | string) => Promise<Response>;
 const claim = vi.fn(async () => {});
-const files = ["/", "/?phase=2", "/assets/app-1.js"];
+const files = ["/", "/?phase=2", "/tejidos", "/tejidos?etapa=1", "/assets/app-1.js"];
 const online = async (r: Req | string) =>
   new Response(`red ${typeof r === "string" ? r : r.url}`);
 const offline = async () => {
@@ -80,8 +80,8 @@ function start(version = "v1", list = files) {
   return { lifecycle, get, visit: (path: string) => get(path, { mode: "navigate" }) };
 }
 
-async function installed() {
-  const sw = start();
+async function installed(list = files) {
+  const sw = start("v1", list);
   network = async (r) => new Response(`copia ${typeof r === "string" ? r : r.url}`);
   await sw.lifecycle("install");
   await sw.lifecycle("activate");
@@ -107,6 +107,30 @@ describe("service worker", () => {
     const sw = await installed();
     network = offline;
     expect(await sw.visit("/?utm=x")).toBe(`copia ${ORIGIN}/`);
+  });
+
+  it("opens each section on its own page without a connection", async () => {
+    const sw = await installed();
+    network = offline;
+    expect(await sw.visit("/tejidos")).toBe(`copia ${ORIGIN}/tejidos`);
+    expect(await sw.visit("/tejidos?etapa=1")).toBe(`copia ${ORIGIN}/tejidos?etapa=1`);
+    expect(await sw.visit("/tejidos?etapa=9&utm=x")).toBe(`copia ${ORIGIN}/tejidos`);
+    expect(await sw.visit("/")).toBe(`copia ${ORIGIN}/`);
+    expect(await sw.visit("/otra-pagina")).toBeUndefined();
+    expect(await sw.visit("/tejidos/otra")).toBeUndefined();
+  });
+
+  it("takes over from a version that did not have the fabrics", async () => {
+    await installed(["/", "/?phase=2", "/assets/app-1.js"]);
+    const next = start("v2");
+    network = async (r) => new Response(`nueva ${(r as Req).url}`);
+    await next.lifecycle("install");
+    await next.lifecycle("activate");
+    expect(await next.visit("/tejidos")).toBe(`nueva ${ORIGIN}/tejidos`);
+    network = offline;
+    expect(await next.visit("/tejidos?etapa=1")).toBe(`nueva ${ORIGIN}/tejidos?etapa=1`);
+    expect(await next.visit("/")).toBe(`nueva ${ORIGIN}/`);
+    expect(await next.get("/assets/app-1.js")).toBe(`nueva ${ORIGIN}/assets/app-1.js`);
   });
 
   it("prefers the published page while there is a connection", async () => {
@@ -173,6 +197,9 @@ describe("offlineFiles", () => {
       "/?phase=0",
       "/?phase=1",
       "/?phase=2",
+      "/tejidos",
+      "/tejidos?etapa=0",
+      "/tejidos?etapa=1",
       "/assets/a.js",
       "/icon.png",
     ]);

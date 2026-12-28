@@ -66,7 +66,23 @@ function readProject(store: IDBObjectStore, library: Library, id: string, work: 
 export async function saveProject(id: string, p: Project, activate = false) {
   projectSchema.parse(p); // never replace a good project with one that would not load
   const unsaved = readUnsaved(id);
-  await readwrite((store) => readLibrary(store, (library) => putProject(store, library, id, p, activate)));
+  await readwrite((store) =>
+    readLibrary(store, (library) => {
+      if (!activate) {
+        putProject(store, library, id, p, false);
+        return;
+      }
+      read(store, LEGACY, (legacy) => {
+        // Moved to the list first: left there, the next load would open it instead of this one.
+        const parsed = projectSchema.safeParse(legacy);
+        if (parsed.success) store.delete(LEGACY);
+        const known = parsed.success
+          ? putProject(store, library, uid(), parsed.data, false)
+          : library;
+        putProject(store, known, id, p, true);
+      });
+    }),
+  );
   // This save is newer than those changes, unless they were written while it was running.
   if (unsaved !== null && readUnsaved(id) === unsaved) forgetUnsaved(id);
 }
@@ -154,9 +170,4 @@ export function exportProject(p: Project) {
 /** One file per copy: each has the same shape as an exported project. */
 export function downloadUnreadable(copies: unknown[]) {
   copies.forEach((copy, i) => download(copy, `proyecto_no_leido_${i + 1}.json`));
-}
-
-export async function importProject(file: File): Promise<Project> {
-  if(file.size>75*1024*1024) throw new Error("El proyecto supera 75 MB");
-  return projectSchema.parse(JSON.parse(await file.text()));
 }

@@ -2,9 +2,13 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
 import { defaultProject, NEW_PROJECT_NAME } from "@/lib/crochet/defaults";
+import { sampleDoily } from "@/lib/crochet/fabric/edit";
+import { fabricUnsaved, listFabrics, loadFabric, saveFabric } from "@/lib/crochet/fabric/storage";
 import { listProjects, loadProject, saveProject } from "@/lib/crochet/storage";
 import { Route } from "@/routes/index";
+import { Route as FabricsRoute } from "@/routes/tejidos";
 import { installFakeIndexedDB } from "./fake-indexeddb";
 
 vi.mock("@/components/crochet/Composer", () => ({ Composer: () => <p>Lienzo</p> }));
@@ -19,16 +23,17 @@ vi.mock("@/lib/crochet/render", async (original) => ({
 
 let db: ReturnType<typeof installFakeIndexedDB>;
 beforeEach(() => { db = installFakeIndexedDB(); localStorage.clear(); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 async function openApp(url = "/") {
   const root = createRootRoute();
   const index = Route.update({ id: "/", path: "/", getParentRoute: () => root } as never);
-  const router = createRouter({ routeTree: root.addChildren([index as never]), history: createMemoryHistory({ initialEntries: [url] }) });
+  const fabrics = FabricsRoute.update({ id: "/tejidos", path: "/tejidos", getParentRoute: () => root } as never);
+  const router = createRouter({ routeTree: root.addChildren([index as never, fabrics as never]), history: createMemoryHistory({ initialEntries: [url] }) });
   const view = render(<RouterProvider router={router as never} />);
   await screen.findByText("Mis proyectos");
   await waitFor(() => expect(screen.queryByText("Abriendo tu taller…")).toBeNull());
-  return view;
+  return { ...view, router };
 }
 async function openExample() {
   const view = await openApp();
@@ -206,5 +211,139 @@ describe("first visit", () => {
     fireEvent.click(screen.getByText("Nuevo"));
     await waitFor(() => expect(name().value).toBe(NEW_PROJECT_NAME));
     expect(choice()).toBeNull();
+  });
+});
+
+describe("the way to the fabrics", () => {
+  beforeEach(() => { stubCanvas(); });
+  const doily = (name = "Mantel") => ({ ...sampleDoily(), name });
+  const choose = (container: HTMLElement, text: string) => {
+    const file = Object.assign(new File([text], "x.json"), { text: async () => text });
+    fireEvent.change(container.querySelector('input[accept*="json"]')!, { target: { files: [file] } });
+  };
+  const offer = () => screen.findByRole("dialog", { name: "Este archivo es un tejido." });
+  const accept = () => fireEvent.click(screen.getByRole("button", { name: "Abrir en Tejidos" }));
+  const fabricName = () => screen.findByRole("textbox", { name: "Nombre del tejido" });
+
+  it("links to them from the header", async () => {
+    await openApp();
+    expect(screen.getByRole("link", { name: "Tejidos" })).toHaveAttribute("href", "/tejidos");
+  });
+  it("offers them as the third way to start", async () => {
+    const { router } = await openApp();
+    const options = screen.getAllByRole("heading", { level: 2 });
+    expect(options).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Diseñar un tejido" }));
+    expect(await screen.findByRole("heading", { name: "Empieza un tejido" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/tejidos");
+    expect(await names()).toEqual([]);
+  });
+  it("saves the change that was waiting when the link is followed", async () => {
+    await saveProject("a", stored());
+    await openApp();
+    fireEvent.change(name(), { target: { value: "Manta azul" } });
+    fireEvent.click(screen.getByRole("link", { name: "Tejidos" }));
+    await screen.findByRole("heading", { name: "Empieza un tejido" });
+    expect(await names()).toEqual(["Manta azul"]);
+  });
+  it("keeps a change made after leaving was accepted", async () => {
+    await saveProject("a", stored());
+    const { unmount } = await openApp();
+    fireEvent.change(name(), { target: { value: "Manta azul" } });
+    unmount();
+    await openApp();
+    await waitFor(() => expect(name().value).toBe("Manta azul"));
+    await waitFor(async () => expect(await names()).toEqual(["Manta azul"]));
+  });
+  it("keeps that change also when the browser has no room for the emergency copy", async () => {
+    await saveProject("a", stored());
+    const { unmount } = await openApp();
+    fireEvent.change(name(), { target: { value: "Manta azul" } });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    unmount();
+    await waitFor(async () => expect(await names()).toEqual(["Manta azul"]));
+  });
+  it("asks before leaving through the link with changes that cannot be saved", async () => {
+    await saveProject("a", stored());
+    const { router } = await openApp();
+    fireEvent.change(name(), { target: { value: "Bufanda" } });
+    db.fail.commit = true;
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("link", { name: "Tejidos" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("«Bufanda»")));
+    await act(async () => {});
+    expect(router.state.location.pathname).toBe("/");
+    expect(name().value).toBe("Bufanda");
+  });
+  it("offers to open an imported fabric there and changes nothing if the offer is closed", async () => {
+    await saveProject("a", stored());
+    const { container, router } = await openApp();
+    choose(container, JSON.stringify(doily()));
+    await offer();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(name().value).toBe("Mi manta");
+    expect(router.state.location.pathname).toBe("/");
+    expect(await names()).toEqual(["Mi manta"]);
+    expect(await listFabrics()).toEqual([]);
+  });
+  it("accepting saves the open project, adds the fabric once and shows it", async () => {
+    await saveProject("a", stored());
+    // Another fabric was open, and has changes that were not saved when its page closed.
+    await saveFabric("old", doily("Tapete"), true);
+    fabricUnsaved.keep("old", doily("Tapete"), doily("Tapete azul"));
+    const { container, router } = await openApp();
+    fireEvent.change(name(), { target: { value: "Manta azul" } });
+    choose(container, JSON.stringify(doily()));
+    await offer();
+    accept();
+    accept();
+    expect(await fabricName()).toHaveValue("Mantel");
+    expect(router.state.location.pathname).toBe("/tejidos");
+    expect(await names()).toEqual(["Manta azul"]);
+    expect((await listFabrics()).map((f) => f.name).sort()).toEqual(["Mantel", "Tapete"]);
+    expect(fabricUnsaved.read("old")).not.toBeNull();
+  });
+  it("offers it from the first screen too", async () => {
+    const { container } = await openApp();
+    choose(container, JSON.stringify(doily()));
+    await offer();
+    accept();
+    expect(await fabricName()).toHaveValue("Mantel");
+    expect(await names()).toEqual([]);
+  });
+  it.each([
+    ["the open project", () => { db.fail.commit = true; }, "Bufanda"],
+    ["the fabric", () => { db.fail.commit = true; }, "Mi manta"],
+  ])("stays and says so when it cannot save %s", async (_, fail, typed) => {
+    await saveProject("a", stored());
+    const { container, router } = await openApp();
+    if (typed !== name().value) fireEvent.change(name(), { target: { value: typed } });
+    choose(container, JSON.stringify(doily()));
+    await offer();
+    fail();
+    const error = vi.spyOn(toast, "error");
+    const confirm = vi.spyOn(window, "confirm");
+    accept();
+    await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/");
+    expect(name().value).toBe(typed);
+    db.fail.commit = false;
+    expect((await loadFabric()).fabric).toBeNull();
+    accept(); // the offer is still there to try again
+    expect(await fabricName()).toHaveValue("Mantel");
+    expect(await names()).toEqual([typed]);
+  });
+  it.each([["damaged", "{"], ["unknown", '{"kind":"otra cosa"}']])("rejects a %s file without offering anything", async (_, text) => {
+    await saveProject("a", stored());
+    const { container } = await openApp();
+    const error = vi.spyOn(toast, "error");
+    choose(container, text);
+    await waitFor(() => expect(error).toHaveBeenCalledWith("El archivo no es un proyecto válido."));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await names()).toEqual(["Mi manta"]);
   });
 });

@@ -9,7 +9,8 @@ import { projectSchema } from "./project-schema";
 export function createUnsaved<T extends object>(prefix: string, parse: (raw: unknown) => T) {
   const keyOf = (id: string) => `${prefix}${id}`;
   return {
-    keep(id: string, stored: T, latest: T): void {
+    /** False when they could not be kept. */
+    keep(id: string, stored: T, latest: T): boolean {
       const changed: Record<string, unknown> = {};
       const removed: string[] = []; // JSON drops undefined
       for (const key of new Set([...Object.keys(stored), ...Object.keys(latest)]) as Set<
@@ -21,8 +22,9 @@ export function createUnsaved<T extends object>(prefix: string, parse: (raw: unk
       }
       try {
         localStorage.setItem(keyOf(id), JSON.stringify({ changed, removed }));
+        return true;
       } catch {
-        /* full or blocked */
+        return false; // full or blocked
       }
     },
     read(id: string): string | null {

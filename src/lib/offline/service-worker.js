@@ -5,6 +5,7 @@ const CACHE = PREFIX + VERSION;
 const FONTS = PREFIX + "fonts";
 const FONT_ORIGINS = ["https://fonts.googleapis.com", "https://fonts.gstatic.com"];
 const PATIENCE = 4000;
+const PAGES = ["/", "/tejidos"];
 
 // There is no skipWaiting: an open tab keeps the files of the version it
 // started with, and the new version takes over once every tab is closed.
@@ -33,14 +34,16 @@ self.addEventListener("fetch", (event) => {
   if (FONT_ORIGINS.includes(url.origin)) event.respondWith(font(request));
   else if (url.origin !== self.location.origin) return;
   else if (request.mode === "navigate") {
-    if (url.pathname === "/") event.respondWith(page(request));
+    if (PAGES.includes(url.pathname)) event.respondWith(page(request));
   } else if (FILES.includes(url.pathname)) event.respondWith(file(request));
 });
 
 /** The published page, or the saved one if the network fails or is too slow. */
 async function page(request) {
   const cache = await caches.open(CACHE);
-  const saved = (await cache.match(request, { ignoreVary: true })) || (await cache.match("/"));
+  const saved =
+    (await cache.match(request, { ignoreVary: true })) ||
+    (await cache.match(new URL(request.url).pathname));
   const published = fetch(request);
   if (!saved) return published;
   let timer;

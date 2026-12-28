@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import {
   Check,
   ChevronRight,
@@ -18,6 +18,7 @@ import { Designer } from "@/components/crochet/fabric/Designer";
 import { Knitter } from "@/components/crochet/fabric/Knitter";
 import { FabricsDialog } from "@/components/crochet/fabric/FabricsDialog";
 import { NewFabric } from "@/components/crochet/fabric/NewFabric";
+import { WrongSection } from "@/components/crochet/WrongSection";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,11 +28,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useFabric } from "@/hooks/use-fabric";
-import type { SaveStatus } from "@/hooks/use-project";
+import { keepPaletteChoice, type SaveStatus } from "@/hooks/use-project";
+import { uid } from "@/lib/crochet/defaults";
 import { downloadUnreadableFabrics, exportFabric } from "@/lib/crochet/fabric/storage";
 import type { Fabric } from "@/lib/crochet/fabric/types";
 import { readImport } from "@/lib/crochet/import-file";
 import { MAX_NAME } from "@/lib/crochet/project-schema";
+import { saveProject } from "@/lib/crochet/storage";
+import type { Project } from "@/lib/crochet/types";
 
 type Search = { etapa?: 0 | 1 };
 
@@ -76,6 +80,7 @@ function FabricStudio() {
   const navigate = useNavigate({ from: "/tejidos" });
   const [starting, setStarting] = useState(false);
   const [listing, setListing] = useState(false);
+  const [foreign, setForeign] = useState<Project | null>(null);
   const [help, setHelp] = useState(false);
   const [dark, setDark] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -96,12 +101,19 @@ function FabricStudio() {
 
   const go = (etapa: 0 | 1) => void navigate({ search: { etapa } });
 
+  const question = `No se pudo guardar «${fabric?.name}». Si sigues, perderás sus últimos cambios. ¿Continuar?`;
+  // Los enlaces a los patrones y el botón de volver también guardan antes.
+  useBlocker({
+    shouldBlockFn: async ({ current: from, next }) =>
+      next.pathname !== from.pathname && !((await flush()) || window.confirm(question)),
+    enableBeforeUnload: false,
+  });
+
   /** Antes de cambiar de tejido guarda el abierto; si no se puede, pregunta. */
   async function leave(next: () => Promise<void>, failure: string) {
     if (switching.current) return;
     switching.current = true;
     try {
-      const question = `No se pudo guardar «${fabric?.name}». Si sigues, perderás sus últimos cambios. ¿Continuar?`;
       if (!fabric || (await flush()) || window.confirm(question)) await next();
     } catch {
       toast.error(failure);
@@ -124,18 +136,38 @@ function FabricStudio() {
   }
 
   async function importFile(chosen: File) {
-    let imported: Awaited<ReturnType<typeof readImport>> | null = null;
+    let imported: Awaited<ReturnType<typeof readImport>>;
     try {
       imported = await readImport(chosen);
     } catch {
-      // Se avisa abajo, igual que con un proyecto de cuadrícula.
-    }
-    if (imported?.kind !== "fabric") {
       toast.error("El archivo no es un tejido válido.");
+      return;
+    }
+    if (imported.kind === "project") {
+      setForeign(imported.project);
       return;
     }
     const { fabric: next } = imported;
     await leave(() => show(next), "No se pudo guardar el tejido importado. Sigues en el anterior.");
+  }
+
+  async function openInPatterns() {
+    if (!foreign || switching.current) return;
+    switching.current = true;
+    try {
+      if (!(await flush())) {
+        toast.error(`No se pudo guardar «${fabric?.name}». El patrón no se abrió.`);
+        return;
+      }
+      await saveProject(uid(), foreign, true);
+      keepPaletteChoice();
+      setForeign(null);
+      void navigate({ to: "/", search: { phase: 0 } });
+    } catch {
+      toast.error("No se pudo guardar el patrón. Inténtalo de nuevo.");
+    } finally {
+      switching.current = false;
+    }
   }
 
   async function discard() {
@@ -162,6 +194,9 @@ function FabricStudio() {
           </span>
         </Link>
         <div className="header-actions">
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/">Patrones</Link>
+          </Button>
           <span className="local-tag">
             <ShieldCheck />
             Solo en tu dispositivo
@@ -350,6 +385,12 @@ function FabricStudio() {
         </span>
       </footer>
 
+      <WrongSection
+        kind="project"
+        open={foreign !== null}
+        onAccept={openInPatterns}
+        onClose={() => setForeign(null)}
+      />
       <FabricsDialog
         open={listing}
         onOpenChange={setListing}

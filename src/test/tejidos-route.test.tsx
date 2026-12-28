@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -14,8 +14,13 @@ import { expand } from "@/lib/crochet/fabric/expand";
 import { layoutFabric } from "@/lib/crochet/fabric/layout";
 import * as storage from "@/lib/crochet/fabric/storage";
 import type { Fabric } from "@/lib/crochet/fabric/types";
+import { listProjects, loadProject, saveProject } from "@/lib/crochet/storage";
+import { keepUnsaved, readUnsaved } from "@/lib/crochet/unsaved";
+import { Route as HomeRoute } from "@/routes/index";
 import { Route } from "@/routes/tejidos";
 import { installFakeIndexedDB } from "./fake-indexeddb";
+
+vi.mock("@/components/crochet/Composer", () => ({ Composer: () => <p>Lienzo</p> }));
 
 let db: ReturnType<typeof installFakeIndexedDB>;
 let contexts: ReturnType<typeof stubCanvas>;
@@ -38,8 +43,9 @@ async function open(url = "/tejidos") {
     path: "/tejidos",
     getParentRoute: () => root,
   } as never);
+  const home = HomeRoute.update({ id: "/", path: "/", getParentRoute: () => root } as never);
   const router = createRouter({
-    routeTree: root.addChildren([page as never]),
+    routeTree: root.addChildren([page as never, home as never]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
   const view = render(<RouterProvider router={router as never} />);
@@ -114,7 +120,6 @@ describe("files", () => {
   it.each([
     ["a damaged file", "{ roto"],
     ["a damaged fabric", JSON.stringify({ ...sampleDoily(), rounds: [] })],
-    ["a grid project", JSON.stringify(defaultProject())],
   ])("refuses %s and keeps the design", async (_, text) => {
     const error = vi.spyOn(toast, "error").mockReturnValue(1);
     await storage.saveFabric("a", named("Mantel"), true);
@@ -264,5 +269,129 @@ describe("the colours of the marks", () => {
       });
       painted();
     }
+  });
+});
+
+describe("the way to the patterns", () => {
+  const grid = (name = "Mi manta") => ({ ...defaultProject(), name, layers: [] });
+  const offer = () =>
+    screen.findByRole("dialog", { name: "Este archivo es un patrón de cuadrícula." });
+  const projectName = () => screen.findByRole("textbox", { name: "Nombre del proyecto" });
+  const projects = async () => (await listProjects()).map((p) => p.name).sort();
+  const fabrics = async () => (await storage.listFabrics()).map((f) => f.name).sort();
+
+  it("links to them from the header, saving the change that was waiting", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    await open();
+    fireEvent.change(await nameField(), { target: { value: "Mantel azul" } });
+    const link = screen.getByRole("link", { name: "Patrones" });
+    expect(link).toHaveAttribute("href", "/");
+    fireEvent.click(link);
+    await screen.findByRole("heading", { name: "¿Con qué quieres empezar?" });
+    expect(await fabrics()).toEqual(["Mantel azul"]);
+  });
+
+  it("keeps a change made after leaving was accepted", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    const { unmount } = await open();
+    fireEvent.change(await nameField(), { target: { value: "Mantel azul" } });
+    unmount();
+    await open();
+    expect(await nameField()).toHaveValue("Mantel azul");
+    await waitFor(async () => expect(await fabrics()).toEqual(["Mantel azul"]));
+  });
+
+  it("keeps that change also when the browser has no room for the emergency copy", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    const { unmount } = await open();
+    fireEvent.change(await nameField(), { target: { value: "Mantel azul" } });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    unmount();
+    await waitFor(async () => expect(await fabrics()).toEqual(["Mantel azul"]));
+  });
+
+  it("asks before leaving with changes that cannot be saved", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    const { router } = await open();
+    fireEvent.change(await nameField(), { target: { value: "Otro" } });
+    db.fail.commit = true;
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("link", { name: "Patrones" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("«Otro»")));
+    expect(router.state.location.pathname).toBe("/tejidos");
+    expect(await nameField()).toHaveValue("Otro");
+  });
+
+  it("offers to open an imported pattern there and changes nothing if the offer is closed", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    const { container, router } = await open();
+    await nameField();
+    choose(container, JSON.stringify(grid()));
+    await offer();
+    click("Cancelar");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await nameField()).toHaveValue("Mantel");
+    expect(router.state.location.pathname).toBe("/tejidos");
+    expect(await projects()).toEqual([]);
+    expect(await fabrics()).toEqual(["Mantel"]);
+  });
+
+  it("accepting saves the open fabric, adds the pattern once and shows it as it was", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    // Another project was open, and has changes that were not saved when its page closed.
+    await saveProject("old", grid("Bufanda"), true);
+    keepUnsaved("old", grid("Bufanda"), grid("Bufanda azul"));
+    const { container, router, unmount } = await open();
+    fireEvent.change(await nameField(), { target: { value: "Mantel azul" } });
+    const file = grid();
+    file.compile = { ...file.compile, autoPalette: true };
+    choose(container, JSON.stringify(file));
+    await offer();
+    click("Abrir en Patrones");
+    click("Abrir en Patrones");
+    expect(await projectName()).toHaveValue("Mi manta");
+    expect(router.state.location.pathname).toBe("/");
+    expect(await fabrics()).toEqual(["Mantel azul"]);
+    expect(await projects()).toEqual(["Bufanda", "Mi manta"]);
+    expect(readUnsaved("old")).not.toBeNull();
+    unmount(); // whatever the page changed on arrival is saved now
+    await act(async () => {});
+    expect((await loadProject()).project?.compile.autoPalette).toBe(true);
+  });
+
+  it("shows the pattern even if a project of the first versions is still to be moved", async () => {
+    db.seed("current", grid("De antes"));
+    const { container } = await open();
+    choose(container, JSON.stringify(grid()));
+    await offer();
+    click("Abrir en Patrones");
+    expect(await projectName()).toHaveValue("Mi manta");
+    expect(await projects()).toEqual(["De antes", "Mi manta"]);
+  });
+
+  it.each([
+    ["the open fabric", "Otro"],
+    ["the pattern", "Mantel"],
+  ])("stays and says so when it cannot save %s", async (_, typed) => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    const { container, router } = await open();
+    if (typed !== "Mantel") fireEvent.change(await nameField(), { target: { value: typed } });
+    await nameField();
+    choose(container, JSON.stringify(grid()));
+    await offer();
+    db.fail.commit = true;
+    const error = vi.spyOn(toast, "error");
+    const confirm = vi.spyOn(window, "confirm");
+    click("Abrir en Patrones");
+    await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/tejidos");
+    db.fail.commit = false;
+    expect(await projects()).toEqual([]);
+    click("Abrir en Patrones"); // the offer is still there to try again
+    expect(await projectName()).toHaveValue("Mi manta");
+    expect(await fabrics()).toEqual([typed]);
   });
 });

@@ -4,6 +4,12 @@ import { defaultProject, uid } from "@/lib/crochet/defaults";
 import { discardUnreadable as deleteUnreadable, loadProject, openProject, saveProject } from "@/lib/crochet/storage";
 import { keepUnsaved } from "@/lib/crochet/unsaved";
 
+const PALETTE_DEFAULT = "punto-palette-default-v2";
+/** For a project stored from outside this page: opening it must not change how its colors are chosen. */
+export function keepPaletteChoice() {
+  try { localStorage.setItem(PALETTE_DEFAULT, "done"); } catch { /* blocked */ }
+}
+
 export type Updater = (fn: (p: Project) => Project) => void;
 
 /** "error": the last save failed. "blocked": the stored work could not be read, so nothing is saved. */
@@ -23,6 +29,7 @@ export function useProject() {
   const persisted = useRef(doc); // the last state known to be in the browser; anything else is unsaved
   const blank = useRef(doc).current; // what is there before the user starts, opens or creates anything
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const leaving = useRef(() => {});
   const writable = loaded && saved !== "blocked";
 
   useEffect(() => {
@@ -33,12 +40,12 @@ export function useProject() {
       setUnreadable(work.unreadable);
       if (p && work.id) {
         // Apply the new default once to existing local sessions, preserving later explicit choices.
-        const migrate=localStorage.getItem("punto-palette-default-v2")!=="done"&&p.compile.autoPalette;
+        const migrate=localStorage.getItem(PALETTE_DEFAULT)!=="done"&&p.compile.autoPalette;
         const next={ id: work.id, project: complete({...p,compile:{...p.compile,autoPalette:migrate?false:p.compile.autoPalette}}) };
         if(!migrate){persisted.current=next;setSaved("saved");}
         setDoc(next);
       }
-      localStorage.setItem("punto-palette-default-v2","done");
+      localStorage.setItem(PALETTE_DEFAULT,"done");
       setLoaded(true);
     }).catch(() => {
       // Something may be stored that we could not read: saving now could overwrite it.
@@ -80,16 +87,21 @@ export function useProject() {
   useEffect(()=>{
     if(!writable)return;
     // Only unsaved work: an idle tab must not overwrite what another tab saved later.
-    const leave=()=>{
+    const keep=()=>{
       const was=persisted.current, now=latest.current;
-      // The save below may not finish if the page is closing. A project never stored has nothing to add this to.
-      if(now!==was&&now.id===was.id&&was!==blank)keepUnsaved(now.id,was.project,now.project);
-      void flush();
+      // A project never stored has nothing to add this to.
+      return now===was||(now.id===was.id&&was!==blank&&keepUnsaved(now.id,was.project,now.project));
     };
+    // The save may not finish if the page is closing.
+    const leave=()=>{keep();void flush();};
     const hidden=()=>{if(document.visibilityState==="hidden")leave();};
+    // Coming back loads what was kept: a save still running then could end after that load and be missed.
+    leaving.current=()=>{if(!keep())void flush();};
     window.addEventListener("pagehide",leave);document.addEventListener("visibilitychange",hidden);
     return()=>{window.removeEventListener("pagehide",leave);document.removeEventListener("visibilitychange",hidden);};
   },[writable,flush,blank]);
+  // Going to another section closes this one without a pagehide.
+  useEffect(()=>()=>leaving.current(),[]);
 
   const discardUnreadable = useCallback(async () => { await deleteUnreadable(); setUnreadable([]); }, []);
   const show = useCallback((next: Doc) => {
