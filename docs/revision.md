@@ -2,7 +2,7 @@
 
 Fecha: 28 de diciembre de 2026. Las referencias `archivo:línea` corresponden al commit `1fbd2f0`.
 
-Está corregido el orden de filas y columnas y lo que podía hacer perder el proyecto o el progreso (los dos apartados siguientes). El patrón ya se puede exportar a PDF. También están corregidos todos los errores de la tabla *Errores comprobados*. **El resto de lo que se lista aquí sigue pendiente.**
+Está corregido el orden de filas y columnas y lo que podía hacer perder el proyecto o el progreso (los dos apartados siguientes). El patrón ya se puede exportar a PDF y a PNG. También están corregidos todos los errores de la tabla *Errores comprobados*. **El resto de lo que se lista aquí sigue pendiente.**
 
 ## Orden de filas y columnas (cambio hecho)
 
@@ -65,6 +65,16 @@ Límites del PDF:
 - Usa el patrón tal como se compiló; los ajustes cambiados después no aparecen hasta volver a compilar.
 - Un patrón muy grande ocupa muchas hojas y bloquea la página un momento: con 800 × 800 puntos fueron 687 hojas y unos 2 segundos.
 - No incluye el progreso ni una estimación de lana.
+
+## Patrón en PNG (cambio hecho)
+
+*Patrón en PNG*, junto a *Patrón en PDF*, descarga el gráfico entero en una sola imagen, para compartirlo o verlo en el móvil. Lleva el nombre, la puntada, el tamaño, la numeración, una línea gruesa cada 10 puntos y los hilos con su símbolo y cantidad. Se genera en el navegador, sin enviar nada a ningún servidor.
+
+Límites del PNG:
+- La imagen no pasa de 16,7 millones de píxeles, para que también la puedan generar los móviles. Cuanto mayor es el patrón, más pequeño sale cada punto.
+- En los patrones muy grandes (con punto bajo, a partir de unos 330 × 330 puntos) no caben los símbolos: se ven solo los colores y la imagen remite al PDF.
+- No incluye las instrucciones escritas ni el progreso.
+- Como el PDF, usa el patrón tal como se compiló.
 
 ## Varios proyectos (cambio hecho)
 
@@ -136,7 +146,7 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 ## Propuestas, en orden recomendado
 
 1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas y avisar entre pestañas.
-2. **Patrón y biblioteca.** Exportar a PDF y varios proyectos, hecho. Faltan: exportar a PNG; tamaño en cm y estimación de lana; elegir entre foto propia y demo al empezar.
+2. **Patrón y biblioteca.** Exportar a PDF y a PNG y varios proyectos, hecho. Faltan: tamaño en cm y estimación de lana; elegir entre foto propia y demo al empezar.
 3. **Tejer con comodidad.** Uso sin conexión (PWA), pantalla siempre encendida, notas y marcas por fila, temporizador, números de fila y columna, limpieza de puntos sueltos.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 

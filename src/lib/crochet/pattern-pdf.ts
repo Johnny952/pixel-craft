@@ -1,11 +1,10 @@
+import { chartInfo, exportFileName, inkOn, SYMBOLS, symbolOf } from "./chart";
 import { hexToRgb } from "./color";
 import { encodeText, pdfBytes, textWidth, wrapText, type PdfDocument, type PdfPage } from "./pdf-writer";
-import { buildLines, colOrigin, colorCounts, lineDirection, rowOrigin, runs } from "./reading";
-import { physicalRatio, STITCHES } from "./stitches";
+import { buildLines, lineDirection, runs } from "./reading";
 import type { Project } from "./types";
 
-/** One per yarn; without I, O, 0 and 1, which are easy to confuse on paper. */
-export const SYMBOLS = [..."ABCDEFGHJKLMNPQRSTUVWXYZ23456789"];
+export { SYMBOLS };
 
 /* ---------- Page geometry, in points (A4) ---------- */
 const SHORT = 595, LONG = 842, MARGIN = 36, HEADER = 30, FOOTER = 22, AXIS_X = 22, AXIS_Y = 14;
@@ -47,10 +46,6 @@ const INK = "#1f1f1f", MUTED = "#666666";
 const color = (hex: string) => hexToRgb(hex).map((v) => n(v / 255)).join(" ");
 const fill = (hex: string) => `${color(hex)} rg`;
 const stroke = (hex: string, width: number) => `${color(hex)} RG ${width} w`;
-const inkOn = (hex: string) => {
-  const [r, g, b] = hexToRgb(hex);
-  return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? "#000000" : "#ffffff";
-};
 function text(value: string, x: number, y: number, size: number, bold = false, ink = INK) {
   return `${fill(ink)} BT /F${bold ? 2 : 1} ${n(size)} Tf ${n(x)} ${n(y)} Td (${encodeText(value)}) Tj ET`;
 }
@@ -64,7 +59,6 @@ function shorten(value: string, size: number, max: number) {
 }
 /** A name in one line, or the fallback if the font can draw none of it. */
 const drawable = (name: string, fallback: string) => (encodeText(name).trim() ? name.trim().replace(/\s+/g, " ") : fallback);
-const stitches = (count: number) => `${count.toLocaleString("es")} ${count === 1 ? "punto" : "puntos"}`;
 
 /** Pages filled from top to bottom. */
 class Flow {
@@ -92,21 +86,11 @@ const DIRECTIONS: Record<string, string> = {
 
 /** Cover with the yarns, the chart in one or more sheets, and the written lines. */
 export function patternDocument(project: Project): PdfDocument {
-  const { pattern, palette, progress } = project;
-  if (!pattern) throw new Error("El proyecto no tiene patrón");
-  const { cols, rows, cells } = pattern;
-  const settings = { ...project.settings, ...pattern.madeFor, cols, rows };
-  const ratio = physicalRatio(settings), layout = chartSheets(cols, rows, ratio);
+  const { palette, progress } = project;
+  const { cols, rows, cells, settings, ratio, fromBottom, fromRight, used, empty, yarnAt, rowNumber, colNumber, heavyCol, heavyRow, subtitle, amountOf } = chartInfo(project);
+  const layout = chartSheets(cols, rows, ratio);
   const title = drawable(project.name, "Patrón de crochet");
-  const yarnAt = (i: number) => { const c = cells[i] ?? -1; return palette[c] ? c : -1; };
-  const symbolOf = (c: number) => SYMBOLS[c] ?? "?";
   const nameOf = (c: number) => drawable(palette[c]?.name ?? "", `Hilo ${c + 1}`);
-  const fromBottom = rowOrigin(settings.start) === "b", fromRight = colOrigin(settings.start) === "r";
-  const rowNumber = (r: number) => (fromBottom ? rows - r : r + 1);
-  const colNumber = (c: number) => (fromRight ? cols - c : c + 1);
-  const counts = colorCounts(pattern, palette.length);
-  const used = counts.flatMap((count, c) => (count ? [c] : []));
-  const total = counts.reduce((a, b) => a + b, 0), empty = cells.length - total;
   const byColumn = progress.mode === "col", diagonal = !byColumn && settings.reading === "diagonal";
   const [unit, plural] = byColumn ? ["Columna", "columnas"] : diagonal ? ["Diagonal", "diagonales"] : ["Fila", "filas"];
 
@@ -114,7 +98,7 @@ export function patternDocument(project: Project): PdfDocument {
   const cover = new Flow();
   cover.paragraph(title, 22, { bold: true });
   cover.take(4);
-  cover.paragraph(`${STITCHES.find((s) => s.id === settings.stitch)?.label ?? "Crochet"} · ${cols} × ${rows} (columnas × filas) · ${stitches(total)}`, 11, { ink: MUTED });
+  cover.paragraph(subtitle, 11, { ink: MUTED });
   const scale = Math.min((SHORT - 2 * MARGIN) / cols, 270 / (rows * ratio));
   const w = cols * scale, h = rows * ratio * scale, left = (SHORT - w) / 2, bottom = cover.take(h + 14);
   cover.draw(`q ${n(w)} 0 0 ${n(h)} ${n(left)} ${n(bottom)} cm /Im0 Do Q`, `${stroke(MUTED, 0.5)} ${n(left)} ${n(bottom)} ${n(w)} ${n(h)} re S`);
@@ -136,8 +120,7 @@ export function patternDocument(project: Project): PdfDocument {
   const half = (SHORT - 2 * MARGIN) / 2;
   [...used, ...(empty ? [-1] : [])].forEach((c, i) => {
     if (i % 2 === 0) cover.take(20);
-    const x = MARGIN + (i % 2) * half, y = cover.y, hex = palette[c]?.hex ?? "#ffffff", count = c < 0 ? empty : counts[c] ?? 0;
-    const amount = `${stitches(count)}${c < 0 ? "" : ` · ${(count / total * 100).toLocaleString("es", { maximumFractionDigits: 1 })} %`}`;
+    const x = MARGIN + (i % 2) * half, y = cover.y, hex = palette[c]?.hex ?? "#ffffff", amount = amountOf(c);
     const amountX = x + half - 14 - textWidth(amount, 9);
     cover.draw(`${fill(hex)} ${stroke(MUTED, 0.5)} ${n(x)} ${n(y - 4)} 15 15 re B`);
     if (c >= 0) cover.draw(centered(symbolOf(c), x + 7.5, y, 10, inkOn(hex)));
@@ -168,11 +151,11 @@ export function patternDocument(project: Project): PdfDocument {
     // Heavy lines follow the row and column numbers, so they also match between sheets.
     const lines = { thin: [stroke("#8a8a8a", 0.35)], heavy: [stroke(INK, 1)] };
     for (let c = s.col; c <= s.col + s.cols; c++) {
-      const edge = c === 0 || c === cols || (fromRight ? cols - c : c) % 10 === 0;
+      const edge = heavyCol(c);
       lines[edge ? "heavy" : "thin"].push(`${n(xAt(c))} ${n(y0)} m ${n(xAt(c))} ${n(top)} l`);
     }
     for (let r = s.row; r <= s.row + s.rows; r++) {
-      const edge = r === 0 || r === rows || (fromBottom ? rows - r : r) % 10 === 0, y = n(top - (r - s.row) * cellH);
+      const edge = heavyRow(r), y = n(top - (r - s.row) * cellH);
       lines[edge ? "heavy" : "thin"].push(`${n(x0)} ${y} m ${n(x0 + gw)} ${y} l`);
     }
     ops.push(...lines.thin, "S", ...lines.heavy, "S");
@@ -216,6 +199,4 @@ export async function patternPdf(project: Project): Promise<Blob> {
   return new Blob([await pdfBytes(patternDocument(project))], { type: "application/pdf" });
 }
 
-export function pdfFileName(name: string) {
-  return `${name.normalize("NFC").replace(/[^\p{L}\p{N}-]+/gu, "_").replace(/^_+|_+$/g, "") || "patron"}.pdf`;
-}
+export const pdfFileName = (name: string) => exportFileName(name, "pdf");

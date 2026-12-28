@@ -237,7 +237,7 @@
 .save-status { display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted-foreground);white-space:nowrap; }
 .save-status svg { width:12px;height:12px;color:var(--success); }
 .save-dot { width:5px;height:5px;border-radius:50%;background:var(--success); }
-.project-actions { display:flex;align-items:center;gap:9px; }
+.project-actions { display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px; }
 .project-actions button { box-shadow:none; }
 .work-alert { margin:0 38px 18px;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--destructive);border-radius:var(--radius);background:var(--card);color:var(--foreground);font-size:13px; }
 .work-alert > div { display:flex;gap:8px; }
