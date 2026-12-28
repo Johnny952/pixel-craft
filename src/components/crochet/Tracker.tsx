@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, RotateCcw, CircleCheck, MoveRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, RotateCcw, Bookmark, CircleCheck, MoveRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { Corner, Project, Progress } from '@/lib/crochet/types';
+import type { Corner, LineNote, Project, Progress } from '@/lib/crochet/types';
 import type { Updater } from '@/hooks/use-project';
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import { buildLines, moveProgress, currentBlock, lineIndexAt, lineDirection, runs, describeRuns, colorCounts, rowOrigin, colOrigin, cornerFrom, type RowOrigin, type ColOrigin } from '@/lib/crochet/reading';
+import { lineKey, notedLines, setLineNote, MAX_NOTE } from '@/lib/crochet/line-notes';
 import { physicalRatio } from '@/lib/crochet/stitches';
 import { PatternCanvas } from './PatternCanvas';
 import { Field, NativeSelect } from './ui';
@@ -34,6 +35,12 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
   const rs=runs(pattern.cells,line);
   const counts=colorCounts(pattern,project.palette.length);
   const percent=Math.round(pos/total*100);
+  const key=lineKey(settings,progress.mode,line),note=project.lineNotes?.[key],done=pos===total;
+  const annotate=(patch:LineNote)=>update(p=>({...p,lineNotes:setLineNote(p.lineNotes,key,patch)}));
+  const noted=notedLines(project.lineNotes,settings,progress.mode,L);
+  const at=(i:number)=>L.lines[i]?.[0]??0,rowOf=(i:number)=>Math.floor(at(i)/settings.cols),colOf=(i:number)=>at(i)%settings.cols;
+  const marks=progress.mode==='col'?{col:done?undefined:colOf(li),cols:noted.map(n=>colOf(n.line))}
+    :settings.reading==='diagonal'?{}:{row:done?undefined:rowOf(li),rows:noted.map(n=>rowOf(n.line))};
   return <div className="studio-grid tracker-grid">
     <aside className="studio-sidebar space-y-5">
       <div className="section-heading"><h3>Tu sesión de tejido</h3><CircleCheck className="text-primary h-4 w-4"/></div>
@@ -47,9 +54,14 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
     </aside>
     <div className="studio-center">
       <div className="editor-toolbar"><span className="flex items-center gap-2 text-sm font-medium"><span className="live-dot"/>{pos===total?'Tejido completado':`${label} ${li+1}`} <span className="text-muted-foreground">{direction}</span></span><span className="text-xs text-muted-foreground">{settings.reading==='zigzag'?'Ida y vuelta':settings.reading==='linear'?'Lectura lineal':'Lectura diagonal'}</span></div>
-      <PatternCanvas pattern={pattern} palette={project.palette} ratio={physicalRatio(project.settings)} active={active} completed={completed}/>
-      <div className="reading-strip"><span className="label-xs">{pos===total?'¡Lo hiciste!':`${label} ${li+1} (${direction})`}</span><p>{pos===total?'Cada punto cuenta. Tu tejido está completo.':describeRuns(rs,project.palette)}</p></div>
+      <PatternCanvas pattern={pattern} palette={project.palette} ratio={physicalRatio(project.settings)} active={active} completed={completed} start={settings.start} marks={marks}/>
+      <div className="reading-strip"><span className="label-xs">{pos===total?'¡Lo hiciste!':`${label} ${li+1} (${direction})`}</span><p>{pos===total?'Cada punto cuenta. Tu tejido está completo.':describeRuns(rs,project.palette)}</p>{!done&&note&&<p className="line-note"><Bookmark aria-label="Marcada" className={note.marked?'marked':'hidden'}/>{note.text??'Marcada'}</p>}</div>
       <div className="tracker-navigation"><Button variant="outline" size="lg" disabled={pos===0} onClick={()=>move(-1)}><ArrowLeft/>Anterior</Button><Button size="lg" disabled={pos===total} onClick={()=>move(1)}>{pos===total?<Check/>:<MoveRight/>}{pos===total?'Completado':progress.mode==='stitch'?`Siguientes ${progress.step} puntos`:`Siguiente ${label.toLowerCase()}`}</Button></div>
+      <div className="line-notes">
+        {!done&&<><div className="line-notes-head"><label htmlFor="line-note">Nota de la {label.toLowerCase()} {li+1}</label><Button variant={note?.marked?'default':'outline'} size="sm" aria-pressed={!!note?.marked} onClick={()=>annotate({marked:!note?.marked})}><Bookmark/>Marcar {label.toLowerCase()} {li+1}</Button></div>
+        <textarea id="line-note" className="field" rows={2} maxLength={MAX_NOTE} placeholder="Por ejemplo: aumento al final" value={note?.text??''} onChange={e=>annotate({text:e.target.value})}/></>}
+        {noted.length>0&&<ul aria-label="Notas y marcas">{noted.map(n=><li key={n.line}><button type="button" onClick={()=>set({position:L.starts[n.line]??0})}><Bookmark className={n.note.marked?'marked':undefined} aria-hidden="true"/><b>{label} {n.line+1}</b><span>{n.note.text??'Marcada'}</span></button></li>)}</ul>}
+      </div>
     </div>
     <aside className="studio-sidebar right-sidebar"><div className="section-heading"><h3>Hilos del proyecto</h3><span className="text-xs text-muted-foreground">{project.palette.length}</span></div><div className="yarn-counts">{project.palette.map((c,i)=><div key={c.id} className="yarn-count-row"><span className="yarn-swatch" style={{backgroundColor:c.hex}}/><div><strong>{c.name}</strong><span>{Math.round((counts[i]??0)/total*100)}% del patrón</span></div><b>{(counts[i]??0).toLocaleString('es')}<span>puntos</span></b></div>)}</div><div className="current-runs"><span className="label-xs">Secuencia actual</span>{rs.map((run,i)=><div className="run-row" key={i}><span className="small-swatch" style={{backgroundColor:project.palette[run.color]?.hex??'transparent'}}/><span>{project.palette[run.color]?.name??'Vacío'}</span><b>× {run.count}</b></div>)}</div></aside>
   </div>;

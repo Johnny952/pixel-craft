@@ -43,6 +43,13 @@ describe('work already done on the pattern',()=>{
   it('a fresh compilation is not marked as edited by hand',()=>{
     const p=working();expect(applyCompilation({...p,pattern:{...p.pattern,edited:true}},result(4),2,2).pattern?.edited).toBeFalsy();
   });
+  it('notes last as long as the size of the pattern',()=>{
+    const noted={...working(),progress:{...working().progress,position:0},lineNotes:{f0:{text:'Aumento'}}};
+    expect(applyCompilation(noted,result(4),2,2).lineNotes).toEqual(noted.lineNotes);
+    expect(compilationLoss(noted,2,2)).toBeNull();
+    expect(applyCompilation(noted,result(6),3,2).lineNotes).toBeUndefined();
+    expect(compilationLoss(noted,3,2)).toBe('Cambia el tamaño del patrón: se borrarán las notas y marcas de Tejer.');
+  });
   it('nothing is lost when only progress exists and the size is unchanged',()=>expect(compilationLoss(working(),2,2)).toBeNull());
   it('nothing is lost without a pattern',()=>expect(compilationLoss({...working(),pattern:null},2,2)).toBeNull());
   it('warns when the size change restarts the progress',()=>{

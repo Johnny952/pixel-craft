@@ -21,7 +21,7 @@ const paletteValue=(p:PaletteColor[])=>JSON.stringify(p.map(c=>[c.id,c.hex.toLow
 
 /** The project still shows the sample garden and holds nothing the user made. */
 function isUntouchedDemo(p: Project): boolean {
-  if(p.progress.position>0||p.pattern?.edited||p.layers.length>1)return false;
+  if(p.progress.position>0||p.lineNotes||p.pattern?.edited||p.layers.length>1)return false;
   if(paletteValue(p.palette)!==paletteValue(DEMO_PALETTE))return false;
   const layer=p.layers[0];
   return !layer||(layer.id===DEMO_LAYER_ID&&layerValue(layer)===layerValue(demoLayer()));

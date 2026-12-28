@@ -1,5 +1,6 @@
 import { chartInfo } from "./chart";
 import type { Project } from "./types";
+import { labelStep } from "./ruler";
 
 /** Safari on iPhone draws nothing on a canvas with more pixels than this. */
 export const MAX_AREA = 16_777_216;
@@ -25,8 +26,7 @@ const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(ma
 const singleLine = (name: string, fallback: string) => name.trim().replace(/\s+/g, " ") || fallback;
 
 function axisLabels(lines: number[], numberOf: (i: number) => number, cell: number, needed: number): AxisLabel[] {
-  // Number 1 is always written, so it must not touch the next one either.
-  const step = [1, 5, 10, 20, 50].find((s) => (s === 1 ? 1 : s - 1) * cell >= needed) ?? 100;
+  const step = labelStep(cell, needed);
   return lines.slice(0, -1).flatMap((from, i) => {
     const number = numberOf(i);
     return number === 1 || number % step === 0 ? [{ text: String(number), at: (from + (lines[i + 1] ?? from)) / 2 }] : [];

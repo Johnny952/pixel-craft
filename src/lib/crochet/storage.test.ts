@@ -3,6 +3,14 @@ import { defaultProject } from './defaults';
 import { projectSchema } from './project-schema';
 
 describe('project files',()=>{
+  it('JSON keeps the notes and marks and still accepts projects without them',()=>{
+    const read=(lineNotes?:unknown)=>projectSchema.safeParse(JSON.parse(JSON.stringify({...defaultProject(),lineNotes})));
+    const notes={f0:{text:'Aumento'},c12:{marked:true}};
+    expect(read(notes).data?.lineNotes).toEqual(notes);
+    expect(read().success).toBe(true);
+    expect(read({otra:{text:'a'}}).success).toBe(false);
+    expect(read({f0:{text:'a'.repeat(501)}}).success).toBe(false);
+  });
   it('JSON keeps the advances that can be undone and still accepts projects without them',()=>{
     const p=defaultProject();
     const read=(trail?:unknown)=>projectSchema.safeParse(JSON.parse(JSON.stringify({...p,progress:{...p.progress,position:9,trail}})));

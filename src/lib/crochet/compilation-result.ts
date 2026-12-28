@@ -11,6 +11,7 @@ export function compilationLoss(project: Project, cols: number, rows: number): s
   const losses:string[]=[];
   if(project.pattern.edited)losses.push('Se perderán los puntos que cambiaste a mano.');
   if(project.progress.position>0&&!sameSize(project,cols,rows))losses.push('Cambia el tamaño del patrón: el progreso de Tejer volverá al principio.');
+  if(project.lineNotes&&!sameSize(project,cols,rows))losses.push('Cambia el tamaño del patrón: se borrarán las notas y marcas de Tejer.');
   return losses.length?losses.join('\n'):null;
 }
 
@@ -25,8 +26,9 @@ export function applyCompilation(project: Project, result: CompileResult, cols: 
     const previous=indexed?.hex.toLowerCase()===hex?indexed:project.palette.find(c=>c.hex.toLowerCase()===hex);
     return previous?{...previous,hex}:{id:`compiled-${i}-${hex.slice(1)}`,hex,name:`Hilo ${i+1}`};
   });
-  const progress=sameSize(project,cols,rows)?project.progress:{...project.progress,position:0,trail:undefined};
-  return {...project,palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings)},progress};
+  const same=sameSize(project,cols,rows);
+  const progress=same?project.progress:{...project.progress,position:0,trail:undefined};
+  return {...project,palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings)},progress,lineNotes:same?project.lineNotes:undefined};
 }
 
 /** Everything a compilation depends on; the yarn estimate is not part of it. */

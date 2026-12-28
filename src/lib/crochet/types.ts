@@ -81,6 +81,9 @@ export interface Progress {
   trail?: number[] | undefined;
 }
 
+export interface LineNote { text?: string | undefined; marked?: boolean | undefined }
+export type LineNotes = Record<string, LineNote>;
+
 export interface Project {
   version: 1;
   name: string;
@@ -90,4 +93,6 @@ export interface Project {
   palette: PaletteColor[];
   pattern: Pattern | null;
   progress: Progress;
+  /** Notes and marks of rows, columns or diagonals, by lineKey. */
+  lineNotes?: LineNotes | undefined;
 }

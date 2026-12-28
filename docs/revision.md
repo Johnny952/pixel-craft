@@ -166,7 +166,6 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 **Edición y uso**
 - Deshacer va celda por celda, con 60 pasos, y se pierde al cambiar de fase o de tema.
 - El cuentagotas empieza a pintar si se arrastra (`Compiler.tsx:58`), y no se puede desplazar la vista mientras se pinta.
-- El gráfico no muestra números de fila ni de columna.
 - Se redibuja todo en cada paso: puede ser lento a 400×400 (sin medir). Filet a 400×400 pide un canvas de 8000×8000, quizá por encima del límite de iOS.
 - En *Diseñar* falta zoom con dos dedos y tratar `pointercancel`.
 
@@ -179,6 +178,17 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 En *Tejer*, la pantalla no se apaga sola mientras queden puntos por hacer. Se activa sin tocar nada y *Tu sesión de tejido* lo indica cuando está funcionando. Se suelta al salir de *Tejer*, al terminar el tejido o al cambiar de pestaña o de app, y se recupera al volver.
 
 Requiere HTTPS (o localhost) y un navegador que lo permita. Si el sistema lo niega, por ejemplo con poca batería, no aparece el aviso y todo lo demás funciona igual.
+
+## Números, notas y marcas (cambio hecho)
+
+**Números.** *Compilar* y *Tejer* muestran los números de fila y columna en los bordes del patrón. Siguen la esquina de inicio elegida y se quedan a la vista al ampliar o mover. Si no caben todos, se muestran salteados, pero en *Tejer* siempre aparece el de la fila o columna actual.
+
+**Notas y marcas.** En *Tejer*, por fila, columna o diagonal, se puede escribir una nota de hasta 500 caracteres o marcar la línea actual. La nota se ve junto a la secuencia al llegar a esa línea, y una lista permite saltar a las que tienen nota o marca. Las filas y columnas anotadas llevan un punto junto al número.
+
+- Quedan unidas al lugar del patrón: cambiar el orden cambia su número, no la línea. Las diagonales guardan sus notas por separado en cada sentido.
+- Se conservan al reiniciar el progreso, al exportar e importar el proyecto y al recompilar con el mismo tamaño. Si cambia el tamaño, se borran y se avisa.
+
+**Límites:** las diagonales no tienen número destacado ni punto en los bordes, solo la lista. El PDF y el PNG no incluyen las notas.
 
 ## Manos libres (propuesta, sin implementar)
 
@@ -213,7 +223,7 @@ Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil 
    1. Pantalla siempre encendida mientras se teje, hecho (ver "Pantalla encendida"). Es necesaria para el modo manos libres.
    2. Deshacer exacto del último avance, hecho. "Anterior" vuelve al punto donde estabas, aunque fuera a mitad de línea, también tras recargar. Saltar a otra línea, reiniciar o cambiar el modo, el salto o el orden empieza de cero: a partir de ahí solo se deshacen los avances nuevos.
    3. Manos libres con comandos grabados (ver "Manos libres"). Depende de los dos puntos anteriores.
-   4. Números de fila y columna, y notas y marcas por fila.
+   4. Números de fila y columna, y notas y marcas por fila, hecho (ver "Números, notas y marcas").
    5. Uso sin conexión (PWA).
    6. Temporizador y limpieza de puntos sueltos.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.

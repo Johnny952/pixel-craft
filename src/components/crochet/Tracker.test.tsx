@@ -189,3 +189,44 @@ describe("Tracker screen", () => {
     expect(held).toBe(0);
   });
 });
+
+describe("Tracker notes and marks", () => {
+  const note = (n: number, kind = "fila") => screen.getByLabelText<HTMLTextAreaElement>(`Nota de la ${kind} ${n}`);
+  const next = () => fireEvent.click(screen.getByRole("button", { name: /Siguiente/ }));
+  it("keeps a note for each row and shows it when that row is reached", () => {
+    render(<Harness initial={project(0)} />);
+    fireEvent.change(note(1), { target: { value: "Aumento al final" } });
+    next();
+    expect(note(2).value).toBe("");
+    expect(document.querySelector(".reading-strip")?.textContent).not.toContain("Aumento");
+    fireEvent.click(screen.getByRole("button", { name: /Anterior/ }));
+    expect(note(1).value).toBe("Aumento al final");
+    expect(document.querySelector(".reading-strip")?.textContent).toContain("Aumento al final");
+  });
+  it("marks and unmarks the current row", () => {
+    render(<Harness initial={project(0)} />);
+    const mark = () => screen.getByRole("button", { name: "Marcar fila 1" });
+    expect(mark().getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(mark());
+    expect(mark().getAttribute("aria-pressed")).toBe("true");
+    expect(current.lineNotes).toEqual({ f3: { marked: true } });
+    fireEvent.click(mark());
+    expect(current.lineNotes).toBeUndefined();
+  });
+  it("lists the rows with notes and goes to them", () => {
+    render(<Harness initial={{ ...project(0), lineNotes: { f0: { text: "Cambiar aguja" }, c1: { text: "Otra lectura" } } }} />);
+    expect(screen.queryByText("Otra lectura")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Fila 2.*Cambiar aguja/ }));
+    expect(current.progress.position).toBe(3);
+    expect(note(2).value).toBe("Cambiar aguja");
+  });
+  it("typing a space in the note does not advance", () => {
+    render(<Harness initial={project(0)} />);
+    fireEvent.keyDown(note(1), { key: " " });
+    expect(current.progress.position).toBe(0);
+  });
+  it("rows and columns have separate notes", () => {
+    render(<Harness initial={{ ...project(0), lineNotes: { f3: { text: "De fila" } }, progress: { mode: "col", step: 1, position: 0 } }} />);
+    expect(note(1, "columna").value).toBe("");
+  });
+});

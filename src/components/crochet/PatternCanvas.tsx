@@ -2,13 +2,15 @@ import { useEffect, useRef } from 'react';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { Minus, Plus, Scan } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { Pattern, PaletteColor } from '@/lib/crochet/types';
+import { PatternRulers, type RulerMarks } from './PatternRulers';
+import type { Corner, Pattern, PaletteColor } from '@/lib/crochet/types';
 
-export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,completed,showGrid=true}: {
+export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,completed,showGrid=true,start,marks}: {
   pattern:Pattern; palette:PaletteColor[]; ratio?:number; onCell?:(i:number)=>void;
-  active?:number[]; completed?:Set<number>; showGrid?:boolean;
+  active?:number[]; completed?:Set<number>; showGrid?:boolean; start:Corner; marks?:RulerMarks;
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
+  const surface=useRef<HTMLDivElement>(null);
   const paint=useRef(false);
   const cw=10,ch=cw*ratio;
   useEffect(()=>{
@@ -33,7 +35,7 @@ export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,complete
     }
   },[pattern,palette,ratio,active,completed,showGrid]);
   const cell=(e:React.PointerEvent<HTMLCanvasElement>)=>{const c=ref.current;if(!c)return; const r=c.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)/r.width*pattern.cols),y=Math.floor((e.clientY-r.top)/r.height*pattern.rows);if(x>=0&&x<pattern.cols&&y>=0&&y<pattern.rows)onCell?.(y*pattern.cols+x);};
-  return <div className="pattern-surface">
+  return <div className="pattern-surface" ref={surface}>
     <TransformWrapper initialScale={0.72} minScale={0.15} maxScale={12} centerOnInit wheel={{step:0.07}} panning={{disabled:!!onCell}} doubleClick={{disabled:true}}>
       {({zoomIn,zoomOut,centerView})=><>
         <div className="view-tools"><Button variant="secondary" size="icon" title="Alejar" aria-label="Alejar" onClick={()=>zoomOut()}><Minus/></Button><span className="view-label">Vista del patrón</span><Button variant="secondary" size="icon" title="Acercar" aria-label="Acercar" onClick={()=>zoomIn()}><Plus/></Button><Button variant="secondary" size="icon" title="Centrar patrón" aria-label="Centrar patrón" onClick={()=>centerView(0.72)}><Scan/></Button></div>
@@ -43,6 +45,7 @@ export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,complete
             onPointerMove={e=>{if(paint.current)cell(e);}}
             onPointerUp={()=>{paint.current=false;}} onPointerCancel={()=>{paint.current=false;}} />
         </TransformComponent>
+        <PatternRulers pattern={pattern} start={start} ratio={ratio} cellWidth={cw} marks={marks} surface={surface}/>
       </>}
     </TransformWrapper>
   </div>;

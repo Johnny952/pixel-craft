@@ -43,6 +43,7 @@ describe('addImage',()=>{
   it('keeps a name the user chose',()=>expect(addImage(demo({name:'Manta de Ana'}),photo).name).toBe('Manta de Ana'));
   it('adds the second photo next to the first',()=>expect(ids(addImage(addImage(demo(),photo),layer({id:'two'})))).toEqual(['photo','two']));
 
+  it('keeps a demo with notes',()=>expectKept(demo({lineNotes:{f0:{marked:true}}})));
   it('keeps a demo already being crocheted',()=>expectKept(demo({progress:{mode:'row',step:5,position:3}})));
   it('keeps a demo with stitches painted by hand',()=>expectKept(demo({pattern:{...defaultProject().pattern!,edited:true}})));
   it('keeps a demo with changed colours',()=>expectKept(demo({palette:defaultProject().palette.map((c,i)=>i?c:{...c,hex:'#000000'})})));
