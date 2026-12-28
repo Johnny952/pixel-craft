@@ -270,7 +270,7 @@ El reconocimiento está en `src/lib/voice`: corta el sonido en palabras y las co
    5. Uso sin conexión e instalable en el móvil, hecho (ver "Uso sin conexión").
    6. Limpieza de puntos sueltos, hecho (ver "Puntos sueltos").
    7. Temporizador, hecho (ver "Tiempo de tejido").
-4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
+4. **Técnicas y diseño.** (Diseño libre con puntos reales: ver la [investigación](diseno-de-tejidos.md).) C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 
 ## Alcance de la revisión
 
