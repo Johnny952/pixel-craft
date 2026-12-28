@@ -10,33 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PruebaVozRouteImport } from './routes/prueba-voz'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PruebaVozRoute = PruebaVozRouteImport.update({
+  id: '/prueba-voz',
+  path: '/prueba-voz',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/prueba-voz': typeof PruebaVozRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/prueba-voz': typeof PruebaVozRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/prueba-voz': typeof PruebaVozRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/prueba-voz'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/prueba-voz'
+  id: '__root__' | '/' | '/prueba-voz'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PruebaVozRoute: typeof PruebaVozRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +58,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/prueba-voz': {
+      id: '/prueba-voz'
+      path: '/prueba-voz'
+      fullPath: '/prueba-voz'
+      preLoaderRoute: typeof PruebaVozRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PruebaVozRoute: PruebaVozRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -229,7 +229,7 @@ Los cambios se guardan 0,6 segundos después de hacerlos, y el navegador no espe
 
 **Probado** en Chrome de escritorio con la versión compilada: avanzar y, a los 0,1 y 1,5 segundos, recargar (de dos formas) o volver a entrar en la página. En los seis casos se conservaron el avance y el tiempo. No se ha probado en un móvil real.
 
-## Manos libres (propuesta, sin implementar)
+## Manos libres (en prueba, sin incluir en *Tejer*)
 
 Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil por fila, columna o diagonal; por puntos solo compensa con saltos grandes.
 
@@ -247,10 +247,14 @@ Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil 
 **Por qué no el dictado del navegador.** En Chrome el audio va por defecto a un servidor, y el soporte es desigual: Android no tenía reconocimiento local a principios de 2026 y en iPhone hay fallos reportados.
 
 **Riesgos**
-- Falsos avances por la tele o una conversación. Es el riesgo principal y no se ha medido.
+- Falsos avances por la tele o una conversación. Es el riesgo principal y no se ha medido con una voz real.
 - Consumo de batería con el micrófono abierto.
 - El móvil puede cortar el micrófono con la pantalla apagada o la app en segundo plano.
 - Requiere HTTPS (o localhost).
+
+**Prueba de voz.** La página `/prueba-voz` no está enlazada desde la app y no toca el proyecto. Pide 5 muestras de cada comando y mide dos cosas, en silencio y con la tele: 20 comandos en orden aleatorio, y los avances por error mientras nadie da órdenes. No guarda ni envía audio. "Copiar resultados" copia solo números: cuánto se pareció cada sonido a los comandos. Necesita conexión para abrirse.
+
+El reconocimiento está en `src/lib/voice`: corta el sonido en palabras y las compara con las muestras (MFCC y DTW). Con voces sintéticas, que varían menos que una persona, acertó en silencio, pero con la tele de fondo no reconoció muchos comandos. No los confundió, ni avanzó solo con unos minutos de habla continua. Eso no demuestra que funcione con una voz real; los límites se ajustarán con los resultados de la prueba.
 
 **Para darlo por bueno**, medir en un móvil real, en silencio y con la tele puesta, los comandos acertados y los falsos avances por hora. Si falla demasiado: modelo de voz local, más pesado, o mando o pedal Bluetooth que envíe flechas o espacio, teclas que la app ya atiende (sin probar con uno).
 
