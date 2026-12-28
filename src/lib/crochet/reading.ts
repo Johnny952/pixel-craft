@@ -1,6 +1,13 @@
-import type { AdvanceMode, Pattern, PaletteColor, Progress, Settings } from "./types";
+import type { AdvanceMode, Corner, Pattern, PaletteColor, Progress, Settings } from "./types";
 
 export interface Lines { lines: number[][]; order: number[]; starts: number[]; lineOf: Int32Array }
+
+export type RowOrigin = "b" | "t";
+export type ColOrigin = "r" | "l";
+/** The start corner fixes where row 1 and column 1 are; each side can be changed on its own. */
+export const rowOrigin = (start: Corner): RowOrigin => (start === "bl" || start === "br" ? "b" : "t");
+export const colOrigin = (start: Corner): ColOrigin => (start === "bl" || start === "tl" ? "l" : "r");
+export const cornerFrom = (row: RowOrigin, col: ColOrigin): Corner => `${row}${col}`;
 
 /** Build the working sequence of cells (index r*cols+c, r=0 top) according to reading settings. */
 export function buildLines(s: Pick<Settings, "cols" | "rows" | "reading" | "start">, mode: AdvanceMode): Lines {

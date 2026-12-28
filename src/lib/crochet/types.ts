@@ -53,7 +53,12 @@ export interface CompileOptions {
   background: string; // hex fill for empty areas
 }
 
-export interface Pattern { cols: number; rows: number; cells: number[] } // palette index, -1 = empty
+export interface Pattern {
+  cols: number;
+  rows: number;
+  cells: number[]; // palette index, -1 = empty
+  edited?: boolean | undefined; // stitches painted by hand since the last compilation
+}
 
 export type AdvanceMode = "row" | "col" | "stitch";
 

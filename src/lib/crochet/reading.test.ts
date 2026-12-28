@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, buildLines, describeRuns, floodFill, removeColor, runs } from "./reading";
+import { advance, buildLines, colOrigin, cornerFrom, describeRuns, floodFill, removeColor, rowOrigin, runs } from "./reading";
 import { cellRatio } from "./stitches";
 import type { Settings } from "./types";
 
@@ -22,6 +22,17 @@ describe("reading order", () => {
   it("row mode advances to the start of the next row", () => {
     const L = buildLines(base, "row");
     expect(advance(L, { mode: "row", step: 1, position: 1 }, 1)).toBe(3);
+  });
+  it("splits every start corner into row and column origins and back", () => {
+    for (const c of ["br", "bl", "tr", "tl"] as const) expect(cornerFrom(rowOrigin(c), colOrigin(c))).toBe(c);
+  });
+  it("row origin decides whether row 1 is the bottom or the top one", () => {
+    expect(buildLines({ ...base, start: cornerFrom("b", "l") }, "row").lines[0]).toEqual([3, 4, 5]);
+    expect(buildLines({ ...base, start: cornerFrom("t", "l") }, "row").lines[0]).toEqual([0, 1, 2]);
+  });
+  it("column origin decides whether column 1 is the rightmost or the leftmost one", () => {
+    expect(buildLines({ ...base, start: cornerFrom("t", "r") }, "col").lines[0]).toEqual([2, 5]);
+    expect(buildLines({ ...base, start: cornerFrom("t", "l") }, "col").lines[0]).toEqual([0, 3]);
   });
 });
 

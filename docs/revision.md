@@ -1,0 +1,106 @@
+# Revisión de Punto a Punto
+
+Fecha: 28 de diciembre de 2026. Las referencias `archivo:línea` corresponden al commit `1fbd2f0`.
+
+Está corregido el orden de filas y columnas y lo que podía hacer perder el proyecto o el progreso (los dos apartados siguientes). **El resto de lo que se lista aquí sigue pendiente**; en la tabla, la columna *Estado* lo indica.
+
+## Orden de filas y columnas (cambio hecho)
+
+**Qué pasaba.** La numeración sigue la esquina de inicio, que por defecto es abajo a la derecha: la fila 1 era la de abajo y la columna 1 la de la derecha. Es habitual en gráficos de crochet, pero solo se podía cambiar en *Diseñar → Esquina de inicio* y nada lo indicaba al tejer.
+
+**Qué hay ahora.** En *Tejer* hay dos selectores:
+
+| Selector | Opciones |
+|---|---|
+| Orden de las filas | De abajo hacia arriba (por defecto) / De arriba hacia abajo |
+| Orden de las columnas | De derecha a izquierda (por defecto) / De izquierda a derecha |
+
+- Usan el mismo ajuste que *Esquina de inicio* (`settings.start`): cambiar uno cambia el otro, y los proyectos guardados siguen siendo válidos.
+- Al avanzar por fila, el orden de las columnas decide por qué lado empieza la fila 1. Al avanzar por columna, el orden de las filas decide por qué extremo empieza la columna 1. En zigzag, las siguientes se alternan.
+- **Con el trabajo empezado**, se conserva la cantidad de puntos hechos, pero contada desde el nuevo inicio, así que se marcan otras celdas. Volver al orden anterior lo restaura. Conviene elegirlo antes de empezar.
+
+## Protección del proyecto y del progreso (cambio hecho)
+
+| Situación | Ahora |
+|---|---|
+| Fusionar o quitar colores | La paleta y el patrón quedan siempre válidos, y el destino elegido no cambia al fusionar varias veces |
+| Guardar un proyecto que después no se podría abrir | Se valida antes de guardar; si falla, indica "No se pudo guardar" y se conserva el último guardado válido |
+| Nombres de más de 200 caracteres, imágenes no admitidas o más de 100 capas | Se limitan o se rechazan al añadirlos, con un aviso que nombra el archivo |
+| Proyecto guardado ilegible | Se aparta sin sobrescribirlo y se ofrece *Descargar copia* o *Descartar* |
+| El navegador no permite abrir el almacenamiento | Indica "Sin guardar" y pide exportar |
+| Recompilar | Conserva el progreso si el tamaño no cambia; si se van a perder progreso o puntos retocados, pregunta antes |
+| Retocar puntos mientras se compila | Se conserva el retoque y se descarta esa compilación, con aviso |
+| "Ir a fila" | Solo se mueve al confirmar un número (Intro o salir del campo) |
+| Importar | Pregunta antes de reemplazar el proyecto actual |
+| Pestaña antigua sin cambios | Ya no sobrescribe al ocultarse lo que guardó otra pestaña |
+
+**Límites que siguen:**
+- Si se edita el mismo proyecto en dos pestañas, gana la última que guarda.
+- La copia de un proyecto ilegible conserva los datos, pero puede que no se pueda importar sin repararla.
+- Los patrones retocados antes de este cambio no tienen la marca de retoque, así que recompilarlos no avisa de esa pérdida.
+- Si se recompila con el mismo tamaño, se conserva la posición, pero los colores ya tejidos pueden cambiar.
+
+## Concepto
+
+**A favor:** seguimiento punto por punto con zigzag y esquina de inicio, proceso en el dispositivo y compilación en un worker.
+
+**Carencias:** un solo proyecto a la vez, sin patrón imprimible, y filet y mosaico solo duplican la resolución (no aplican la técnica real).
+
+## Errores comprobados
+
+*Navegador*: reproducido en la app. *Script*: reproducido llamando al código.
+
+| Gravedad | Error | Dónde | Prueba | Estado |
+|---|---|---|---|---|
+| Crítica | Fusionar colores dos veces, si el destino era el último color, deja celdas inválidas. Indica "Guardado", pero al recargar aparece la demo sin aviso y se sobrescribe el proyecto | `PalettePanel.tsx:11,32`, `project-schema.ts:19`, `storage.ts:31`, `use-project.ts:16-31` | Navegador | Corregido |
+| Crítica | Se guardan proyectos que luego se rechazan al cargar: nombre de más de 200 caracteres, capa GIF o más de 100 capas. Comprobado el rechazo, no la pérdida final | `index.tsx:33`, `PalettePanel.tsx:27`, `Composer.tsx:148` | Script | Corregido |
+| Alta | Recompilar pone el progreso a 0 | `compilation-result.ts:16` | Navegador | Corregido |
+| Alta | Borrar el campo "Ir a fila" salta al inicio y pierde la posición | `Tracker.tsx:40` | Navegador | Corregido |
+| Alta | Una foto subida sobre la demo se compila con los 6 colores de los tulipanes y queda encima de la capa de demo | paleta automática desactivada en la demo | Navegador | Pendiente |
+| Alta | Si se suben una imagen dañada y otra buena, la buena se omite sin mensaje | `Composer.tsx:114-128` | Navegador | Corregido |
+| Media | Renombrar un color borra el historial de deshacer | `Compiler.tsx:28` | Navegador | Pendiente |
+| Media | Espacio con otro botón enfocado avanza el patrón en vez de pulsar el botón | `Tracker.tsx:19` | Navegador | Pendiente |
+| Media | "Anterior" a mitad de fila salta a la fila previa (10 columnas: de 25 a 10, no a 20) | `reading.ts:56-61` | Script | Pendiente |
+| Media | La flecha de dirección es incorrecta en la mitad de las diagonales | `Tracker.tsx:28` | Script | Pendiente |
+| Media | El brillo altera también el color de fondo | `pipeline.ts:227-231` | Script | Pendiente |
+| Baja | Borrar "Columnas" fuerza el valor 1 | `SetupPanel.tsx:8` | Navegador | Pendiente |
+
+Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que cambian): nitidez 200, 2,3 %; suavizado 10, 0,4 %; posterizado 1, 0,0 %; posterizado 4, 21,2 %.
+
+## Riesgos deducidos del código (sin reproducir)
+
+**Pérdida de trabajo**
+- Corregidos: pestaña antigua que sobrescribe al ocultarse, guardado fallido sin aviso, importar sin confirmar y recompilar descartando retoques.
+- Dos pestañas editadas a la vez se sobrescriben entre sí.
+- Cambiar modo, lectura o esquina cambia qué celdas representa el progreso. En *Tejer* ahora se avisa al cambiar el orden; en los demás casos, no.
+
+**Diseño y compilación**
+- Cambiar la puntada tras compilar no avisa de que el patrón quedó desactualizado.
+- La opacidad al 50 % se ve cerca del 82 % en el editor (`Composer.tsx:50-55`).
+- Cambiar columnas o filas no reescala las capas, y "Rellenar cuadrícula" ignora la rotación.
+- La rasterización se limita a 1400 px (`render.ts:50`).
+- Una capa dañada, aunque esté oculta, hace fallar la compilación.
+- La proporción de `sc` (1,15) no coincide con la muestra por defecto (0,9).
+- Puede haber ids de paleta duplicados (`compilation-result.ts:13`).
+
+**Edición y uso**
+- Deshacer va celda por celda, con 60 pasos, y se pierde al cambiar de fase o de tema.
+- El cuentagotas empieza a pintar si se arrastra (`Compiler.tsx:58`), y no se puede desplazar la vista mientras se pinta.
+- El gráfico no muestra números de fila ni de columna.
+- Se redibuja todo en cada paso: puede ser lento a 400×400 (sin medir). Filet a 400×400 pide un canvas de 8000×8000, quizá por encima del límite de iOS.
+- En *Diseñar* falta zoom con dos dedos y tratar `pointercancel`.
+
+**Detalles**
+- Plural "diagonals"; el nombre del archivo exportado pierde los acentos (`storage.ts:41`).
+- Páginas 404 y de error en inglés, `twitter:site` apunta a @Lovable y Google Fonts se carga de un tercero.
+
+## Propuestas, en orden recomendado
+
+1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas, avisar entre pestañas y los errores pendientes de la tabla.
+2. **Patrón y biblioteca.** Exportar a PDF/PNG con símbolos, numeración y filas escritas; varios proyectos; tamaño en cm y estimación de lana; elegir entre foto propia y demo, con paleta automática para fotos.
+3. **Tejer con comodidad.** Uso sin conexión (PWA), pantalla siempre encendida, notas y marcas por fila, temporizador, números de fila y columna, limpieza de puntos sueltos.
+4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
+
+## Alcance de la revisión
+
+Sobre `1fbd2f0` pasaban los 24 tests, la comprobación de tipos y el build. El lint fallaba: 619 errores y 8 avisos, casi todos de formato (sin prettier: 1 error y 8 avisos). No se probó en el navegador: móvil, dos pestañas ni importar/exportar.

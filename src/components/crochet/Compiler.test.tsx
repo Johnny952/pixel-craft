@@ -1,0 +1,80 @@
+import { useState } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultProject } from "@/lib/crochet/defaults";
+import { physicalDimensions } from "@/lib/crochet/stitches";
+import type { Project } from "@/lib/crochet/types";
+import { Compiler } from "./Compiler";
+
+vi.mock("./PatternCanvas", () => ({
+  PatternCanvas: ({ onCell }: { onCell?: (i: number) => void }) => <button onClick={() => onCell?.(0)}>celda</button>,
+}));
+vi.mock("@/lib/crochet/render", () => ({ rasterize: async () => ({ width: 1, height: 1, data: new Uint8ClampedArray(4) }) }));
+
+let worker: { onmessage: ((e: { data: unknown }) => void) | null; posted: number };
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal("Worker", function () {
+    worker = { onmessage: null, posted: 0 };
+    return Object.assign(worker, { onerror: null, postMessage() { worker.posted++; }, terminate() {} });
+  });
+  vi.spyOn(toast, "error").mockReturnValue(1);
+  vi.spyOn(toast, "success").mockReturnValue(1);
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+let current: Project;
+function Harness({ initial }: { initial: Project }) {
+  const [project, setProject] = useState(initial);
+  current = project;
+  return <Compiler project={project} update={(fn) => setProject((p) => fn(p))} />;
+}
+
+const settings = { ...defaultProject().settings, cols: 10, rows: 10 };
+const { cols, rows } = physicalDimensions(settings);
+function project(): Project {
+  return {
+    ...defaultProject(), settings,
+    layers: [{ id: "l", name: "x", src: "data:image/png;base64,AA==", naturalW: 1, naturalH: 1, x: 0, y: 0, scale: 1, rotation: 0,
+      flipX: false, flipY: false, opacity: 1, crop: { x: 0, y: 0, w: 1, h: 1 }, visible: true }],
+    palette: [{ id: "a", hex: "#ffffff", name: "Blanco" }, { id: "b", hex: "#ff0000", name: "Rojo" }],
+    pattern: { cols, rows, cells: new Array<number>(cols * rows).fill(1) },
+    progress: { mode: "row", step: 1, position: 4 },
+  };
+}
+const paint = () => { fireEvent.click(screen.getByLabelText("Pincel")); fireEvent.click(screen.getByText("celda")); };
+const compile = () => fireEvent.click(screen.getByText("Compilar patrón"));
+const finish = () => act(() => worker.onmessage?.({ data: { result: { cells: new Array<number>(cols * rows).fill(0), palette: [[255, 255, 255], [255, 0, 0]] } } }));
+
+describe("Compiler", () => {
+  it("asks before replacing stitches painted by hand, and keeps them if declined", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<Harness initial={project()} />);
+    paint();
+    expect(current.pattern?.edited).toBe(true);
+    compile();
+    await act(async () => {});
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("a mano"));
+    expect(worker.posted).toBe(0);
+  });
+  it("compiles without asking when nothing is lost, keeping the progress", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<Harness initial={project()} />);
+    compile();
+    await waitFor(() => expect(worker.posted).toBe(1));
+    finish();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(current.pattern?.cells[0]).toBe(0);
+    expect(current.progress.position).toBe(4);
+  });
+  it("does not overwrite stitches painted while it was compiling", async () => {
+    render(<Harness initial={project()} />);
+    compile();
+    await waitFor(() => expect(worker.posted).toBe(1));
+    paint();
+    finish();
+    expect(current.pattern?.cells.slice(0, 2)).toEqual([0, 1]);
+    expect(toast.error).toHaveBeenCalled();
+  });
+});

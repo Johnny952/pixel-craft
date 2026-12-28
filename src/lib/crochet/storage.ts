@@ -1,7 +1,13 @@
 import type { Project } from "./types";
 import { projectSchema } from "./project-schema";
 
-const DB = "crochet-studio", STORE = "kv", KEY = "current";
+const DB = "crochet-studio", STORE = "kv", KEY = "current", UNREADABLE = "unreadable";
+
+export interface StoredWork {
+  project: Project | null;
+  /** Raw projects that failed validation, set aside so autosave cannot overwrite them. */
+  unreadable: unknown[];
+}
 
 function open(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
@@ -12,35 +18,68 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveProject(p: Project) {
+/** Runs one transaction and settles only once it is committed or aborted. */
+async function readwrite(run: (store: IDBObjectStore) => void): Promise<void> {
   const db = await open();
-  await new Promise<void>((res, rej) => {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(p, KEY);
-    tx.oncomplete = () => res();
-    tx.onerror = () => rej(tx.error);
-  });
-  db.close();
+  try {
+    await new Promise<void>((res, rej) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.oncomplete = () => res();
+      // A full disk aborts the transaction without an error event.
+      tx.onabort = () => rej(tx.error ?? new Error("El navegador canceló la operación"));
+      run(tx.objectStore(STORE));
+    });
+  } finally {
+    db.close();
+  }
 }
 
-export async function loadProject(): Promise<Project | null> {
-  try {
-    const db = await open();
-    return await new Promise((res) => {
-      const r = db.transaction(STORE).objectStore(STORE).get(KEY);
-      r.onsuccess = () => { db.close(); const parsed=projectSchema.safeParse(r.result); res(parsed.success?parsed.data:null); };
-      r.onerror = () => res(null);
-    });
-  } catch { return null; }
+export async function saveProject(p: Project) {
+  projectSchema.parse(p); // never replace a good project with one that would not load
+  await readwrite((store) => store.put(p, KEY));
+}
+
+/** Rejects when the browser cannot read, so callers can tell a failure from an empty store. */
+export async function loadProject(): Promise<StoredWork> {
+  const work: StoredWork = { project: null, unreadable: [] };
+  await readwrite((store) => {
+    const copies = store.get(UNREADABLE);
+    copies.onsuccess = () => {
+      if (Array.isArray(copies.result)) work.unreadable = copies.result;
+      const current = store.get(KEY);
+      current.onsuccess = () => {
+        if (current.result === undefined) return;
+        const parsed = projectSchema.safeParse(current.result);
+        if (parsed.success) { work.project = parsed.data; return; }
+        work.unreadable = [...work.unreadable, current.result];
+        store.put(work.unreadable, UNREADABLE);
+        store.delete(KEY);
+      };
+    };
+  });
+  return work;
+}
+
+export async function discardUnreadable() {
+  await readwrite((store) => store.delete(UNREADABLE));
+}
+
+function download(data: unknown, name: string) {
+  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 export function exportProject(p: Project) {
-  const blob = new Blob([JSON.stringify(p)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `${p.name.replace(/[^\w-]+/g, "_") || "patron"}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  download(p, `${p.name.replace(/[^\w-]+/g, "_") || "patron"}.json`);
+}
+
+/** One file per copy: each has the same shape as an exported project. */
+export function downloadUnreadable(copies: unknown[]) {
+  copies.forEach((copy, i) => download(copy, `proyecto_no_leido_${i + 1}.json`));
 }
 
 export async function importProject(file: File): Promise<Project> {

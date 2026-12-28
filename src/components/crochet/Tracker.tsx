@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, RotateCcw, CircleCheck, MoveRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { Project, Progress } from '@/lib/crochet/types';
+import type { Corner, Project, Progress } from '@/lib/crochet/types';
 import type { Updater } from '@/hooks/use-project';
-import { buildLines, advance, currentBlock, lineIndexAt, runs, describeRuns, colorCounts } from '@/lib/crochet/reading';
+import { buildLines, advance, currentBlock, lineIndexAt, runs, describeRuns, colorCounts, rowOrigin, colOrigin, cornerFrom, type RowOrigin, type ColOrigin } from '@/lib/crochet/reading';
 import { physicalRatio } from '@/lib/crochet/stitches';
 import { PatternCanvas } from './PatternCanvas';
 import { Field, NativeSelect } from './ui';
@@ -14,6 +14,8 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
   const L=useMemo(()=>buildLines(settings,project.progress.mode),[settings.cols,settings.rows,settings.reading,settings.start,project.progress.mode]);
   const progress=project.progress;
   const set=(patch:Partial<Progress>)=>update(p=>({...p,progress:{...p.progress,...patch}}));
+  const setStart=(start:Corner)=>update(p=>({...p,settings:{...p.settings,start}}));
+  const fromRow=rowOrigin(settings.start),fromCol=colOrigin(settings.start);
   const move=useCallback((dir:1|-1)=>update(p=>({...p,progress:{...p.progress,position:advance(L,p.progress,dir)}})),[L,update]);
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();move(1);}else if(['ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();move(-1);}};
@@ -34,10 +36,12 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
     <aside className="studio-sidebar space-y-5">
       <div className="section-heading"><h3>Tu sesión de tejido</h3><CircleCheck className="text-primary h-4 w-4"/></div>
       <Field label="Modo de avance"><NativeSelect value={progress.mode} onChange={v=>set({mode:v})} options={[{value:'row',label:'Por fila'},{value:'col',label:'Por columna'},{value:'stitch',label:'Por grupo de puntos'}]}/></Field>
+      <Field label="Orden de las filas"><NativeSelect<RowOrigin> value={fromRow} onChange={v=>setStart(cornerFrom(v,fromCol))} options={[{value:'b',label:'De abajo hacia arriba'},{value:'t',label:'De arriba hacia abajo'}]}/></Field>
+      <Field label="Orden de las columnas" hint={pos>0?'Al cambiar el orden se conserva la cantidad de puntos hechos, pero contada desde el nuevo inicio.':''}><NativeSelect<ColOrigin> value={fromCol} onChange={v=>setStart(cornerFrom(fromRow,v))} options={[{value:'r',label:'De derecha a izquierda'},{value:'l',label:'De izquierda a derecha'}]}/></Field>
       {progress.mode==='stitch'&&<><Field label="Tamaño del salto"><div className="jump-controls">{[1,3,5,10].map(n=><Button key={n} variant={progress.step===n?'default':'outline'} size="sm" onClick={()=>set({step:n})}>{n}</Button>)}</div></Field><Field label="Salto personalizado"><input aria-label="Salto personalizado" className="field" type="number" min={1} max={total} value={progress.step} onChange={e=>set({step:Math.max(1,Math.min(total,Math.round(Number(e.target.value)||1)))})}/></Field></>}
       <div className="tracker-progress"><div className="flex justify-between items-baseline"><span className="label-xs">Progreso del tejido</span><strong>{percent}%</strong></div><progress value={pos} max={total}/><p>{pos.toLocaleString('es')} de {total.toLocaleString('es')} puntos</p></div>
       <div className="tracker-position"><span className="label-xs">{label} activa</span><div><strong>{pos===total?'✓':li+1}</strong><span className="direction-arrow">{direction}</span></div><span className="text-xs text-muted-foreground">de {L.lines.length} {label.toLowerCase()}s</span></div>
-      <div className="space-y-3"><Field label={`Ir a ${label.toLowerCase()}`}><input aria-label={`Ir a ${label.toLowerCase()}`} className="field" type="number" value={li+1} min={1} max={L.lines.length} onChange={e=>{const i=Math.max(0,Math.min(L.lines.length-1,Number(e.target.value)-1));set({position:L.starts[i]??0});}}/></Field><Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={()=>{if(window.confirm('¿Reiniciar el progreso del tejido?'))set({position:0});}}><RotateCcw/>Reiniciar progreso</Button></div>
+      <div className="space-y-3"><Field label={`Ir a ${label.toLowerCase()}`}><LineField label={`Ir a ${label.toLowerCase()}`} line={li} count={L.lines.length} onGo={i=>set({position:L.starts[i]??0})}/></Field><Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={()=>{if(window.confirm('¿Reiniciar el progreso del tejido?'))set({position:0});}}><RotateCcw/>Reiniciar progreso</Button></div>
     </aside>
     <div className="studio-center">
       <div className="editor-toolbar"><span className="flex items-center gap-2 text-sm font-medium"><span className="live-dot"/>{pos===total?'Tejido completado':`${label} ${li+1}`} <span className="text-muted-foreground">{direction}</span></span><span className="text-xs text-muted-foreground">{settings.reading==='zigzag'?'Ida y vuelta':settings.reading==='linear'?'Lectura lineal':'Lectura diagonal'}</span></div>
@@ -47,4 +51,17 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
     </div>
     <aside className="studio-sidebar right-sidebar"><div className="section-heading"><h3>Hilos del proyecto</h3><span className="text-xs text-muted-foreground">{project.palette.length}</span></div><div className="yarn-counts">{project.palette.map((c,i)=><div key={c.id} className="yarn-count-row"><span className="yarn-swatch" style={{backgroundColor:c.hex}}/><div><strong>{c.name}</strong><span>{Math.round((counts[i]??0)/total*100)}% del patrón</span></div><b>{(counts[i]??0).toLocaleString('es')}<span>puntos</span></b></div>)}</div><div className="current-runs"><span className="label-xs">Secuencia actual</span>{rs.map((run,i)=><div className="run-row" key={i}><span className="small-swatch" style={{backgroundColor:project.palette[run.color]?.hex??'transparent'}}/><span>{project.palette[run.color]?.name??'Vacío'}</span><b>× {run.count}</b></div>)}</div></aside>
   </div>;
+}
+
+/** Moves the progress only when a complete number is confirmed, never while it is being typed. */
+function LineField({label,line,count,onGo}: {label:string;line:number;count:number;onGo:(line:number)=>void}) {
+  const [draft,setDraft]=useState<string|null>(null);
+  const commit=()=>{
+    const value=Number(draft);
+    setDraft(null);
+    if(!draft?.trim()||!Number.isFinite(value))return;
+    const next=Math.max(0,Math.min(count-1,Math.round(value)-1));
+    if(next!==line)onGo(next);
+  };
+  return <input aria-label={label} className="field" type="number" value={draft??line+1} min={1} max={count} onChange={e=>setDraft(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>;
 }

@@ -8,7 +8,7 @@ import type { Updater } from '@/hooks/use-project';
 import { worldSize, physicalDimensions, physicalRatio } from '@/lib/crochet/stitches';
 import { rasterize } from '@/lib/crochet/render';
 import { hexToRgb } from '@/lib/crochet/color';
-import { applyCompilation, compilationInputs } from '@/lib/crochet/compilation-result';
+import { applyCompilation, compilationInputs, compilationLoss } from '@/lib/crochet/compilation-result';
 import { floodFill } from '@/lib/crochet/reading';
 import { Field, SliderRow, NativeSelect, Section } from './ui';
 import { PatternCanvas } from './PatternCanvas';
@@ -31,21 +31,24 @@ export function Compiler({project,update}: {project:Project;update:Updater}) {
   const compile=async()=>{
     const w=worker.current;if(!w||busy)return;
     if(!project.layers.some(l=>l.visible)){toast.error('Añade una imagen al lienzo antes de compilar.');return;}
+    const dims=physicalDimensions(project.settings);
+    const loss=compilationLoss(project,dims.cols,dims.rows);
+    if(loss&&!window.confirm(`${loss}\n\n¿Compilar de todos modos?`))return;
     const snapshot=project;
     const inputKey=compilationInputs(snapshot);
+    const unchanged=(p:Project)=>p.pattern===snapshot.pattern&&compilationInputs(p)===inputKey;
     setBusy(true);
     try{
       const size=worldSize(project.settings);
       const image=await rasterize(project.layers,size.width,size.height);
-      const dims=physicalDimensions(project.settings);
       w.onmessage=(e:MessageEvent<{result?:CompileResult;error?:string}>)=>{
         setBusy(false);
         if(e.data.error||!e.data.result){toast.error(e.data.error??'No se pudo compilar');return;}
         const result=e.data.result;
-        if(compilationInputs(latest.current)!==inputKey){toast.error('Los ajustes o los hilos cambiaron durante la compilación. Vuelve a compilar para aplicarlos.');return;}
+        if(!unchanged(latest.current)){toast.error('El patrón, los ajustes o los hilos cambiaron durante la compilación. Se conservó lo que tenías; vuelve a compilar si quieres aplicarla.');return;}
         try {
-          const compiled=applyCompilation(snapshot,result,dims.cols,dims.rows);
-          update(p=>compilationInputs(p)===inputKey?{...p,palette:compiled.palette,pattern:compiled.pattern,progress:compiled.progress}:p);
+          const compiled=applyCompilation(latest.current,result,dims.cols,dims.rows);
+          update(p=>unchanged(p)?{...p,palette:compiled.palette,pattern:compiled.pattern,progress:compiled.progress}:p);
         } catch {toast.error('No se pudo asociar el patrón con sus colores. Se conservó el patrón anterior.');return;}
         history.current=[];future.current=[];setColor(0);toast.success('Tu patrón está listo');
       };
@@ -58,7 +61,7 @@ export function Compiler({project,update}: {project:Project;update:Updater}) {
     if(tool==='pick'){const k=project.pattern.cells[index];if(k!==undefined&&k>=0)setColor(k);setTool('brush');return;}
     if(!['brush','erase','fill'].includes(tool))return;
     const value=tool==='erase'?-1:Math.min(color,project.palette.length-1);
-    update(p=>{if(!p.pattern||p.pattern.cells[index]===value)return p;history.current.push(p.pattern.cells);if(history.current.length>60)history.current.shift();future.current=[];const cells=tool==='fill'?floodFill(p.pattern,index,value):p.pattern.cells.map((c,i)=>i===index?value:c);return {...p,pattern:{...p.pattern,cells}};});
+    update(p=>{if(!p.pattern||p.pattern.cells[index]===value)return p;history.current.push(p.pattern.cells);if(history.current.length>60)history.current.shift();future.current=[];const cells=tool==='fill'?floodFill(p.pattern,index,value):p.pattern.cells.map((c,i)=>i===index?value:c);return {...p,pattern:{...p.pattern,cells,edited:true}};});
   };
   const undo=(reverse=false)=>{const source=reverse?future:history,target=reverse?history:future;const cells=source.current.pop();if(!cells||!project.pattern)return;target.current.push(project.pattern.cells);update(p=>({...p,pattern:p.pattern?{...p.pattern,cells}:null}));redraw(v=>v+1);};
   const o=project.compile;
