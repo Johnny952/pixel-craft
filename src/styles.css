@@ -411,10 +411,25 @@
 .fabric-choices label { display:flex;align-items:center;gap:6px; }
 .fabric-choices input { accent-color:var(--primary); }
 .stitch-picker { display:flex;flex-wrap:wrap;gap:6px; }
+.stitch-choice { display:inline-flex; }
 .stitch-picker button { padding:7px 10px;font-size:12px;border:1px solid var(--border);border-radius:6px;background:var(--card); }
 .stitch-picker button:hover { background:var(--accent); }
 .stitch-picker button[aria-pressed="true"] { background:var(--primary);border-color:var(--primary);color:var(--primary-foreground); }
 .stitch-picker button:focus-visible,.fabric-rounds button:focus-visible { outline:2px solid var(--ring);outline-offset:-2px; }
+.stitch-picker .stitch-choice > button:first-child { border-radius:6px 0 0 6px; }
+.stitch-picker .stitch-choice > button:last-child { display:grid;place-items:center;min-width:30px;padding:0 7px;border-left:0;border-radius:0 6px 6px 0;color:var(--muted-foreground); }
+.stitch-choice svg { width:14px;height:14px; }
+.lesson-dialog { width:calc(100% - 24px);max-height:90dvh;overflow-y:auto;border-radius:8px; }
+.lesson-card { display:grid;gap:12px;min-width:0;font-size:14px; }
+.lesson-card h3 { font-size:18px;font-weight:600; }
+.lesson-card header p,.lesson-card li span { font-size:12px;color:var(--muted-foreground); }
+.lesson-drawing { width:100%;max-width:260px;height:auto;margin:0 auto;border-radius:6px;background:var(--canvas); }
+.lesson-card ol { display:grid;gap:6px;padding-left:20px;list-style:decimal; }
+.lesson-card h4 { font-weight:600; }
+.lesson-card ul { display:grid;gap:16px;margin-top:8px; }
+.lesson-card ul li { display:grid;gap:6px;justify-items:start; }
+.lesson-card iframe { width:100%;aspect-ratio:16/9;border:0; }
+.lesson-card a { text-decoration:underline; }
 .fabric-slots { max-height:220px;overflow-y:auto; }
 .fabric-slots li { display:flex;align-items:center;font-size:13px;border-bottom:1px solid var(--border); }
 .fabric-slots li > span { flex:1; }
