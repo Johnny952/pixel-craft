@@ -1,6 +1,8 @@
 import { demoLayer, demoPattern, DEMO_PALETTE } from "./demo";
 import type { Project } from "./types";
 
+export const NEW_PROJECT_NAME = "Mi nuevo patrón";
+
 export function defaultProject(): Project {
   return {
     version: 1,

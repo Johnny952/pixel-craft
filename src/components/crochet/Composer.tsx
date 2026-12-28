@@ -7,7 +7,7 @@ import { worldSize } from "@/lib/crochet/stitches";
 import { drawLayer, hitLayer, layerSize, loadImage } from "@/lib/crochet/render";
 import { uid } from "@/lib/crochet/defaults";
 import { layerProblem } from "@/lib/crochet/layers";
-import { MAX_LAYERS, MAX_NAME } from "@/lib/crochet/project-schema";
+import { MAX_NAME } from "@/lib/crochet/project-schema";
 import { Section, SliderRow } from "./ui";
 
 interface View { zoom: number; ox: number; oy: number }
@@ -25,8 +25,8 @@ function readFile(file: File) {
   });
 }
 
-export function Composer({ settings, layers, background, onLayers }: {
-  settings: Settings; layers: Layer[]; background: string; onLayers: (fn: (l: Layer[]) => Layer[]) => void;
+export function Composer({ settings, layers, background, onLayers, onAddImage }: {
+  settings: Settings; layers: Layer[]; background: string; onLayers: (fn: (l: Layer[]) => Layer[]) => void; onAddImage: (layer: Layer) => void;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -139,7 +139,7 @@ export function Composer({ settings, layers, background, onLayers }: {
         };
         const problem = layerProblem(layer, count);
         if (problem) { toast.error(`${f.name}: ${problem}`); continue; }
-        onLayers((ls) => (ls.length >= MAX_LAYERS ? ls : [...ls, layer]));
+        onAddImage(layer);
         setSelected(layer.id);
         count++;
       } catch {

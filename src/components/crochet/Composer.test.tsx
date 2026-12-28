@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultProject } from "@/lib/crochet/defaults";
 import { MAX_LAYERS } from "@/lib/crochet/project-schema";
-import type { Layer } from "@/lib/crochet/types";
+import { addImage } from "@/lib/crochet/layers";
+import type { Layer, Project } from "@/lib/crochet/types";
 import { Composer } from "./Composer";
 
 // jsdom does not decode images: a file whose content is "broken" stands for a damaged one.
@@ -24,10 +25,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 let current: Layer[];
-function Harness({ initial }: { initial: Layer[] }) {
-  const [layers, setLayers] = useState(initial);
-  current = layers;
-  return <Composer settings={defaultProject().settings} layers={layers} background="#ffffff" onLayers={(fn) => setLayers((l) => fn(l))} />;
+let project: Project;
+function Harness({ initial }: { initial: Layer[] | Project }) {
+  const [state, setState] = useState<Project>(() => (Array.isArray(initial) ? { ...defaultProject(), palette: [], pattern: null, layers: initial } : initial));
+  project = state;
+  current = state.layers;
+  return <Composer settings={state.settings} layers={state.layers} background="#ffffff"
+    onLayers={(fn) => setState((p) => ({ ...p, layers: fn(p.layers) }))} onAddImage={(layer) => setState((p) => addImage(p, layer))} />;
 }
 const file = (name: string, type: string, content = "ok") => new File([content], name, { type });
 const upload = (container: HTMLElement, files: File[]) => {
@@ -58,5 +62,17 @@ describe("Composer image upload", () => {
     upload(container, [file("a.png", "image/png"), file("b.png", "image/png")]);
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("b.png")));
     expect(current).toHaveLength(MAX_LAYERS);
+  });
+  it("starts from the uploaded photos instead of the demo", async () => {
+    const { container } = render(<Harness initial={defaultProject()} />);
+    upload(container, [file("a.png", "image/png"), file("b.png", "image/png")]);
+    await waitFor(() => expect(current.map((l) => l.name)).toEqual(["a.png", "b.png"]));
+    expect(project.palette).toEqual([]);
+  });
+  it("leaves the demo alone when the photo cannot be read", async () => {
+    const { container } = render(<Harness initial={defaultProject()} />);
+    upload(container, [file("rota.png", "image/png", "broken")]);
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(project).toEqual(defaultProject());
   });
 });

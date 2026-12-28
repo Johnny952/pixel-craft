@@ -1,5 +1,7 @@
 import type { Layer, PaletteColor, Pattern } from './types';
 
+export const DEMO_LAYER_ID = 'demo-garden';
+
 export const DEMO_PALETTE: PaletteColor[] = [
   { id:'ivory', hex:'#f5f0df', name:'Marfil' },
   { id:'rose', hex:'#cc5962', name:'Rosa arcilla' },
@@ -32,5 +34,5 @@ export function demoLayer(): Layer {
   let rectangles='';
   p.cells.forEach((k,i)=>{rectangles+=`<rect x="${i%p.cols*10}" y="${Math.floor(i/p.cols)*11.5}" width="10" height="11.5" fill="${DEMO_PALETTE[k]?.hex ?? '#f5f0df'}"/>`;});
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="736" viewBox="0 0 640 736">${rectangles}</svg>`;
-  return {id:'demo-garden',name:'Jardín de tulipanes',src:`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,naturalW:640,naturalH:736,x:320,y:368,scale:1,rotation:0,flipX:false,flipY:false,opacity:1,crop:{x:0,y:0,w:1,h:1},visible:true};
+  return {id:DEMO_LAYER_ID,name:'Jardín de tulipanes',src:`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,naturalW:640,naturalH:736,x:320,y:368,scale:1,rotation:0,flipX:false,flipY:false,opacity:1,crop:{x:0,y:0,w:1,h:1},visible:true};
 }

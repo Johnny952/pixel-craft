@@ -33,8 +33,10 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | "Ir a fila" | Solo se mueve al confirmar un número (Intro o salir del campo) |
 | Importar | Pregunta antes de reemplazar el proyecto actual |
 | Pestaña antigua sin cambios | Ya no sobrescribe al ocultarse lo que guardó otra pestaña |
+| Subir una foto sobre la demo sin tocar | La foto sustituye a la demo y la primera compilación toma los colores de la foto. Si la demo tiene progreso, puntos o colores cambiados, u otras capas, la foto se añade y no se toca nada |
 
 **Límites que siguen:**
+- Una demo cuyos puntos se retocaron a mano con una versión anterior a `0a7ac33` no lleva la marca de edición: si no tiene progreso ni otros cambios, subir una foto la sustituye.
 - Si se edita el mismo proyecto en dos pestañas, gana la última que guarda.
 - La copia de un proyecto ilegible conserva los datos, pero puede que no se pueda importar sin repararla.
 - Los patrones retocados antes de este cambio no tienen la marca de retoque, así que recompilarlos no avisa de esa pérdida.
@@ -56,7 +58,7 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | Crítica | Se guardan proyectos que luego se rechazan al cargar: nombre de más de 200 caracteres, capa GIF o más de 100 capas. Comprobado el rechazo, no la pérdida final | `index.tsx:33`, `PalettePanel.tsx:27`, `Composer.tsx:148` | Script | Corregido |
 | Alta | Recompilar pone el progreso a 0 | `compilation-result.ts:16` | Navegador | Corregido |
 | Alta | Borrar el campo "Ir a fila" salta al inicio y pierde la posición | `Tracker.tsx:40` | Navegador | Corregido |
-| Alta | Una foto subida sobre la demo se compila con los 6 colores de los tulipanes y queda encima de la capa de demo | paleta automática desactivada en la demo | Navegador | Pendiente |
+| Alta | Una foto subida sobre la demo se compila con los 6 colores de los tulipanes y queda encima de la capa de demo | paleta automática desactivada en la demo | Navegador | Corregido |
 | Alta | Si se suben una imagen dañada y otra buena, la buena se omite sin mensaje | `Composer.tsx:114-128` | Navegador | Corregido |
 | Media | Renombrar un color borra el historial de deshacer | `Compiler.tsx:28` | Navegador | Pendiente |
 | Media | Espacio con otro botón enfocado avanza el patrón en vez de pulsar el botón | `Tracker.tsx:19` | Navegador | Pendiente |
@@ -97,7 +99,7 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 ## Propuestas, en orden recomendado
 
 1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas, avisar entre pestañas y los errores pendientes de la tabla.
-2. **Patrón y biblioteca.** Exportar a PDF/PNG con símbolos, numeración y filas escritas; varios proyectos; tamaño en cm y estimación de lana; elegir entre foto propia y demo, con paleta automática para fotos.
+2. **Patrón y biblioteca.** Exportar a PDF/PNG con símbolos, numeración y filas escritas; varios proyectos; tamaño en cm y estimación de lana; elegir entre foto propia y demo al empezar.
 3. **Tejer con comodidad.** Uso sin conexión (PWA), pantalla siempre encendida, notas y marcas por fila, temporizador, números de fila y columna, limpieza de puntos sueltos.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 
