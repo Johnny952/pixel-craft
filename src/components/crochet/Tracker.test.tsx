@@ -89,6 +89,39 @@ describe("Tracker keyboard", () => {
   });
 });
 
+describe("Tracker undo of the last advance", () => {
+  const press = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+  it("goes back to the exact stitch, also with the keyboard", () => {
+    render(<Harness initial={project(1)} />);
+    press(/Siguiente fila/);
+    expect(current.progress.position).toBe(3);
+    press(/Anterior/);
+    expect(current.progress.position).toBe(1);
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+    expect(current.progress.position).toBe(1);
+  });
+  it("survives leaving Tejer and coming back", () => {
+    render(<Harness initial={project(1)} />);
+    press(/Siguiente fila/);
+    cleanup();
+    render(<Harness initial={current} />);
+    press(/Anterior/);
+    expect(current.progress.position).toBe(1);
+  });
+  it.each([
+    ["the line", "Ir a fila", "1"],
+    ["the mode", "Modo de avance", "stitch"],
+    ["the row order", "Orden de las filas", "t"],
+  ])("starts over after changing %s by hand", (_, label, value) => {
+    render(<Harness initial={{ ...project(5), progress: { mode: "row", step: 1, position: 5, trail: [1, 4] } }} />);
+    const field = screen.getByLabelText(new RegExp(`^${label}`));
+    fireEvent.change(field, { target: { value } });
+    fireEvent.blur(field);
+    expect(current.progress.trail ?? []).toEqual([]);
+  });
+});
+
 describe("Tracker direction arrow", () => {
   const arrows = (reading: "diagonal" | "zigzag", start: Corner, mode: "row" | "col", positions: number[]) =>
     positions.map((position) => {

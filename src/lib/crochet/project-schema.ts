@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_TRAIL } from './reading';
 const finite=z.number().finite();
 const dim=finite.int().min(1).max(800);
 const hex=z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -20,7 +21,7 @@ export const projectSchema=z.object({
   compile:z.object({brightness:finite.min(-100).max(100),contrast:finite.min(-100).max(100),saturation:finite.min(-100).max(100),sharpen:finite.min(0).max(200),smoothing:finite.min(0).max(10),posterize:finite.min(0).max(16),resample:z.enum(['nearest','bilinear','lanczos','area']),colors:finite.int().min(2).max(32),quantizer:z.enum(['kmeans','median']),autoPalette:z.boolean(),dither:z.enum(['none','fs','ordered']),ditherStrength:finite.min(0).max(100),background:hex}),
   palette:z.array(z.object({id:z.string(),name:z.string().max(MAX_NAME),hex})).max(32),
   pattern:z.object({cols:dim,rows:dim,cells:z.array(finite.int().min(-1).max(31)).max(640000),edited:z.boolean().optional(),madeFor:z.object(shape).optional()}).nullable(),
-  progress:z.object({mode:z.enum(['row','col','stitch']),step:finite.int().min(1).max(640000),position:finite.int().min(0).max(640000)}),
+  progress:z.object({mode:z.enum(['row','col','stitch']),step:finite.int().min(1).max(640000),position:finite.int().min(0).max(640000),trail:z.array(finite.int().min(0).max(640000)).max(MAX_TRAIL).optional()}),
 }).superRefine((p,ctx)=>{
   if(p.pattern&&(p.pattern.cells.length!==p.pattern.cols*p.pattern.rows||p.pattern.cells.some(c=>c>=p.palette.length)||p.progress.position>p.pattern.cells.length))ctx.addIssue({code:'custom',message:'La matriz o el progreso del patrón no son válidos'});
 });

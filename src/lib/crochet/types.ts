@@ -75,7 +75,11 @@ export interface Pattern {
 
 export type AdvanceMode = "row" | "col" | "stitch";
 
-export interface Progress { mode: AdvanceMode; step: number; position: number }
+export interface Progress {
+  mode: AdvanceMode; step: number; position: number;
+  /** Where each of the last advances started, oldest first, so "Anterior" can undo them exactly. */
+  trail?: number[] | undefined;
+}
 
 export interface Project {
   version: 1;

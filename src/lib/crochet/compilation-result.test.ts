@@ -30,6 +30,12 @@ describe('work already done on the pattern',()=>{
   const working=()=>({...defaultProject(),palette:[{id:'a',name:'A',hex:'#000000'}],pattern:{cols:2,rows:2,cells:[0,0,0,0]},progress:{mode:'row' as const,step:1,position:3}});
   const result=(n:number)=>({cells:Array<number>(n).fill(0),palette:[[0,0,0]] as [number,number,number][]});
   it('recompiling at the same size keeps the progress',()=>expect(applyCompilation(working(),result(4),2,2).progress.position).toBe(3));
+  it('the advances to undo last as long as the progress they belong to',()=>{
+    const p=working();
+    const walked={...p,progress:{...p.progress,trail:[1]}};
+    expect(applyCompilation(walked,result(4),2,2).progress.trail).toEqual([1]);
+    expect(applyCompilation(walked,result(4),4,1).progress.trail??[]).toEqual([]);
+  });
   it('recompiling at another size restarts the progress',()=>{
     expect(applyCompilation(working(),result(4),4,1).progress.position).toBe(0);
     expect(applyCompilation(working(),result(6),3,2).progress.position).toBe(0);

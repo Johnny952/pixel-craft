@@ -37,7 +37,7 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | Subir una foto sobre la demo sin tocar | La foto sustituye a la demo y la primera compilación toma los colores de la foto. Si la demo tiene progreso, puntos o colores cambiados, u otras capas, la foto se añade y no se toca nada |
 | Renombrar o recolorear un hilo | Se conserva el historial de deshacer; quitar, fusionar o añadir hilos lo borra |
 | Espacio en Tejer con un botón enfocado | Pulsa ese botón. Sin ningún control enfocado, avanza el tejido. Las flechas funcionan en ambos casos |
-| "Anterior" por fila, columna o diagonal | A mitad de línea vuelve a su inicio; desde el inicio pasa a la línea previa |
+| "Anterior" por fila, columna o diagonal | Deshace exactamente el último avance (hasta 50 seguidos). Sin avances que deshacer, vuelve al inicio de la línea o a la línea previa |
 | Flecha de dirección en Tejer | Sigue el sentido real de la línea en el patrón; con un solo punto muestra "•" |
 | Brillo, contraste y saturación | Solo cambian la foto; el color de fondo elegido se mantiene |
 | Columnas, Filas y muestra de 10 cm | Se pueden vaciar para escribir otro número. Al salir, un campo vacío recupera el valor anterior y uno fuera de límites se ajusta |
@@ -211,7 +211,7 @@ Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil 
 2. **Patrón y biblioteca.** Exportar a PDF y a PNG y varios proyectos, hecho. Tamaño en cm y estimación de lana, hecho. Elegir entre foto propia y ejemplo al empezar, hecho.
 3. **Tejer con comodidad.** En este orden:
    1. Pantalla siempre encendida mientras se teje, hecho (ver "Pantalla encendida"). Es necesaria para el modo manos libres.
-   2. Deshacer exacto del último avance. Hoy "Anterior" vuelve al inicio de la línea previa y pierde la posición si se iba por la mitad.
+   2. Deshacer exacto del último avance, hecho. "Anterior" vuelve al punto donde estabas, aunque fuera a mitad de línea, también tras recargar. Saltar a otra línea, reiniciar o cambiar el modo, el salto o el orden empieza de cero: a partir de ahí solo se deshacen los avances nuevos.
    3. Manos libres con comandos grabados (ver "Manos libres"). Depende de los dos puntos anteriores.
    4. Números de fila y columna, y notas y marcas por fila.
    5. Uso sin conexión (PWA).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, buildLines, colOrigin, cornerFrom, describeRuns, floodFill, removeColor, rowOrigin, runs } from "./reading";
+import { advance, buildLines, colOrigin, cornerFrom, describeRuns, floodFill, moveProgress, removeColor, rowOrigin, runs } from "./reading";
 import { cellRatio } from "./stitches";
 import type { Settings } from "./types";
 
@@ -58,5 +58,35 @@ describe("instructions & editing", () => {
   it("custom gauge sets cell ratio from stitches/rows per 10cm", () => {
     expect(cellRatio({ stitch: "custom", gaugeStitches: 20, gaugeRows: 10 } as Settings)).toBe(2);
     expect(cellRatio({ stitch: "dc" } as Settings)).toBe(2);
+  });
+});
+
+describe("undoing advances", () => {
+  const L = buildLines({ ...base, rows: 100 }, "row");
+  const at = (position: number, trail?: number[]) => ({ mode: "row" as const, step: 1, position, trail });
+  it("returns to the middle of the line where the advance started", () => {
+    const next = moveProgress(L, at(4), 1);
+    expect(next.position).toBe(6);
+    expect(moveProgress(L, next, -1).position).toBe(4);
+  });
+  it("undoes several advances one by one and then goes line by line", () => {
+    let p = moveProgress(L, moveProgress(L, at(4), 1), 1);
+    const seen = [1, 2, 3, 4].map(() => (p = moveProgress(L, p, -1)).position);
+    expect(seen).toEqual([6, 4, 3, 0]);
+  });
+  it("returns to the exact stitch after finishing the pattern", () => {
+    const small = buildLines(base, "row");
+    const done = moveProgress(small, at(4), 1);
+    expect(done.position).toBe(6);
+    expect(moveProgress(small, moveProgress(small, done, 1), -1).position).toBe(4);
+  });
+  it("ignores a trail that does not lead back", () => {
+    expect(moveProgress(L, at(4, [200]), -1).position).toBe(3);
+  });
+  it("remembers a limited number of advances", () => {
+    let p = at(0) as ReturnType<typeof moveProgress>;
+    for (let i = 0; i < 80; i++) p = moveProgress(L, p, 1);
+    expect(p.trail).toHaveLength(50);
+    expect(p.trail?.at(-1)).toBe(237);
   });
 });

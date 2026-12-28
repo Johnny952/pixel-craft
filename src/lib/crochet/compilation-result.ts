@@ -25,8 +25,8 @@ export function applyCompilation(project: Project, result: CompileResult, cols: 
     const previous=indexed?.hex.toLowerCase()===hex?indexed:project.palette.find(c=>c.hex.toLowerCase()===hex);
     return previous?{...previous,hex}:{id:`compiled-${i}-${hex.slice(1)}`,hex,name:`Hilo ${i+1}`};
   });
-  const position=sameSize(project,cols,rows)?project.progress.position:0;
-  return {...project,palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings)},progress:{...project.progress,position}};
+  const progress=sameSize(project,cols,rows)?project.progress:{...project.progress,position:0,trail:undefined};
+  return {...project,palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings)},progress};
 }
 
 /** Everything a compilation depends on; the yarn estimate is not part of it. */

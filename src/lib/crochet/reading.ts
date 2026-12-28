@@ -70,6 +70,21 @@ export function advance(L: Lines, p: Progress, dir: 1 | -1): number {
   return L.starts[next] ?? 0;
 }
 
+/** How many advances can be undone exactly; older ones are undone line by line. */
+export const MAX_TRAIL = 50;
+
+/** Going back undoes the last advance exactly; with none left to undo, it goes back by line or step. */
+export function moveProgress(L: Lines, p: Progress, dir: 1 | -1): Progress {
+  const trail = p.trail ?? [];
+  if (dir < 0) {
+    const from = trail.at(-1);
+    if (from !== undefined && from < p.position) return { ...p, position: from, trail: trail.slice(0, -1) };
+    return { ...p, position: advance(L, p, dir), trail: undefined };
+  }
+  const position = advance(L, p, dir);
+  return position === p.position ? p : { ...p, position, trail: [...trail, p.position].slice(-MAX_TRAIL) };
+}
+
 /** Arrow for the way a line is worked on the chart; a single stitch has no direction. */
 export function lineDirection(line: number[], cols: number): string {
   const first = line[0] ?? 0, last = line.at(-1) ?? first;

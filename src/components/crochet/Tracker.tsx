@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import type { Corner, Project, Progress } from '@/lib/crochet/types';
 import type { Updater } from '@/hooks/use-project';
 import { useWakeLock } from '@/hooks/use-wake-lock';
-import { buildLines, advance, currentBlock, lineIndexAt, lineDirection, runs, describeRuns, colorCounts, rowOrigin, colOrigin, cornerFrom, type RowOrigin, type ColOrigin } from '@/lib/crochet/reading';
+import { buildLines, moveProgress, currentBlock, lineIndexAt, lineDirection, runs, describeRuns, colorCounts, rowOrigin, colOrigin, cornerFrom, type RowOrigin, type ColOrigin } from '@/lib/crochet/reading';
 import { physicalRatio } from '@/lib/crochet/stitches';
 import { PatternCanvas } from './PatternCanvas';
 import { Field, NativeSelect } from './ui';
@@ -14,10 +14,11 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
   const settings={...project.settings,cols:pattern?.cols??project.settings.cols,rows:pattern?.rows??project.settings.rows};
   const L=useMemo(()=>buildLines(settings,project.progress.mode),[settings.cols,settings.rows,settings.reading,settings.start,project.progress.mode]);
   const progress=project.progress;
-  const set=(patch:Partial<Progress>)=>update(p=>({...p,progress:{...p.progress,...patch}}));
-  const setStart=(start:Corner)=>update(p=>({...p,settings:{...p.settings,start}}));
+  // Any change made by hand starts a new trail: "Anterior" only undoes advances made since then.
+  const set=(patch:Partial<Progress>)=>update(p=>({...p,progress:{...p.progress,...patch,trail:undefined}}));
+  const setStart=(start:Corner)=>update(p=>({...p,settings:{...p.settings,start},progress:{...p.progress,trail:undefined}}));
   const fromRow=rowOrigin(settings.start),fromCol=colOrigin(settings.start);
-  const move=useCallback((dir:1|-1)=>update(p=>({...p,progress:{...p.progress,position:advance(L,p.progress,dir)}})),[L,update]);
+  const move=useCallback((dir:1|-1)=>update(p=>({...p,progress:moveProgress(L,p.progress,dir)})),[L,update]);
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return;if(e.key===' '&&e.target instanceof Element&&e.target.closest('button,a,[role="button"]'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();move(1);}else if(['ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();move(-1);}};
     window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
