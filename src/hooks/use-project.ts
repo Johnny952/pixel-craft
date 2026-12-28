@@ -20,6 +20,7 @@ export function useProject() {
   const [unreadable, setUnreadable] = useState<unknown[]>([]);
   const latest = useRef(doc); latest.current=doc;
   const persisted = useRef(doc); // the last state known to be in the browser; anything else is unsaved
+  const blank = useRef(doc).current; // what is there before the user starts, opens or creates anything
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const writable = loaded && saved !== "blocked";
 
@@ -110,11 +111,12 @@ export function useProject() {
   }, [show]);
 
   const { id, project } = doc;
+  const choosing = loaded && doc === blank;
   // Bound to this project: an image or a pattern that finishes after switching must not change another one.
   const update: Updater = useCallback((fn) => setDoc((d) => {
     if(d.id!==id)return d;
     const next=fn(d.project);
     return next===d.project?d:{ id, project: next };
   }), [id]);
-  return { id, project, update, create, open, flush, loaded, saved, unreadable, discardUnreadable };
+  return { id, project, update, create, open, flush, loaded, choosing, saved, unreadable, discardUnreadable };
 }

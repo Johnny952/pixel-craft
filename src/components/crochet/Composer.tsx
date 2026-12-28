@@ -1,28 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, ImagePlus, Maximize, RotateCcw, RotateCw, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { Layer, Settings } from "@/lib/crochet/types";
 import { worldSize } from "@/lib/crochet/stitches";
 import { drawLayer, hitLayer, layerSize, loadImage } from "@/lib/crochet/render";
-import { uid } from "@/lib/crochet/defaults";
-import { layerProblem } from "@/lib/crochet/layers";
-import { MAX_NAME } from "@/lib/crochet/project-schema";
+import { PHOTO_TYPES, readPhotos } from "./read-photos";
 import { Section, SliderRow } from "./ui";
 
 interface View { zoom: number; ox: number; oy: number }
 
 function cssVar(name: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
-function readFile(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
 }
 
 export function Composer({ settings, layers, background, onLayers, onAddImage }: {
@@ -125,27 +113,7 @@ export function Composer({ settings, layers, background, onLayers, onAddImage }:
 
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
-    // The prop does not change while this loop runs, so added layers are counted here.
-    let count = layers.length;
-    for (const f of Array.from(files)) {
-      try {
-        const src = await readFile(f);
-        const img = await loadImage(src);
-        const scale = Math.min(world.width / img.naturalWidth, world.height / img.naturalHeight);
-        const layer: Layer = {
-          id: uid(), name: f.name.slice(0, MAX_NAME), src, naturalW: img.naturalWidth, naturalH: img.naturalHeight,
-          x: world.width / 2, y: world.height / 2, scale, rotation: 0, flipX: false, flipY: false, opacity: 1,
-          crop: { x: 0, y: 0, w: 1, h: 1 }, visible: true,
-        };
-        const problem = layerProblem(layer, count);
-        if (problem) { toast.error(`${f.name}: ${problem}`); continue; }
-        onAddImage(layer);
-        setSelected(layer.id);
-        count++;
-      } catch {
-        toast.error(`${f.name}: no se pudo leer la imagen.`);
-      }
-    }
+    await readPhotos(Array.from(files), settings, layers.length, (layer) => { onAddImage(layer); setSelected(layer.id); });
   };
 
   const patch = (p: Partial<Layer>) => sel && onLayers((ls) => ls.map((l) => (l.id === sel.id ? { ...l, ...p } : l)));
@@ -163,7 +131,7 @@ export function Composer({ settings, layers, background, onLayers, onAddImage }:
           <Button size="sm" variant="secondary" onClick={() => setShowGrid((g) => !g)} aria-pressed={showGrid}><Grid3x3 className="h-4 w-4" />Guía</Button>
           <Button size="sm" variant="secondary" onClick={fit}><Maximize className="h-4 w-4" />Ajustar</Button>
         </div>
-        <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+        <input ref={fileInput} type="file" accept={PHOTO_TYPES} multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         <div ref={wrap} className="h-[68vh] min-h-[420px] cursor-grab touch-none active:cursor-grabbing"
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => (drag.current = null)}
           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }}>

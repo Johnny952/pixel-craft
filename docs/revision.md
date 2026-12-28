@@ -33,6 +33,7 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | "Ir a fila" | Solo se mueve al confirmar un número (Intro o salir del campo) |
 | Importar | Añade el archivo como otro proyecto; el actual se conserva |
 | Pestaña antigua sin cambios | Ya no sobrescribe al ocultarse lo que guardó otra pestaña |
+| Primera visita, sin proyectos guardados | Pregunta con qué empezar: *Subir mi foto* (también arrastrándola) o *Probar con el ejemplo*. Hasta elegir no se guarda nada; el ejemplo se guarda como un proyecto más. *Nuevo*, *Mis proyectos* e *Importar* siguen disponibles |
 | Subir una foto sobre la demo sin tocar | La foto sustituye a la demo y la primera compilación toma los colores de la foto. Si la demo tiene progreso, puntos o colores cambiados, u otras capas, la foto se añade y no se toca nada |
 | Renombrar o recolorear un hilo | Se conserva el historial de deshacer; quitar, fusionar o añadir hilos lo borra |
 | Espacio en Tejer con un botón enfocado | Pulsa ese botón. Sin ningún control enfocado, avanza el tejido. Las flechas funcionan en ambos casos |
@@ -83,7 +84,7 @@ Límites del PNG:
 - Antes de cambiar se guarda lo pendiente. Si no se puede, la app pregunta antes de perder esos cambios.
 - Al recargar se abre el último proyecto abierto. El proyecto guardado por la versión anterior pasa a la lista sin hacer nada.
 - Eliminar pide confirmación y es definitivo. El proyecto abierto no se puede eliminar: hay que abrir otro antes.
-- El ejemplo inicial no aparece en la lista hasta que se modifica.
+- El ejemplo aparece en la lista desde que se elige en la pantalla inicial.
 - Cada proyecto se guarda bajo su propia clave, así que dos pestañas con proyectos distintos no se pisan.
 
 Código: `src/lib/crochet/storage.ts`, `src/hooks/use-project.ts` y `src/components/crochet/ProjectsDialog.tsx`.
@@ -176,7 +177,7 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 ## Propuestas, en orden recomendado
 
 1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas y avisar entre pestañas.
-2. **Patrón y biblioteca.** Exportar a PDF y a PNG y varios proyectos, hecho. Tamaño en cm y estimación de lana, hecho. Falta: elegir entre foto propia y demo al empezar.
+2. **Patrón y biblioteca.** Exportar a PDF y a PNG y varios proyectos, hecho. Tamaño en cm y estimación de lana, hecho. Elegir entre foto propia y ejemplo al empezar, hecho.
 3. **Tejer con comodidad.** Uso sin conexión (PWA), pantalla siempre encendida, notas y marcas por fila, temporizador, números de fila y columna, limpieza de puntos sueltos.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 

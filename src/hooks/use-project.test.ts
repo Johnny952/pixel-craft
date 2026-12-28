@@ -18,6 +18,20 @@ const projectOf=(id:string)=>db.read(`project:${id}`) as Project|undefined;
 const stored=(id:string)=>projectOf(id)?.name;
 
 describe('useProject',()=>{
+  it('is choosing until a project is started, opened or created',async()=>{
+    const {result}=await start();expect(result.current.choosing).toBe(true);
+    act(()=>result.current.update(p=>p));expect(result.current.choosing).toBe(true);
+    act(()=>result.current.update(p=>({...p,name:'Manta'})));expect(result.current.choosing).toBe(false);
+  });
+  it('is not choosing while loading, nor with a stored project',async()=>{
+    await seed('a',named('Manta'));const {result}=renderHook(()=>useProject());
+    expect(result.current.choosing).toBe(false);await wait();expect(result.current.choosing).toBe(false);
+  });
+  it('lets you choose when the browser storage is blocked, and works in memory',async()=>{
+    db.fail.open=true;const {result}=await start();expect(result.current.choosing).toBe(true);
+    await act(()=>result.current.create(defaultProject()));
+    expect(result.current.choosing).toBe(false);expect(result.current.saved).toBe('blocked');
+  });
   it('saves a change after a pause',async()=>{
     const {result}=await start();act(()=>result.current.update(p=>({...p,name:'Manta'})));
     expect(result.current.saved).toBe('saving');await wait(600);
