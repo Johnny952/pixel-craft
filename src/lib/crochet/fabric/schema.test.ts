@@ -63,6 +63,15 @@ describe("fabric schema", () => {
     expect(acceptsRound({ repeats: 1e12 })).toBe(false);
   });
 
+  it.each([1e12, 1e8, Infinity])("rejects an empty motif repeated %s times", (repeats) => {
+    expect(acceptsRound({ motif: [], repeats })).toBe(false);
+  });
+
+  it("does not let negative repeats hide a huge round from the total", () => {
+    const rounds = [round({ repeats: 1e10 }), round({ repeats: -1e10 })];
+    expect(accepts(circle({ rounds }))).toBe(false);
+  });
+
   it("rejects a bad colour, stitch height or gauge", () => {
     expect(accepts(circle({ color: "rojo" }))).toBe(false);
     expect(accepts(circle({ stitchHeight: 80 }))).toBe(true);

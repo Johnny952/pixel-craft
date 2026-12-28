@@ -20,25 +20,28 @@ const round = z.object({
   changes: z.record(z.string().regex(/^(0|[1-9]\d*)$/), stitch),
 });
 
-export const fabricSchema: z.ZodType<Fabric, z.ZodTypeDef, unknown> = z
-  .object({
-    kind: z.literal("tejido"),
-    version: z.literal(1),
-    name: z.string().max(MAX_NAME),
-    shape: z.enum(["circle", "rectangle"]),
-    color: hexSchema,
-    gaugeCm: z.number().finite().positive(),
-    stitchHeight: z.number().min(80).max(125),
-    foundation: count.max(MAX_STITCHES),
-    rounds: z.array(round).min(1).max(MAX_ROUNDS),
-    progress: z.object({ mode: z.enum(["round", "group", "stitch"]), round: count, done: count }),
-    lineNotes: z.record(z.string(), lineNoteSchema).optional(), // por id de vuelta
-    workedSeconds: count.optional(),
-  })
+const shape = z.object({
+  kind: z.literal("tejido"),
+  version: z.literal(1),
+  name: z.string().max(MAX_NAME),
+  shape: z.enum(["circle", "rectangle"]),
+  color: hexSchema,
+  gaugeCm: z.number().finite().positive(),
+  stitchHeight: z.number().min(80).max(125),
+  foundation: count.max(MAX_STITCHES),
+  rounds: z.array(round).min(1).max(MAX_ROUNDS),
+  progress: z.object({ mode: z.enum(["round", "group", "stitch"]), round: count, done: count }),
+  lineNotes: z.record(z.string(), lineNoteSchema).optional(), // por id de vuelta
+  workedSeconds: count.optional(),
+});
+
+export const fabricSchema: z.ZodType<Fabric, z.ZodTypeDef, unknown> = shape
   .superRefine((f, ctx) => {
+    // Zod llega aquí aunque fallen longitudes o repeticiones; sin forma válida no se recorre nada.
+    if (!shape.safeParse(f).success) return;
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
     if (f.shape === "rectangle" && f.foundation < 1) fail("Falta la cadena base");
-    // Antes de recorrer las posiciones: zod llega aquí aunque las repeticiones sean enormes.
+    // Antes de recorrer las posiciones: las repeticiones no tienen tope propio.
     const total = f.rounds.reduce((sum, r) => sum + r.motif.length * r.repeats, 0);
     if (total > MAX_STITCHES) return fail("El tejido tiene demasiados puntos");
     for (const r of f.rounds) {
