@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { problems, SCREENS, STEPS } from "./phone-check.mjs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { collect, problems, SCREENS, STEPS } from "./phone-check.mjs";
 
 const clean = {
   page: { width: 360, height: 640, scrollWidth: 360, scrollHeight: 640 },
@@ -46,6 +46,102 @@ describe("problems", () => {
     ]);
     expect(problems({ ...clean, fields: [{ name: "Nombre", size: 14 }] })).toEqual([
       "El campo «Nombre» tiene texto de 14 px",
+    ]);
+  });
+});
+
+// jsdom has no layout: each element says where it is with data-box="x y width height".
+describe("collect", () => {
+  beforeEach(() => {
+    Element.prototype.checkVisibility = () => true;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function () {
+      const [x, y, width, height] = (this.dataset.box ?? "0 0 0 0").split(" ").map(Number);
+      return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height };
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete Element.prototype.checkVisibility;
+    document.body.innerHTML = "";
+  });
+
+  const measured = (html) => {
+    document.body.innerHTML = html;
+    return problems({ ...collect(), page: clean.page });
+  };
+  const button = (name, at, style = "") =>
+    `<button data-box="${at}" style="${style}">${name}</button>`;
+  const frame = (overflow, at, content) =>
+    `<div data-box="${at}" style="overflow-x:${overflow};overflow-y:${overflow}">${content}</div>`;
+
+  it("reports a target pushed off the screen", () => {
+    expect(measured(button("Siguiente", "0 600 44 44"))).toEqual([
+      "«Siguiente» se sale de la pantalla",
+    ]);
+    expect(measured(button("Siguiente", "330 0 44 44"))).toEqual([
+      "«Siguiente» se sale de la pantalla",
+    ]);
+  });
+
+  it("reports a target cut by a box that does not scroll", () => {
+    for (const overflow of ["hidden", "clip"])
+      expect(measured(frame(overflow, "0 0 360 100", button("Siguiente", "0 80 44 44")))).toEqual([
+        "«Siguiente» queda cortado",
+      ]);
+    expect(measured(frame("hidden", "0 0 360 100", button("Fuera", "0 200 44 44")))).toEqual([
+      "«Fuera» queda cortado",
+    ]);
+  });
+
+  it("leaves alone what scrolling its box brings into view", () => {
+    const list = button("Visible", "0 80 44 44") + button("Abajo", "0 700 44 44");
+    expect(measured(frame("auto", "0 0 360 100", list))).toEqual([]);
+    expect(measured(frame("hidden", "0 0 360 300", frame("auto", "0 0 360 100", list)))).toEqual(
+      [],
+    );
+  });
+
+  it("lets a fixed target out of a box that hides its overflow", () => {
+    expect(
+      measured(frame("hidden", "0 0 10 10", button("Ayuda", "100 100 44 44", "position:fixed"))),
+    ).toEqual([]);
+  });
+
+  it("skips what is behind an open dialog", () => {
+    const behind = (attribute) =>
+      `<main ${attribute}>${button("Detrás", "0 0 100 50")}<p data-box="0 60 100 12" style="font-size:10px">texto</p></main>`;
+    const dialog = `<div role="dialog" data-box="0 0 360 300">${button("Cerrar", "20 0 44 44")}</div>`;
+    for (const attribute of ['aria-hidden="true"', "inert"])
+      expect(measured(behind(attribute) + dialog)).toEqual([]);
+  });
+
+  it("still reports overlaps inside a dialog, and hidden decoration without one", () => {
+    const pair = button("A", "0 0 44 44") + button("B", "20 0 44 44");
+    expect(measured(`<div role="dialog">${pair}</div>`)).toEqual(["«A» y «B» se superponen"]);
+    expect(measured(`<div aria-hidden="true">${pair}</div>`)).toEqual(["«A» y «B» se superponen"]);
+  });
+
+  const labelled = (label, field) =>
+    `<label for="f" data-box="${label}">Nombre</label><input id="f" data-box="${field}" style="font-size:16px">`;
+
+  it("does not add the gap between a field and its label to its size", () => {
+    expect(measured(labelled("0 0 100 20", "0 26 100 20"))).toEqual(["«Nombre» mide 100×20"]);
+  });
+
+  it("adds up a label that touches or wraps its field", () => {
+    expect(measured(labelled("0 0 100 24", "0 24 100 20"))).toEqual([]);
+    expect(measured(labelled("0 0 100 44", "0 10 20 20"))).toEqual([]);
+  });
+
+  it("does not take the gap for part of the target when looking for overlaps", () => {
+    expect(
+      measured(labelled("0 0 100 44", "0 100 100 44") + button("Entre", "0 50 44 44")),
+    ).toEqual([]);
+  });
+
+  it("measures a textarea as a target", () => {
+    expect(measured('<textarea data-box="0 0 100 30" style="font-size:16px"></textarea>')).toEqual([
+      "«textarea» mide 100×30",
     ]);
   });
 });

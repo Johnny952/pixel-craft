@@ -42,11 +42,26 @@ export function problems(report) {
     found.push(`La página se desplaza: ${scrollHeight} de ${height} px de alto`);
   if (scrollWidth > width)
     found.push(`La página se desplaza: ${scrollWidth} de ${width} px de ancho`);
-  for (const t of report.targets)
-    if (t.width < 44 || t.height < 44) found.push(`«${t.name}» mide ${t.width}×${t.height}`);
+  // A target is its control and each of its labels; a flat box is one with no labels.
+  const parts = (t) => t.rects ?? [t];
+  for (const t of report.targets) {
+    if (!fits(parts(t))) {
+      const [main] = [...parts(t)].sort((a, b) => b.width * b.height - a.width * a.height);
+      found.push(`«${t.name}» mide ${main.width}×${main.height}`);
+    }
+    const past = (r) =>
+      r.x < -0.5 || r.y < -0.5 || r.x + r.width > width + 0.5 || r.y + r.height > height + 0.5;
+    if (parts(t).some((r) => r.seen !== null && past(r.seen ?? r.shown ?? r)))
+      found.push(`«${t.name}» se sale de la pantalla`);
+    else if (t.cut) found.push(`«${t.name}» queda cortado`);
+  }
+  const reached = (t) =>
+    parts(t)
+      .map((r) => (r.shown === undefined ? r : r.shown))
+      .filter(Boolean);
   report.targets.forEach((a, i) => {
     for (const b of report.targets.slice(i + 1))
-      if (overlap(a.shown ?? a, b.shown ?? b))
+      if (reached(a).some((one) => reached(b).some((other) => overlap(one, other))))
         found.push(`«${a.name}» y «${b.name}» se superponen`);
   });
   for (const t of report.texts)
@@ -54,6 +69,26 @@ export function problems(report) {
   for (const f of report.fields)
     if (f.size < 16) found.push(`El campo «${f.name}» tiene texto de ${f.size} px`);
   return found;
+}
+
+/** Whether a 44×44 square fits in what the rectangles cover, touching or wrapping ones included. */
+function fits(rects) {
+  const inside = (x, y) =>
+    rects.some((r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height);
+  // The middle of each strip that the rectangles' edges cut a 44 px side into.
+  const middles = (from, edges) => {
+    const cuts = [from, from + 44, ...edges.filter((e) => e > from && e < from + 44)];
+    cuts.sort((a, b) => a - b);
+    return cuts.slice(1).flatMap((end, i) => (end - cuts[i] > 0.05 ? [(cuts[i] + end) / 2] : []));
+  };
+  const across = rects.flatMap((r) => [r.x, r.x + r.width]);
+  const down = rects.flatMap((r) => [r.y, r.y + r.height]);
+  // If the square fits anywhere, it also fits pushed against a left edge and a top edge.
+  return rects.some(({ x }) =>
+    rects.some(({ y }) =>
+      middles(x, across).every((mx) => middles(y, down).every((my) => inside(mx, my))),
+    ),
+  );
 }
 
 function overlap(a, b) {
@@ -64,7 +99,7 @@ function overlap(a, b) {
 }
 
 /** Runs inside the page: it is sent as source, so it cannot use anything from this file. */
-function collect() {
+export function collect() {
   const round = (n) => Math.round(n * 10) / 10;
   const label = (el) =>
     (
@@ -84,44 +119,82 @@ function collect() {
     // 1×1 is the screen-reader-only pattern.
     return r.width > 1 && r.height > 1;
   };
-  // The part of a box that the scrolling boxes around it let through; null if none of it.
+  // What the boxes around an element let through of its box, null if nothing: `seen` after
+  // those that scroll (the rest can be brought back), `shown` also after those that hide.
   const through = (el, box) => {
-    let { left, top, right, bottom } = box;
+    const clipped = (b, clip, x, y) =>
+      b && {
+        left: x ? Math.max(b.left, clip.left) : b.left,
+        right: x ? Math.min(b.right, clip.right) : b.right,
+        top: y ? Math.max(b.top, clip.top) : b.top,
+        bottom: y ? Math.min(b.bottom, clip.bottom) : b.bottom,
+      };
+    const some = (b) => (b && b.right - b.left > 0.5 && b.bottom - b.top > 0.5 ? b : null);
+    let seen = box;
+    let shown = box;
+    let cut = false;
+    let { position } = getComputedStyle(el);
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
       if (p === document.documentElement) break;
       const style = getComputedStyle(p);
+      // Fixed and absolute elements escape the ancestors that do not contain them.
+      const contains =
+        [style.transform, style.perspective, style.filter].some((v) => v && v !== "none") ||
+        (position === "absolute" ? !["", "static"].includes(style.position) : position !== "fixed");
+      if (!contains) continue;
+      position = style.position;
       const clip = p.getBoundingClientRect();
-      if (/auto|scroll/.test(style.overflowX)) {
-        left = Math.max(left, clip.left);
-        right = Math.min(right, clip.right);
-      }
-      if (/auto|scroll/.test(style.overflowY)) {
-        top = Math.max(top, clip.top);
-        bottom = Math.min(bottom, clip.bottom);
-      }
+      const scrollX = /auto|scroll/.test(style.overflowX);
+      const scrollY = /auto|scroll/.test(style.overflowY);
+      const hideX = /hidden|clip/.test(style.overflowX);
+      const hideY = /hidden|clip/.test(style.overflowY);
+      cut ||=
+        !!seen &&
+        ((hideX && (seen.left < clip.left - 0.5 || seen.right > clip.right + 0.5)) ||
+          (hideY && (seen.top < clip.top - 0.5 || seen.bottom > clip.bottom + 0.5)));
+      seen = some(clipped(seen, clip, scrollX, scrollY));
+      shown = some(clipped(shown, clip, scrollX || hideX, scrollY || hideY));
     }
-    return right - left > 0.5 && bottom - top > 0.5 ? { left, top, right, bottom } : null;
+    return { seen, shown, cut: cut && !!seen };
   };
-  const rect = (b) => ({
-    x: round(b.left),
-    y: round(b.top),
-    width: round(b.right - b.left),
-    height: round(b.bottom - b.top),
-  });
+  // From rounded edges, so that rectangles that touch still do.
+  const rect = (b) =>
+    b && {
+      x: round(b.left),
+      y: round(b.top),
+      width: round(round(b.right) - round(b.left)),
+      height: round(round(b.bottom) - round(b.top)),
+    };
+
+  // An open sheet leaves the rest of the page unreachable: its siblings are marked, not hidden.
+  const behind = [];
+  for (const dialog of document.querySelectorAll("[role=dialog], [role=alertdialog], dialog")) {
+    if (!visible(dialog)) continue;
+    for (let p = dialog; p !== document.body; p = p.parentElement)
+      for (const other of p.parentElement.children)
+        if (other !== p && other.matches('[aria-hidden="true"], [inert]')) behind.push(other);
+  }
+  const blocked = (el) => behind.some((b) => b.contains(el));
 
   const targets = [];
-  const selector = "button, a[href], input, select, [role=button], [role=tab], [role=slider]";
+  const selector =
+    "button, a[href], input, select, textarea, [role=button], [role=tab], [role=slider]";
   for (const el of document.querySelectorAll(selector)) {
-    const boxes = [el, ...(el.labels ?? [])].filter(visible).map((e) => e.getBoundingClientRect());
-    if (!boxes.length) continue;
-    const touch = {
-      left: Math.min(...boxes.map((b) => b.left)),
-      top: Math.min(...boxes.map((b) => b.top)),
-      right: Math.max(...boxes.map((b) => b.right)),
-      bottom: Math.max(...boxes.map((b) => b.bottom)),
-    };
-    const shown = through(el, touch);
-    if (shown) targets.push({ name: label(el), ...rect(touch), shown: rect(shown) });
+    if (blocked(el)) continue;
+    const parts = [el, ...(el.labels ?? [])].filter(visible).map((e) => {
+      const box = e.getBoundingClientRect();
+      return { box, ...through(e, box) };
+    });
+    if (!parts.some((part) => part.seen)) continue;
+    targets.push({
+      name: label(el),
+      rects: parts.map(({ box, seen, shown }) => ({
+        ...rect(box),
+        seen: rect(seen),
+        shown: rect(shown),
+      })),
+      cut: parts.some((part) => part.cut),
+    });
   }
 
   const texts = [];
@@ -130,7 +203,7 @@ function collect() {
     const text = node.textContent.replace(/\s+/g, " ").trim();
     const el = node.parentElement;
     if (!text || el.closest("script, style, noscript, option") || !visible(el)) continue;
-    if (!through(el, el.getBoundingClientRect())) continue;
+    if (blocked(el) || !through(el, el.getBoundingClientRect()).seen) continue;
     // SVG text is drawn at the scale of its viewBox.
     const scale = el instanceof SVGElement ? (el.getScreenCTM?.()?.a ?? 1) : 1;
     texts.push({
