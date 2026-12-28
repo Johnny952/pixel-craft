@@ -21,19 +21,22 @@ const SETTLE = 120; // ms sin mover el zoom antes de repintar con más detalle
 const token = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-/** Ajusta el canvas a su resolución; asignarla también lo borra. */
+/** Avisa cuando cambia la clase del documento, que es donde se elige el tema. */
+function onThemeChange(changed: () => void) {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, { attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
+
 /** El tema vigente. Los colores de la interfaz se leen al pintar: si cambia, hay que repintar. */
 const useTheme = () =>
   useSyncExternalStore(
-    (changed) => {
-      const observer = new MutationObserver(changed);
-      observer.observe(document.documentElement, { attributeFilter: ["class"] });
-      return () => observer.disconnect();
-    },
+    onThemeChange,
     () => document.documentElement.className,
     () => "",
   );
 
+/** Ajusta el canvas a su resolución; asignarla también lo borra. */
 function sized(canvas: HTMLCanvasElement, width: number, height: number) {
   canvas.width = Math.ceil(width);
   canvas.height = Math.ceil(height);

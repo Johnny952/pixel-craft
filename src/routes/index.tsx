@@ -42,10 +42,10 @@ function Index(){
   useEffect(()=>{const d=localStorage.getItem('punto-theme')==='dark';setDark(d);document.documentElement.classList.toggle('dark',d);},[]);
   const toggle=()=>{const d=!dark;setDark(d);document.documentElement.classList.toggle('dark',d);localStorage.setItem('punto-theme',d?'dark':'light');};
   const switching=useRef(false);
-  /** Saves the open project before leaving it; if that fails, asks whether to lose its changes. */
   const question=`No se pudo guardar «${project.name}». Si sigues, perderás sus últimos cambios. ¿Continuar?`;
   // The links to the fabrics and the back button also save first.
   useBlocker({shouldBlockFn:async({current,next})=>next.pathname!==current.pathname&&!(await flush()||window.confirm(question)),enableBeforeUnload:false});
+  /** Saves the open project before leaving it; if that fails, asks whether to lose its changes. */
   const leave=async(next:()=>Promise<void>,failure:string)=>{
     if(switching.current)return;
     switching.current=true;
