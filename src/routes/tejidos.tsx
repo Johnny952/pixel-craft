@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { createFileRoute, Link, useBlocker, useNavigate } from "@tanstack/react-router";
+import { useRef, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Check,
-  ChevronRight,
   CircleHelp,
   Download,
   Flower2,
@@ -28,6 +27,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useFabric } from "@/hooks/use-fabric";
+import { WorkShell } from "@/components/crochet/shell/WorkShell";
+import { useTheme } from "@/components/crochet/shell/useTheme";
+import { useWorkGuard } from "@/components/crochet/shell/useWorkGuard";
 import { keepPaletteChoice, type SaveStatus } from "@/hooks/use-project";
 import { uid } from "@/lib/crochet/defaults";
 import { downloadUnreadableFabrics, exportFabric } from "@/lib/crochet/fabric/storage";
@@ -82,45 +84,18 @@ function FabricStudio() {
   const [listing, setListing] = useState(false);
   const [foreign, setForeign] = useState<Project | null>(null);
   const [help, setHelp] = useState(false);
-  const [dark, setDark] = useState(false);
+  const { dark, toggle: toggleTheme } = useTheme();
   const file = useRef<HTMLInputElement>(null);
   const switching = useRef(false);
   const current = loaded && !starting ? fabric : null;
 
-  useEffect(() => {
-    const stored = localStorage.getItem("punto-theme") === "dark";
-    setDark(stored);
-    document.documentElement.classList.toggle("dark", stored);
-  }, []);
-  function toggleTheme() {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("punto-theme", next ? "dark" : "light");
-  }
+  const go = (etapa: 0 | 1) => void navigate({ search: { etapa }, replace: true });
 
-  const go = (etapa: 0 | 1) => void navigate({ search: { etapa } });
-
-  const question = `No se pudo guardar «${fabric?.name}». Si sigues, perderás sus últimos cambios. ¿Continuar?`;
   // Los enlaces a los patrones y el botón de volver también guardan antes.
-  useBlocker({
-    shouldBlockFn: async ({ current: from, next }) =>
-      next.pathname !== from.pathname && !((await flush()) || window.confirm(question)),
-    enableBeforeUnload: false,
+  const { leave } = useWorkGuard({
+    name: fabric?.name ?? "",
+    flush: async () => !fabric || (await flush()),
   });
-
-  /** Antes de cambiar de tejido guarda el abierto; si no se puede, pregunta. */
-  async function leave(next: () => Promise<void>, failure: string) {
-    if (switching.current) return;
-    switching.current = true;
-    try {
-      if (!fabric || (await flush()) || window.confirm(question)) await next();
-    } catch {
-      toast.error(failure);
-    } finally {
-      switching.current = false;
-    }
-  }
 
   async function show(f: Fabric) {
     if (!(await studio.create(f))) throw new Error("not saved");
@@ -182,209 +157,207 @@ function FabricStudio() {
   }
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <Link to="/" className="brand">
-          <span className="brand-symbol">
-            <Flower2 strokeWidth={1.4} />
-          </span>
-          <span>
-            Punto a Punto
-            <small>TU TALLER DE CROCHET</small>
-          </span>
-        </Link>
-        <div className="header-actions">
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/">Patrones</Link>
-          </Button>
-          <span className="local-tag">
-            <ShieldCheck />
-            Solo en tu dispositivo
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            title={dark ? "Modo claro" : "Modo oscuro"}
-            aria-label={dark ? "Modo claro" : "Modo oscuro"}
-            onClick={toggleTheme}
-          >
-            {dark ? <Sun /> : <Moon />}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Ayuda"
-            aria-label="Ayuda"
-            onClick={() => setHelp(true)}
-          >
-            <CircleHelp />
-          </Button>
-        </div>
-      </header>
+    <WorkShell
+      name={current?.name ?? "Punto a Punto"}
+      status={saved}
+      onBack={() => void navigate({ to: "/" })}
+      steps={current ? STAGES.map(({ name }, i) => ({ id: String(i), label: name })) : undefined}
+      step={String(stage)}
+      onStep={(id) => go(id === "1" ? 1 : 0)}
+      stepsLabel="Etapas del tejido"
+      controls={null}
+      canvas={
+        <div className="h-full overflow-y-auto">
+          <div className="app-header">
+            <Link to="/" className="brand">
+              <span className="brand-symbol">
+                <Flower2 strokeWidth={1.4} />
+              </span>
+              <span>
+                Punto a Punto
+                <small>TU TALLER DE CROCHET</small>
+              </span>
+            </Link>
+            <div className="header-actions">
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/">Patrones</Link>
+              </Button>
+              <span className="local-tag">
+                <ShieldCheck />
+                Solo en tu dispositivo
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                title={dark ? "Modo claro" : "Modo oscuro"}
+                aria-label={dark ? "Modo claro" : "Modo oscuro"}
+                onClick={toggleTheme}
+              >
+                {dark ? <Sun /> : <Moon />}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                title="Ayuda"
+                aria-label="Ayuda"
+                onClick={() => setHelp(true)}
+              >
+                <CircleHelp />
+              </Button>
+            </div>
+          </div>
 
-      <div className="project-bar">
-        <div className="project-title">
-          <span className="label-xs">MI TEJIDO</span>
-          {current && (
-            <>
+          <div className="project-bar">
+            <div className="project-title">
+              <span className="label-xs">MI TEJIDO</span>
+              {current && (
+                <>
+                  <input
+                    aria-label="Nombre del tejido"
+                    maxLength={MAX_NAME}
+                    value={current.name}
+                    onChange={(e) => {
+                      const name = e.target.value;
+                      design((f) => ({ ...f, name }));
+                    }}
+                  />
+                  <span className="save-status">
+                    {saved === "saved" ? <Check /> : <span className="save-dot" />}
+                    {saveLabels[saved]}
+                  </span>
+                </>
+              )}
+            </div>
+            <div className="project-actions">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!current}
+                onClick={() =>
+                  void leave(async () => setStarting(true), "No se pudo empezar otro tejido.")
+                }
+              >
+                <Plus />
+                Nuevo
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!loaded}
+                onClick={() => setListing(true)}
+              >
+                <Library />
+                Mis tejidos
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!loaded}
+                onClick={() => file.current?.click()}
+              >
+                <FolderOpen />
+                Importar
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!current}
+                onClick={() => current && exportFabric(current)}
+              >
+                <Download />
+                Exportar
+              </Button>
               <input
-                aria-label="Nombre del tejido"
-                maxLength={MAX_NAME}
-                value={current.name}
+                ref={file}
+                type="file"
+                hidden
+                accept=".json,application/json"
                 onChange={(e) => {
-                  const name = e.target.value;
-                  design((f) => ({ ...f, name }));
+                  const chosen = e.target.files?.[0];
+                  if (chosen) void importFile(chosen);
+                  e.target.value = "";
                 }}
               />
-              <span className="save-status">
-                {saved === "saved" ? <Check /> : <span className="save-dot" />}
-                {saveLabels[saved]}
-              </span>
-            </>
-          )}
-        </div>
-        <div className="project-actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!current}
-            onClick={() =>
-              void leave(async () => setStarting(true), "No se pudo empezar otro tejido.")
-            }
-          >
-            <Plus />
-            Nuevo
-          </Button>
-          <Button variant="outline" size="sm" disabled={!loaded} onClick={() => setListing(true)}>
-            <Library />
-            Mis tejidos
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!loaded}
-            onClick={() => file.current?.click()}
-          >
-            <FolderOpen />
-            Importar
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!current}
-            onClick={() => current && exportFabric(current)}
-          >
-            <Download />
-            Exportar
-          </Button>
-          <input
-            ref={file}
-            type="file"
-            hidden
-            accept=".json,application/json"
-            onChange={(e) => {
-              const chosen = e.target.files?.[0];
-              if (chosen) void importFile(chosen);
-              e.target.value = "";
-            }}
-          />
-        </div>
-      </div>
+            </div>
+          </div>
 
-      {unreadable && (
-        <div className="work-alert" role="alert">
-          <p>
-            <strong>Un tejido guardado no se pudo leer.</strong> Lo apartamos para no
-            sobrescribirlo. Descarga una copia antes de descartarlo.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              void downloadUnreadableFabrics().catch(() =>
-                toast.error("No se pudo descargar la copia. Inténtalo de nuevo."),
-              )
-            }
-          >
-            Descargar copia
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => void discard()}>
-            Descartar
-          </Button>
-        </div>
-      )}
-      {saved === "blocked" && (
-        <div className="work-alert" role="alert">
-          <p>
-            <strong>Tus cambios no se están guardando.</strong> No pudimos abrir el almacenamiento
-            de este navegador. Exporta el tejido antes de cerrar y recarga la página para volver a
-            intentarlo.
-          </p>
-        </div>
-      )}
-
-      {current && (
-        <nav className="workflow-nav" aria-label="Etapas del tejido">
-          {STAGES.map(({ name, hint }, i) => (
-            <Button
-              key={name}
-              variant="ghost"
-              className={`workflow-step ${stage === i ? "active" : ""}`}
-              aria-current={stage === i ? "step" : undefined}
-              onClick={() => go(i as 0 | 1)}
-            >
-              <span className="step-number">{i + 1}</span>
-              <span>
-                <strong>{name}</strong>
-                <small>{hint}</small>
-              </span>
-              {i === 0 && <ChevronRight className="step-chevron" />}
-            </Button>
-          ))}
-        </nav>
-      )}
-
-      <main className="studio-main" key={id}>
-        {!loaded ? (
-          <div className="loading-project">Abriendo tu taller…</div>
-        ) : !current ? (
-          <>
-            {fabric && (
-              <Button variant="ghost" size="sm" onClick={() => setStarting(false)}>
-                Volver al diseño
+          {unreadable && (
+            <div className="work-alert" role="alert">
+              <p>
+                <strong>Un tejido guardado no se pudo leer.</strong> Lo apartamos para no
+                sobrescribirlo. Descarga una copia antes de descartarlo.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  void downloadUnreadableFabrics().catch(() =>
+                    toast.error("No se pudo descargar la copia. Inténtalo de nuevo."),
+                  )
+                }
+              >
+                Descargar copia
               </Button>
+              <Button variant="ghost" size="sm" onClick={() => void discard()}>
+                Descartar
+              </Button>
+            </div>
+          )}
+          {saved === "blocked" && (
+            <div className="work-alert" role="alert">
+              <p>
+                <strong>Tus cambios no se están guardando.</strong> No pudimos abrir el
+                almacenamiento de este navegador. Exporta el tejido antes de cerrar y recarga la
+                página para volver a intentarlo.
+              </p>
+            </div>
+          )}
+
+          {current && <p className="step-hint">{STAGES[stage]!.hint}</p>}
+
+          <main className="studio-main" key={id}>
+            {!loaded ? (
+              <div className="loading-project">Abriendo tu taller…</div>
+            ) : !current ? (
+              <>
+                {fabric && (
+                  <Button variant="ghost" size="sm" onClick={() => setStarting(false)}>
+                    Volver al diseño
+                  </Button>
+                )}
+                <NewFabric
+                  onCreate={(f) =>
+                    leave(() => show(f), "No se pudo guardar el tejido nuevo. Inténtalo de nuevo.")
+                  }
+                />
+              </>
+            ) : stage === 0 ? (
+              <Designer
+                fabric={current}
+                design={design}
+                undo={studio.undo}
+                redo={studio.redo}
+                canUndo={studio.canUndo}
+                canRedo={studio.canRedo}
+              />
+            ) : (
+              <Knitter fabric={current} track={studio.track} />
             )}
-            <NewFabric
-              onCreate={(f) =>
-                leave(() => show(f), "No se pudo guardar el tejido nuevo. Inténtalo de nuevo.")
-              }
-            />
-          </>
-        ) : stage === 0 ? (
-          <Designer
-            fabric={current}
-            design={design}
-            undo={studio.undo}
-            redo={studio.redo}
-            canUndo={studio.canUndo}
-            canRedo={studio.canRedo}
-          />
-        ) : (
-          <Knitter fabric={current} track={studio.track} />
-        )}
-      </main>
+          </main>
 
-      <footer className="app-footer">
-        <span>
-          <ShieldCheck />
-          Tus tejidos y tu progreso se quedan contigo.
-        </span>
-        <span>
-          Hecho para crear, punto a punto.
-          <Flower2 />
-        </span>
-      </footer>
-
+          <footer className="app-footer">
+            <span>
+              <ShieldCheck />
+              Tus tejidos y tu progreso se quedan contigo.
+            </span>
+            <span>
+              Hecho para crear, punto a punto.
+              <Flower2 />
+            </span>
+          </footer>
+        </div>
+      }
+    >
       <WrongSection
         kind="project"
         open={foreign !== null}
@@ -423,6 +396,6 @@ function FabricStudio() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </WorkShell>
   );
 }
