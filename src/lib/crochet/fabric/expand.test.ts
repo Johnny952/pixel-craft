@@ -101,6 +101,17 @@ describe("expand", () => {
     expect(r.leftover).toBe(0);
   });
 
+  it("does not leave over the end of an arc that wraps around the start of a round", () => {
+    // Deja 2 cadenas, 3 altos, cadena: en círculo, los lugares 5, 0 y 1 son un solo arco.
+    const motif: StitchId[] = ["cadena", "cadena", "alto", "alto", "alto", "cadena"];
+    const r = expand(circle([motif, 1], [["alto"], 2]))[1]!;
+    expect(r.stitches.map((s) => [s.place, s.base])).toEqual([
+      [1, "arc"],
+      [4, "stitch"],
+    ]);
+    expect(r.leftover).toBe(0);
+  });
+
   it("joins the arc across the end of a round but not of a row", () => {
     // Deja cadena, alto, cadena: en círculo, los lugares 2 y 0 son un solo arco.
     const motif: StitchId[] = ["cadena", "alto", "cadena"];

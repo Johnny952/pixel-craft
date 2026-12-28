@@ -82,6 +82,7 @@ function expandRound(
   const ownOf = ownPlaces(motif, below.length, shape === "circle");
   let previous = -1; // lugar propio del último punto clavado
   let previousArc: number | null = null;
+  let firstArc: number | null | undefined; // arco del primer punto clavado
 
   const stitches = motif.map((original, position): Placed => {
     const change = round.changes[String(position)];
@@ -104,10 +105,13 @@ function expandRound(
     };
     previous = own;
     previousArc = arc;
+    if (firstArc === undefined) firstArc = arc;
     return placed;
   });
 
   const tallest = Math.max(...round.motif.map((id) => STITCHES[id].height));
+  // En un círculo, el arco del primer punto puede seguir al final de la vuelta: no sobra.
+  const usedAtEnd = shape === "circle" ? [previousArc, firstArc ?? null] : [previousArc];
   return {
     stitches,
     width: stitches.reduce((sum, s) => sum + STITCHES[s.stitch].width, 0),
@@ -116,7 +120,7 @@ function expandRound(
     leaves: stitches.flatMap((s, position) =>
       STITCHES[s.stitch].leaves.map((stitch) => ({ stitch, position })),
     ),
-    leftover: countSkipped(below, previous + 1, below.length, [previousArc]),
+    leftover: countSkipped(below, previous + 1, below.length, usedAtEnd),
   };
 }
 
