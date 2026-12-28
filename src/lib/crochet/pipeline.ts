@@ -180,7 +180,9 @@ export function kmeans(pixels: RGB[], n: number, iters = 12): RGB[] {
 export function buildPalette(img: Img, n: number, q: CompileOptions["quantizer"]): RGB[] {
   const px = samplePixels(img);
   const pal = q === "kmeans" ? kmeans(px, n) : medianCut(px, n);
-  return pal.map((c) => c.map(Math.round) as RGB);
+  // A color covering much of the image can fill several groups; each color is one yarn.
+  const unique = new Map(pal.map((c) => c.map(Math.round) as RGB).map((c) => [c.join(), c]));
+  return [...unique.values()];
 }
 
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];

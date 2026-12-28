@@ -17,6 +17,15 @@ describe('compilation',()=>{
     expect(at(1)).toEqual([200,150,100]);
     expect(at(0)).not.toEqual([90,60,40]);
   });
+  it.each(['kmeans','median'] as const)('automatic palette (%s) never repeats a color',quantizer=>{
+    const opts={...defaultProject().compile,autoPalette:true,colors:6,quantizer,resample:'nearest' as const};
+    const rgba=new Uint8ClampedArray(16*4);
+    for(let i=0;i<16;i++)rgba.set(i<3?[90,60,40,255]:i<5?[20,120,60,255]:[200,150,100,255],i*4);
+    const r=runPipeline({w:4,h:4,rgba,cols:4,rows:4,opts,palette:[]},[200,150,100]);
+    expect(new Set(r.palette.map(String)).size).toBe(r.palette.length);
+    expect(r.cells.every(c=>c>=0&&c<r.palette.length)).toBe(true);
+    expect(r.palette[r.cells[15]??-1]).toEqual([200,150,100]);
+  });
   it('empty transparent areas compile to the selected background',()=>{
     const opts={...defaultProject().compile,autoPalette:true,colors:2};
     const r=runPipeline({w:1,h:1,rgba:new Uint8ClampedArray([0,0,0,0]),cols:1,rows:1,opts,palette:[]},[255,255,255]);

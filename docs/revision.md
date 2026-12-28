@@ -40,6 +40,7 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | Flecha de dirección en Tejer | Sigue el sentido real de la línea en el patrón; con un solo punto muestra "•" |
 | Brillo, contraste y saturación | Solo cambian la foto; el color de fondo elegido se mantiene |
 | Columnas, Filas y muestra de 10 cm | Se pueden vaciar para escribir otro número. Al salir, un campo vacío recupera el valor anterior y uno fuera de límites se ajusta |
+| Paleta automática | No repite colores: si la imagen tiene menos colores distintos que los pedidos, o varios hilos salen idénticos, la paleta queda más corta |
 
 **Límites que siguen:**
 - La posterización sí afecta al color de fondo.
@@ -73,6 +74,7 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | Media | La flecha de dirección es incorrecta en la mitad de las diagonales | `Tracker.tsx:28` | Script | Corregido |
 | Media | El brillo altera también el color de fondo | `pipeline.ts:227-231` | Script | Corregido |
 | Baja | Borrar "Columnas" fuerza el valor 1 | `SetupPanel.tsx:8` | Navegador | Corregido |
+| Baja | La paleta automática repite hilos del mismo color cuando uno ocupa gran parte de la imagen | `pipeline.ts:180-184` | Navegador | Corregido |
 
 Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que cambian): nitidez 200, 2,3 %; suavizado 10, 0,4 %; posterizado 1, 0,0 %; posterizado 4, 21,2 %.
 
