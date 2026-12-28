@@ -130,6 +130,18 @@ describe("changeStitch", () => {
     expect(r.fabric.rounds[1]).toMatchObject({ motif: ["alto", "v"], repeats: 12 });
   });
 
+  it("clears the single changes at a position that every repeat already has", () => {
+    const f = at(base(), 1, 5);
+    // Posiciones 3 y 7 son el segundo punto del motivo; la 4 es el primero.
+    f.rounds[1]!.changes = { "3": "v", "4": "bajo", "7": "abanico" };
+    const r = done(changeStitch(f, 1, 3, "alto", "repeat"));
+    expect(r.erased).toBe(2);
+    expect(r.fabric.rounds[1]).toEqual({ ...f.rounds[1], changes: { "4": "bajo" } });
+    expect(r.fabric.progress).toMatchObject({ round: 1, done: 0 });
+    expect(Object.keys(f.rounds[1]!.changes)).toHaveLength(3);
+    expect(done(changeStitch(r.fabric, 1, 3, "alto", "repeat")).fabric).toBe(r.fabric);
+  });
+
   it("changes a single stitch, and drops the change that matches the motif", () => {
     const f = base();
     const r = done(changeStitch(f, 1, 5, "v", "one"));

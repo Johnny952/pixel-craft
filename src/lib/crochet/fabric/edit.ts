@@ -154,7 +154,15 @@ export function changeStitch(
   }
   const slot = position % old.motif.length;
 
-  if (scope === "repeat") return setMotif(f, round, replaced(old.motif, slot, stitch));
+  if (scope === "repeat") {
+    if (stitch !== old.motif[slot]) return setMotif(f, round, replaced(old.motif, slot, stitch));
+    // El motivo ya lo tiene: solo sobran los cambios sueltos de ese lugar.
+    const kept = Object.entries(old.changes).filter(([p]) => Number(p) % old.motif.length !== slot);
+    const erased = changeCount(old) - kept.length;
+    if (erased === 0) return unchanged(f);
+    const next = { ...old, changes: Object.fromEntries(kept) };
+    return commit(f, replaced(f.rounds, round, next), round, erased);
+  }
 
   if (scope === "round") {
     const same = changeCount(old) === 0 && old.motif.every((id) => id === stitch);
