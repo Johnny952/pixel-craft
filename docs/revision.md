@@ -174,11 +174,42 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 - Plural "diagonals"; el nombre del archivo exportado pierde los acentos (`storage.ts:41`).
 - Páginas 404 y de error en inglés, `twitter:site` apunta a @Lovable y Google Fonts se carga de un tercero.
 
+## Manos libres (propuesta, sin implementar)
+
+Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil por fila, columna o diagonal; por puntos solo compensa con saltos grandes.
+
+**Cómo funcionaría**
+- Un interruptor "Manos libres" en *Tejer*, apagado por defecto. Al encenderlo se pide permiso y se abre el micrófono; al apagarlo o salir de *Tejer* se cierra. Mientras escucha, se ve un indicador claro. Al recargar no se reabre solo.
+- La primera vez se pide repetir varias veces cada comando, "siguiente" y "anterior" (unas 5 como punto de partida). También se graba algo de ruido ambiente para ajustar la sensibilidad.
+- Si las muestras de un comando no se parecen entre sí, o los dos comandos suenan parecido, se pide repetir o elegir otro sonido.
+- Cada orden reconocida responde con un sonido distinto, seguido de una pausa breve para no avanzar dos veces. En caso de duda, no hace nada.
+- Se puede volver a grabar, probar sin mover el progreso y borrar las muestras.
+
+**Se compara el sonido, no el idioma.** No se transcribe nada: se mide cuánto se parece lo que se oye a las muestras. Sirve cualquier palabra, idioma o sonido repetible. A cambio, las muestras dependen de la voz, el micrófono y la distancia: otra persona, u otro micrófono, puede necesitar grabar las suyas.
+
+**Privacidad.** El audio se procesa en el dispositivo y no se guarda lo que se escucha. Las muestras se quedan en el navegador y no se incluyen en el JSON exportado, porque son la voz de una persona.
+
+**Por qué no el dictado del navegador.** En Chrome el audio va por defecto a un servidor, y el soporte es desigual: Android no tenía reconocimiento local a principios de 2026 y en iPhone hay fallos reportados.
+
+**Riesgos**
+- Falsos avances por la tele o una conversación. Es el riesgo principal y no se ha medido.
+- Consumo de batería con el micrófono abierto.
+- El móvil puede cortar el micrófono con la pantalla apagada o la app en segundo plano.
+- Requiere HTTPS (o localhost).
+
+**Para darlo por bueno**, medir en un móvil real, en silencio y con la tele puesta, los comandos acertados y los falsos avances por hora. Si falla demasiado: modelo de voz local, más pesado, o mando o pedal Bluetooth que envíe flechas o espacio, teclas que la app ya atiende (sin probar con uno).
+
 ## Propuestas, en orden recomendado
 
 1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas y avisar entre pestañas.
 2. **Patrón y biblioteca.** Exportar a PDF y a PNG y varios proyectos, hecho. Tamaño en cm y estimación de lana, hecho. Elegir entre foto propia y ejemplo al empezar, hecho.
-3. **Tejer con comodidad.** Uso sin conexión (PWA), pantalla siempre encendida, notas y marcas por fila, temporizador, números de fila y columna, limpieza de puntos sueltos.
+3. **Tejer con comodidad.** En este orden:
+   1. Pantalla siempre encendida mientras se teje. Útil por sí sola y necesaria para el modo manos libres.
+   2. Deshacer exacto del último avance. Hoy "Anterior" vuelve al inicio de la línea previa y pierde la posición si se iba por la mitad.
+   3. Manos libres con comandos grabados (ver "Manos libres"). Depende de los dos puntos anteriores.
+   4. Números de fila y columna, y notas y marcas por fila.
+   5. Uso sin conexión (PWA).
+   6. Temporizador y limpieza de puntos sueltos.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 
 ## Alcance de la revisión
