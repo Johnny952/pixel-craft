@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { PointerEvent } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { Minus, Plus, Scan } from "lucide-react";
@@ -22,6 +22,18 @@ const token = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 /** Ajusta el canvas a su resolución; asignarla también lo borra. */
+/** El tema vigente. Los colores de la interfaz se leen al pintar: si cambia, hay que repintar. */
+const useTheme = () =>
+  useSyncExternalStore(
+    (changed) => {
+      const observer = new MutationObserver(changed);
+      observer.observe(document.documentElement, { attributeFilter: ["class"] });
+      return () => observer.disconnect();
+    },
+    () => document.documentElement.className,
+    () => "",
+  );
+
 function sized(canvas: HTMLCanvasElement, width: number, height: number) {
   canvas.width = Math.ceil(width);
   canvas.height = Math.ceil(height);
@@ -51,6 +63,7 @@ export function FabricCanvas({
   const press = useRef<{ x: number; y: number } | null>(null);
   const [surface, setSurface] = useState({ width: 600, height: 600 });
   const [detail, setDetail] = useState(1);
+  const theme = useTheme();
 
   // El avance vive dentro del tejido, que cambia de objeto en cada paso. Lo dibujado solo
   // depende de estos campos: `expanded` y `warnings` salen de ellos.
@@ -92,6 +105,7 @@ export function FabricCanvas({
   }, [design, scale]);
 
   useEffect(() => {
+    const { fabric, expanded, layout } = design;
     const ctx = sized(marksRef.current!, layout.width * scale, layout.height * scale);
     if (!ctx) return;
     const pick = (round: number, positions: number[]) => {
@@ -114,7 +128,7 @@ export function FabricCanvas({
       { veil: token("--canvas"), current: token("--primary"), selected: token("--ring") },
       scale,
     );
-  }, [fabric, expanded, layout, scale, selection, step]);
+  }, [design, scale, selection, step, theme]);
 
   // Un toque elige; arrastrar o pellizcar solo mueve la vista.
   const moved = (e: PointerEvent) =>

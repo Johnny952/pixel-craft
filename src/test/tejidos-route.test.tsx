@@ -10,16 +10,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
 import { defaultProject } from "@/lib/crochet/defaults";
 import { sampleDoily } from "@/lib/crochet/fabric/edit";
+import { expand } from "@/lib/crochet/fabric/expand";
+import { layoutFabric } from "@/lib/crochet/fabric/layout";
 import * as storage from "@/lib/crochet/fabric/storage";
 import type { Fabric } from "@/lib/crochet/fabric/types";
 import { Route } from "@/routes/tejidos";
 import { installFakeIndexedDB } from "./fake-indexeddb";
 
 let db: ReturnType<typeof installFakeIndexedDB>;
+let contexts: ReturnType<typeof stubCanvas>;
 beforeEach(() => {
   db = installFakeIndexedDB();
   localStorage.clear();
-  stubCanvas();
+  contexts = stubCanvas();
 });
 afterEach(() => {
   cleanup();
@@ -194,4 +197,72 @@ it("warns when the browser storage cannot be opened", async () => {
   db.fail.open = true;
   await open();
   expect(await screen.findByRole("alert")).toHaveTextContent("Tus cambios no se están guardando");
+});
+
+/** Los colores del tema, con un valor que dice de cuál vienen. */
+function stubTokens() {
+  const real = window.getComputedStyle.bind(window);
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+    const style = real(element, pseudo);
+    if (element === document.documentElement) {
+      const read = style.getPropertyValue.bind(style);
+      style.getPropertyValue = (name) => {
+        if (!name.startsWith("--")) return read(name);
+        return `${document.documentElement.classList.contains("dark") ? "dark" : "light"}${name}`;
+      };
+    }
+    return style;
+  });
+}
+
+/** Elige un punto con un toque sobre el dibujo. */
+function tap(round: number, position: number) {
+  const fabric = sampleDoily();
+  const l = layoutFabric(fabric, expand(fabric));
+  const box = l.boxes.find((b) => b.round === round && b.position === position)!;
+  const canvas = screen.getByRole("img");
+  const rect = { left: 0, top: 0, width: 2400, height: 2400 };
+  vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue(rect as DOMRect);
+  const at = {
+    clientX: ((box.foot[0] + box.head[0]) / 2 / l.width) * rect.width,
+    clientY: ((box.foot[1] + box.head[1]) / 2 / l.height) * rect.height,
+  };
+  fireEvent.pointerDown(canvas, at);
+  fireEvent.pointerUp(canvas, at);
+}
+
+/** Con qué colores se pintó sobre el tejido desde la última vez que se preguntó. */
+function painted() {
+  return marksCalls()
+    .splice(0)
+    .map((call) => call.style);
+}
+
+/** Lo pedido al lienzo de las marcas, el que va sobre el dibujo. */
+function marksCalls() {
+  return contexts.get(screen.getByRole("img").nextElementSibling as HTMLCanvasElement)!.calls;
+}
+
+describe("the colours of the marks", () => {
+  it.each([
+    ["Diseñar", "/tejidos", ["--ring"]],
+    ["Tejer", "/tejidos?etapa=1", ["--primary", "--canvas"]],
+  ])("follow the theme in «%s»", async (_, url, tokens) => {
+    stubTokens();
+    await storage.saveFabric("a", sampleDoily(), true);
+    await open(url);
+    await screen.findByRole("img");
+    // Algo resaltado: un punto elegido en el diseño, el primer paso al tejer.
+    if (url === "/tejidos") tap(6, 8);
+    else click(/^Siguiente/);
+    for (const theme of ["light", "dark", "light"]) {
+      if (theme === "dark") click("Modo oscuro");
+      else if (document.documentElement.classList.contains("dark")) click("Modo claro");
+      await waitFor(() => {
+        const styles = marksCalls().map((call) => call.style);
+        for (const token of tokens) expect(styles).toContain(theme + token);
+      });
+      painted();
+    }
+  });
 });

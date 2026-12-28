@@ -35,7 +35,12 @@ export function Knitter({ fabric, track }: { fabric: Fabric; track: FabricUpdate
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shape, foundation, stitchHeight, rounds]);
 
-  const step = currentStep(fabric, expanded);
+  // Un segundo del cronómetro o una nota no mueven el paso: que no se repinten las marcas.
+  const step = useMemo(
+    () => currentStep(fabric, expanded),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [expanded, rounds, progress],
+  );
   const done = !step;
   const index = step ? step.round : rounds.length - 1;
   const round = rounds[index]!;

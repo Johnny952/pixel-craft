@@ -8,8 +8,9 @@ import { fabricWarnings, warningText } from "@/lib/crochet/fabric/warnings";
 import { stubCanvas } from "./canvas-stubs";
 import { Knitter } from "./Knitter";
 
+let contexts: ReturnType<typeof stubCanvas>;
 beforeEach(() => {
-  stubCanvas();
+  contexts = stubCanvas();
 });
 afterEach(() => {
   cleanup();
@@ -244,5 +245,34 @@ describe("the session", () => {
     });
     expect(timer()).toBe("0:00:03");
     expect(current.workedSeconds).toBe(3);
+  });
+});
+
+describe("repainting the marks", () => {
+  /** Cuánto se ha pintado sobre el tejido: el lienzo que no es la imagen. */
+  // El lienzo de las marcas es el que va sobre el dibujo.
+  const paints = () =>
+    contexts.get(screen.getByRole("img").nextElementSibling as HTMLCanvasElement)!.calls.length;
+
+  it("leaves them alone while the timer runs or a note is written", () => {
+    vi.useFakeTimers();
+    setup(six());
+    click("Empezar");
+    const before = paints();
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(screen.getByRole("timer").textContent).toBe("0:00:03");
+    expect(paints()).toBe(before);
+    fireEvent.change(screen.getByRole("textbox", { name: "Nota de la vuelta 1" }), {
+      target: { value: "cambiar de color" },
+    });
+    click("Marcar vuelta 1");
+    expect(paints()).toBe(before);
+  });
+
+  it("paints them again when the step moves", () => {
+    setup(six());
+    const before = paints();
+    next();
+    expect(paints()).toBeGreaterThan(before);
   });
 });
