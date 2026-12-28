@@ -62,10 +62,20 @@ export function advance(L: Lines, p: Progress, dir: 1 | -1): number {
   if (p.mode === "stitch") return Math.max(0, Math.min(total, p.position + dir * Math.max(1, p.step)));
   const li = lineIndexAt(L, p.position);
   if (p.position >= total) return dir < 0 ? (L.starts[L.starts.length - 1] ?? 0) : total;
+  const lineStart = L.starts[li] ?? 0;
+  if (dir < 0 && p.position > lineStart) return lineStart;
   const next = li + dir;
   if (next < 0) return 0;
   if (next >= L.lines.length) return total;
   return L.starts[next] ?? 0;
+}
+
+/** Arrow for the way a line is worked on the chart; a single stitch has no direction. */
+export function lineDirection(line: number[], cols: number): string {
+  const first = line[0] ?? 0, last = line.at(-1) ?? first;
+  const dx = Math.sign((last % cols) - (first % cols));
+  const dy = Math.sign(Math.floor(last / cols) - Math.floor(first / cols));
+  return [["↖", "↑", "↗"], ["←", "•", "→"], ["↙", "↓", "↘"]][dy + 1]?.[dx + 1] ?? "•";
 }
 
 /** Cells of the current working block. */

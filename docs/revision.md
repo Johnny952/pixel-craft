@@ -36,6 +36,8 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | Subir una foto sobre la demo sin tocar | La foto sustituye a la demo y la primera compilación toma los colores de la foto. Si la demo tiene progreso, puntos o colores cambiados, u otras capas, la foto se añade y no se toca nada |
 | Renombrar o recolorear un hilo | Se conserva el historial de deshacer; quitar, fusionar o añadir hilos lo borra |
 | Espacio en Tejer con un botón enfocado | Pulsa ese botón. Sin ningún control enfocado, avanza el tejido. Las flechas funcionan en ambos casos |
+| "Anterior" por fila, columna o diagonal | A mitad de línea vuelve a su inicio; desde el inicio pasa a la línea previa |
+| Flecha de dirección en Tejer | Sigue el sentido real de la línea en el patrón; con un solo punto muestra "•" |
 
 **Límites que siguen:**
 - Una demo cuyos puntos se retocaron a mano con una versión anterior a `0a7ac33` no lleva la marca de edición: si no tiene progreso ni otros cambios, subir una foto la sustituye.
@@ -64,8 +66,8 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | Alta | Si se suben una imagen dañada y otra buena, la buena se omite sin mensaje | `Composer.tsx:114-128` | Navegador | Corregido |
 | Media | Renombrar un color borra el historial de deshacer | `Compiler.tsx:28` | Navegador | Corregido |
 | Media | Espacio con otro botón enfocado avanza el patrón en vez de pulsar el botón | `Tracker.tsx:19` | Navegador | Corregido |
-| Media | "Anterior" a mitad de fila salta a la fila previa (10 columnas: de 25 a 10, no a 20) | `reading.ts:56-61` | Script | Pendiente |
-| Media | La flecha de dirección es incorrecta en la mitad de las diagonales | `Tracker.tsx:28` | Script | Pendiente |
+| Media | "Anterior" a mitad de fila salta a la fila previa (10 columnas: de 25 a 10, no a 20) | `reading.ts:56-61` | Script | Corregido |
+| Media | La flecha de dirección es incorrecta en la mitad de las diagonales | `Tracker.tsx:28` | Script | Corregido |
 | Media | El brillo altera también el color de fondo | `pipeline.ts:227-231` | Script | Pendiente |
 | Baja | Borrar "Columnas" fuerza el valor 1 | `SetupPanel.tsx:8` | Navegador | Pendiente |
 

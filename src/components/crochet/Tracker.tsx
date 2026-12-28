@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, RotateCcw, CircleCheck, MoveRight } from 
 import { Button } from '@/components/ui/button';
 import type { Corner, Project, Progress } from '@/lib/crochet/types';
 import type { Updater } from '@/hooks/use-project';
-import { buildLines, advance, currentBlock, lineIndexAt, runs, describeRuns, colorCounts, rowOrigin, colOrigin, cornerFrom, type RowOrigin, type ColOrigin } from '@/lib/crochet/reading';
+import { buildLines, advance, currentBlock, lineIndexAt, lineDirection, runs, describeRuns, colorCounts, rowOrigin, colOrigin, cornerFrom, type RowOrigin, type ColOrigin } from '@/lib/crochet/reading';
 import { physicalRatio } from '@/lib/crochet/stitches';
 import { PatternCanvas } from './PatternCanvas';
 import { Field, NativeSelect } from './ui';
@@ -26,8 +26,7 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
   const active=currentBlock(L,{...progress,position:pos});
   const completed=new Set(L.order.slice(0,pos));
   const li=lineIndexAt(L,pos),line=L.lines[li]??[];
-  const first=line[0]??0,last=line.at(-1)??first;
-  const direction=progress.mode==='col'?(last>first?'↓':'↑'):settings.reading==='diagonal'?(last>first?'↘':'↗'):(last>first?'→':'←');
+  const direction=lineDirection(line,pattern.cols);
   const label=progress.mode==='col'?'Columna':settings.reading==='diagonal'?'Diagonal':'Fila';
   const rs=runs(pattern.cells,line);
   const counts=colorCounts(pattern,project.palette.length);

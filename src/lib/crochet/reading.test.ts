@@ -23,6 +23,14 @@ describe("reading order", () => {
     const L = buildLines(base, "row");
     expect(advance(L, { mode: "row", step: 1, position: 1 }, 1)).toBe(3);
   });
+  it("going back from the middle of a row returns to its start, then to the previous row", () => {
+    const L = buildLines({ ...base, cols: 10, rows: 4 }, "row");
+    const back = (position: number) => advance(L, { mode: "row", step: 1, position }, -1);
+    expect(back(25)).toBe(20);
+    expect(back(20)).toBe(10);
+    expect(back(5)).toBe(0);
+    expect(back(40)).toBe(30);
+  });
   it("splits every start corner into row and column origins and back", () => {
     for (const c of ["br", "bl", "tr", "tl"] as const) expect(cornerFrom(rowOrigin(c), colOrigin(c))).toBe(c);
   });

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultProject } from "@/lib/crochet/defaults";
-import type { Project } from "@/lib/crochet/types";
+import type { Corner, Project } from "@/lib/crochet/types";
 import { Tracker } from "./Tracker";
 
 vi.mock("./PatternCanvas", () => ({ PatternCanvas: () => null }));
@@ -86,5 +86,34 @@ describe("Tracker keyboard", () => {
     render(<Harness initial={project(0)} />);
     fireEvent.keyDown(screen.getByText("Reiniciar progreso"), { key: "ArrowRight" });
     expect(current.progress.position).toBe(3);
+  });
+});
+
+describe("Tracker direction arrow", () => {
+  const arrows = (reading: "diagonal" | "zigzag", start: Corner, mode: "row" | "col", positions: number[]) =>
+    positions.map((position) => {
+      const p = project(position);
+      const { container } = render(
+        <Harness initial={{ ...p, settings: { ...p.settings, reading, start }, progress: { ...p.progress, mode } }} />,
+      );
+      const arrow = container.querySelector(".direction-arrow")?.textContent;
+      cleanup();
+      return arrow;
+    });
+  // 3x2 diagonals hold 1, 2, 2 and 1 stitches, so they start at positions 0, 1, 3 and 5.
+  it.each([
+    ["br", "↗", "↙"],
+    ["bl", "↖", "↘"],
+    ["tr", "↘", "↖"],
+    ["tl", "↙", "↗"],
+  ] as const)("follows the diagonals from the %s corner", (start, second, third) => {
+    expect(arrows("diagonal", start, "row", [1, 3])).toEqual([second, third]);
+  });
+  it("shows no direction for a line of a single stitch", () => {
+    expect(arrows("diagonal", "br", "row", [0, 5])).toEqual(["•", "•"]);
+  });
+  it("still follows rows and columns", () => {
+    expect(arrows("zigzag", "br", "row", [0, 3])).toEqual(["←", "→"]);
+    expect(arrows("zigzag", "br", "col", [0, 2])).toEqual(["↑", "↓"]);
   });
 });
