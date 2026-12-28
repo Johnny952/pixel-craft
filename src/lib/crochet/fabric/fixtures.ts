@@ -30,3 +30,18 @@ export function circle(...rounds: RoundSpec[]): Fabric {
 export function rect(foundation: number, ...rounds: RoundSpec[]): Fabric {
   return build("rectangle", foundation, rounds);
 }
+
+/** El tapete de ejemplo de 11 vueltas. */
+export const DOILY: RoundSpec[] = [
+  [["alto"], 12],
+  [["alto", "cadena"], 12],
+  [["alto"], 36],
+  [["abanico"], 9],
+  [["bajo"], 54],
+  [["alto", "cadena", "cadena"], 22],
+  [["pina", "cadena", "alto", "cadena"], 17],
+  [["bajo"], 84],
+  [["v"], 32],
+  [["abanico"], 20],
+  [["picot", "bajo", "bajo"], 36],
+];
