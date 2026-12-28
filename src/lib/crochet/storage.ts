@@ -64,13 +64,16 @@ export async function discardUnreadable() {
   await readwrite((store) => store.delete(UNREADABLE));
 }
 
-function download(data: unknown, name: string) {
-  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+export function downloadBlob(blob: Blob, name: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function download(data: unknown, name: string) {
+  downloadBlob(new Blob([JSON.stringify(data)], { type: "application/json" }), name);
 }
 
 export function exportProject(p: Project) {

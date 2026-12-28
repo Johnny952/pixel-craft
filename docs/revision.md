@@ -2,7 +2,7 @@
 
 Fecha: 28 de diciembre de 2026. Las referencias `archivo:línea` corresponden al commit `1fbd2f0`.
 
-Está corregido el orden de filas y columnas y lo que podía hacer perder el proyecto o el progreso (los dos apartados siguientes). También están corregidos todos los errores de la tabla *Errores comprobados*. **El resto de lo que se lista aquí sigue pendiente.**
+Está corregido el orden de filas y columnas y lo que podía hacer perder el proyecto o el progreso (los dos apartados siguientes). El patrón ya se puede exportar a PDF. También están corregidos todos los errores de la tabla *Errores comprobados*. **El resto de lo que se lista aquí sigue pendiente.**
 
 ## Orden de filas y columnas (cambio hecho)
 
@@ -52,11 +52,25 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 - Los patrones retocados antes de este cambio no tienen la marca de retoque, así que recompilarlos no avisa de esa pérdida.
 - Si se recompila con el mismo tamaño, se conserva la posición, pero los colores ya tejidos pueden cambiar.
 
+## Patrón en PDF (cambio hecho)
+
+*Patrón en PDF*, junto a *Exportar proyecto*, descarga el patrón compilado en A4, sin enviar nada a ningún servidor:
+
+- **Portada:** imagen, puntada, tamaño, cómo leerlo e hilos con su símbolo y cantidad de puntos.
+- **Gráfico:** un símbolo y un color por punto, numeración y una línea gruesa cada 10. Si no cabe en una hoja se reparte en varias, y la portada indica cuál es cada una.
+- **Instrucciones escritas:** por filas, columnas o diagonales, con el mismo orden y sentido que en *Tejer*.
+
+Límites del PDF:
+- Los nombres solo admiten caracteres latinos: los emojis y otros alfabetos se omiten.
+- Usa el patrón tal como se compiló; los ajustes cambiados después no aparecen hasta volver a compilar.
+- Un patrón muy grande ocupa muchas hojas y bloquea la página un momento: con 800 × 800 puntos fueron 687 hojas y unos 2 segundos.
+- No incluye el progreso ni una estimación de lana.
+
 ## Concepto
 
 **A favor:** seguimiento punto por punto con zigzag y esquina de inicio, proceso en el dispositivo y compilación en un worker.
 
-**Carencias:** un solo proyecto a la vez, sin patrón imprimible, y filet y mosaico solo duplican la resolución (no aplican la técnica real).
+**Carencias:** un solo proyecto a la vez, y filet y mosaico solo duplican la resolución (no aplican la técnica real).
 
 ## Errores comprobados
 
@@ -110,7 +124,7 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 ## Propuestas, en orden recomendado
 
 1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas y avisar entre pestañas.
-2. **Patrón y biblioteca.** Exportar a PDF/PNG con símbolos, numeración y filas escritas; varios proyectos; tamaño en cm y estimación de lana; elegir entre foto propia y demo al empezar.
+2. **Patrón y biblioteca.** Exportar a PDF, hecho. Faltan: exportar a PNG; varios proyectos; tamaño en cm y estimación de lana; elegir entre foto propia y demo al empezar.
 3. **Tejer con comodidad.** Uso sin conexión (PWA), pantalla siempre encendida, notas y marcas por fila, temporizador, números de fila y columna, limpieza de puntos sueltos.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 
