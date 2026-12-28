@@ -18,12 +18,20 @@ const HISTORY = 100;
 /** Changes of name, colour or size closer than this are undone together. */
 const MERGE_MS = 600;
 
+/** A fabric of the history, and how much had been knitted when it was left. */
+interface Version {
+  fabric: Fabric;
+  knitted: number;
+}
+
 /** The fabric on screen, the name it is stored under and, only in memory, its other versions. */
 interface Doc {
   id: string;
   fabric: Fabric | null;
-  past: Fabric[];
-  future: Fabric[];
+  past: Version[];
+  future: Version[];
+  /** Goes up each time the position moves by hand: a version left before that has an old position. */
+  knitted: number;
   /** When the last change happened, if the next one may be undone together with it. */
   mergeAt: number | null;
 }
@@ -33,31 +41,42 @@ const fresh = (id: string, fabric: Fabric | null): Doc => ({
   fabric,
   past: [],
   future: [],
+  knitted: 0,
   mergeAt: null,
 });
 
 const sameStitches = (a: Fabric, b: Fabric) =>
   a.shape === b.shape && a.foundation === b.foundation && a.rounds === b.rounds;
 
+const left = (d: Doc): Version => ({ fabric: d.fabric!, knitted: d.knitted });
+
 function designed(d: Doc, next: Fabric, now: number): Doc {
   const before = d.fabric!;
   const minor = sameStitches(before, next);
   const merge = minor && d.mergeAt !== null && now - d.mergeAt < MERGE_MS;
   return {
-    id: d.id,
+    ...d,
     fabric: { ...next, progress: rewindProgress(before, next) },
-    past: merge ? d.past : [...d.past, before].slice(-HISTORY),
+    past: merge ? d.past : [...d.past, left(d)].slice(-HISTORY),
     future: [],
     mergeAt: minor ? now : null,
   };
 }
 
+function tracked(d: Doc, next: Fabric): Doc {
+  const was = d.fabric!.progress,
+    now = next.progress;
+  const moved = was.round !== now.round || was.done !== now.done;
+  return { ...d, fabric: next, knitted: d.knitted + (moved ? 1 : 0) };
+}
+
 /**
  * `version` as a design: the time stays that of `current`, and so do the notes of the rounds both
  * have. A round that `current` lacks brings the note it had. The progress stays too, unless
- * nothing was knitted since the change that is taken back: then it returns to where it was.
+ * nothing was knitted since that version was left: then it returns to where it was.
  */
-function restored(current: Fabric, version: Fabric): Fabric {
+function restored(d: Doc, { fabric: version, knitted }: Version): Fabric {
+  const current = d.fabric!;
   const { progress, workedSeconds } = current;
   const present = new Set(current.rounds.map((r) => r.id));
   const lineNotes: LineNotes = {};
@@ -67,13 +86,12 @@ function restored(current: Fabric, version: Fabric): Fabric {
   }
   const kept = Object.keys(lineNotes).length ? lineNotes : undefined;
   const next = { ...version, progress, lineNotes: kept, workedSeconds };
-  const left = rewindProgress(version, current);
-  const untouched = progress.round === left.round && progress.done === left.done;
   return {
     ...next,
-    progress: untouched
-      ? { ...version.progress, mode: progress.mode }
-      : rewindProgress(current, next),
+    progress:
+      knitted === d.knitted
+        ? { ...version.progress, mode: progress.mode }
+        : rewindProgress(current, next),
   };
 }
 
@@ -81,10 +99,10 @@ function undone(d: Doc): Doc {
   const version = d.past[d.past.length - 1];
   if (!d.fabric || !version) return d;
   return {
-    id: d.id,
-    fabric: restored(d.fabric, version),
+    ...d,
+    fabric: restored(d, version),
     past: d.past.slice(0, -1),
-    future: [d.fabric, ...d.future],
+    future: [left(d), ...d.future],
     mergeAt: null,
   };
 }
@@ -93,9 +111,9 @@ function redone(d: Doc): Doc {
   const [version, ...future] = d.future;
   if (!d.fabric || !version) return d;
   return {
-    id: d.id,
-    fabric: restored(d.fabric, version),
-    past: [...d.past, d.fabric],
+    ...d,
+    fabric: restored(d, version),
+    past: [...d.past, left(d)],
     future,
     mergeAt: null,
   };
@@ -283,10 +301,7 @@ export function useFabric() {
     [change],
   );
   /** Progress, notes and time: not part of the history. */
-  const track: FabricUpdater = useCallback(
-    (fn) => change(fn, (d, next) => ({ ...d, fabric: next })),
-    [change],
-  );
+  const track: FabricUpdater = useCallback((fn) => change(fn, tracked), [change]);
   const undo = useCallback(() => setDoc(undone), []);
   const redo = useCallback(() => setDoc(redone), []);
 

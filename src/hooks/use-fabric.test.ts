@@ -489,6 +489,33 @@ describe("undo and redo", () => {
       expect(at(result)).toMatchObject({ round: 4, done: 7 });
     });
 
+    it("does not return at any step when something was knitted after the edits", async () => {
+      const { result } = await withFabric();
+      knit(result, 4, 7);
+      repeats(result, 1, 30);
+      repeats(result, 1, 36);
+      knit(result, 1, 3);
+      act(() => result.current.undo());
+      expect(at(result)).toEqual({ mode: "stitch", round: 1, done: 0 });
+      act(() => result.current.undo());
+      expect(at(result)).toEqual({ mode: "stitch", round: 1, done: 0 });
+      // Redo takes back the undos, after which nothing was knitted.
+      act(() => result.current.redo());
+      act(() => result.current.redo());
+      expect(at(result)).toEqual({ mode: "stitch", round: 1, done: 3 });
+    });
+
+    it("does not return with redo what was marked before knitting on", async () => {
+      const { result } = await withFabric();
+      repeats(result, 1, 30);
+      knit(result, 4, 7);
+      act(() => result.current.undo());
+      expect(at(result)).toMatchObject({ round: 1, done: 0 });
+      knit(result, 1, 3);
+      act(() => result.current.redo());
+      expect(at(result)).toMatchObject({ round: 1, done: 0 });
+    });
+
     it("goes back again with redo and returns with another undo", async () => {
       const { result } = await withFabric();
       knit(result, 4, 7);
