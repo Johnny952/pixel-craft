@@ -152,6 +152,22 @@ export async function deleteFabric(id: string): Promise<void> {
   fabricUnsaved.forget(id);
 }
 
+/** Una copia por cada tejido apartado, tal como se encontró. */
+export async function downloadUnreadableFabrics(): Promise<void> {
+  let copies: unknown[] = [];
+  await readwrite((store) =>
+    read<unknown[]>(store, UNREADABLE, (found) => {
+      copies = found ?? [];
+    }),
+  );
+  copies.forEach((copy, i) =>
+    downloadBlob(
+      new Blob([JSON.stringify(copy)], { type: "application/json" }),
+      `tejido_no_leido_${i + 1}.json`,
+    ),
+  );
+}
+
 export async function discardUnreadableFabric(): Promise<void> {
   await readwrite((store) => store.delete(UNREADABLE));
 }

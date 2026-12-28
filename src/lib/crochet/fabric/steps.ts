@@ -14,6 +14,17 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 const chains = (n: number) => counted(n, "cadena", "cadenas");
 const named = (n: number, id: StitchId) => counted(n, STITCHES[id].name, STITCHES[id].plural);
 
+/** «alto + 2 cadenas». */
+export function motifText(motif: StitchId[]): string {
+  const runs: { id: StitchId; n: number }[] = [];
+  for (const id of motif) {
+    const last = runs.at(-1);
+    if (last?.id === id) last.n++;
+    else runs.push({ id, n: 1 });
+  }
+  return runs.map(({ id, n }) => (n === 1 ? STITCHES[id].name : named(n, id))).join(" + ");
+}
+
 /** En altos y altos dobles simples, las cadenas para subir reemplazan al punto. */
 const replacedByChains = (id: StitchId) => id === "alto" || id === "doble";
 

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PruebaVozRouteImport } from './routes/prueba-voz'
+import { Route as TejidosRouteImport } from './routes/tejidos'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const PruebaVozRoute = PruebaVozRouteImport.update({
   path: '/prueba-voz',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TejidosRoute = TejidosRouteImport.update({
+  id: '/tejidos',
+  path: '/tejidos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/prueba-voz': typeof PruebaVozRoute
+  '/tejidos': typeof TejidosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/prueba-voz': typeof PruebaVozRoute
+  '/tejidos': typeof TejidosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/prueba-voz': typeof PruebaVozRoute
+  '/tejidos': typeof TejidosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/prueba-voz'
+  fullPaths: '/' | '/prueba-voz' | '/tejidos'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/prueba-voz'
-  id: '__root__' | '/' | '/prueba-voz'
+  to: '/' | '/prueba-voz' | '/tejidos'
+  id: '__root__' | '/' | '/prueba-voz' | '/tejidos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PruebaVozRoute: typeof PruebaVozRoute
+  TejidosRoute: typeof TejidosRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PruebaVozRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tejidos': {
+      id: '/tejidos'
+      path: '/tejidos'
+      fullPath: '/tejidos'
+      preLoaderRoute: typeof TejidosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PruebaVozRoute: PruebaVozRoute,
+  TejidosRoute: TejidosRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -7,6 +7,7 @@ import { circle, rect } from "./fixtures";
 import {
   deleteFabric,
   discardUnreadableFabric,
+  downloadUnreadableFabrics,
   exportFabric,
   fabricUnsaved,
   listFabrics,
@@ -210,5 +211,47 @@ describe("exporting", () => {
     });
     const exported = Object.assign(new File([text], name), { text: async () => text });
     expect(await readImport(exported)).toEqual({ kind: "fabric", fabric: f });
+  });
+});
+
+describe("fabrics that could not be read", () => {
+  it("downloads one file for each set-aside record", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const blobs: Blob[] = [];
+    const names: string[] = [];
+    URL.createObjectURL = vi.fn((b: Blob | MediaSource) => {
+      blobs.push(b as Blob);
+      return "blob:x";
+    });
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    const copies = [{ name: "Roto", rounds: 3 }, "otro"];
+    db.seed("tejidos:unreadable", copies);
+    await downloadUnreadableFabrics();
+    vi.runAllTimers();
+    vi.useRealTimers();
+    expect(names).toEqual(["tejido_no_leido_1.json", "tejido_no_leido_2.json"]);
+    const texts = await Promise.all(
+      blobs.map(
+        (blob) =>
+          new Promise<string>((done) => {
+            const reader = new FileReader();
+            reader.onload = () => done(String(reader.result));
+            reader.readAsText(blob);
+          }),
+      ),
+    );
+    expect(texts.map((t) => JSON.parse(t))).toEqual(copies);
+    expect(db.read("tejidos:unreadable")).toEqual(copies);
+  });
+
+  it("does nothing when no record was set aside", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await downloadUnreadableFabrics();
+    expect(click).not.toHaveBeenCalled();
   });
 });

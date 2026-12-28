@@ -383,8 +383,52 @@
 .yarn-list span { min-width:0;overflow-wrap:anywhere; }
 .yarn-list b { margin-left:auto;text-align:right;white-space:nowrap; }
 .yarn-list li:last-child { border-top:1px solid var(--border);padding-top:7px; }
+/* Tejidos por vueltas */
+.fabric-grid { display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start; }
+.fabric-drawing { min-width:0;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden; }
+.fabric-history { display:flex;gap:8px;padding:12px;border-bottom:1px solid var(--border); }
+.fabric-side { min-width:0;display:grid;gap:14px; }
+.fabric-panel { display:grid;gap:12px; }
+.fabric-panel h2 { font-size:22px; }
+.fabric-motif { font-size:14px; }
+.fabric-hint { font-size:13px;color:var(--muted-foreground); }
+.fabric-notice { display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;font-size:13px;background:var(--accent);border-radius:7px; }
+.fabric-repeats { display:flex;align-items:center;gap:8px;font-size:13px; }
+.fabric-repeats .field { width:76px;text-align:center; }
+.fabric-repeats button:last-child { margin-left:auto; }
+.fabric-problem { display:grid;gap:7px;justify-items:start; }
+.fabric-warning { display:flex;align-items:center;gap:6px;color:var(--destructive);font-size:13px; }
+.fabric-warning svg { width:15px;height:15px;flex:none; }
+.fabric-flat { color:var(--success);font-size:13px; }
+.fabric-buttons { display:flex;flex-wrap:wrap;gap:8px; }
+.fabric-buttons:empty { display:none; }
+.fabric-choices { display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px; }
+.fabric-choices legend { margin-bottom:6px; }
+.fabric-choices label { display:flex;align-items:center;gap:6px; }
+.fabric-choices input { accent-color:var(--primary); }
+.stitch-picker { display:flex;flex-wrap:wrap;gap:6px; }
+.stitch-picker button { padding:7px 10px;font-size:12px;border:1px solid var(--border);border-radius:6px;background:var(--card); }
+.stitch-picker button:hover { background:var(--accent); }
+.stitch-picker button[aria-pressed="true"] { background:var(--primary);border-color:var(--primary);color:var(--primary-foreground); }
+.stitch-picker button:focus-visible,.fabric-rounds button:focus-visible { outline:2px solid var(--ring);outline-offset:-2px; }
+.fabric-slots { max-height:220px;overflow-y:auto; }
+.fabric-slots li { display:flex;align-items:center;font-size:13px;border-bottom:1px solid var(--border); }
+.fabric-slots li > span { flex:1; }
+.fabric-add { display:flex;align-items:end;gap:8px;margin-top:10px; }
+.fabric-add > label { flex:1;min-width:0; }
+.fabric-rounds { max-height:340px;overflow-y:auto;margin-bottom:12px; }
+.fabric-rounds button { display:block;width:100%;padding:8px;text-align:left;font-size:13px;border-radius:6px; }
+.fabric-rounds button:hover { background:var(--muted); }
+.fabric-rounds button[aria-current] { background:var(--accent); }
+.fabric-rounds small { display:flex;margin-top:3px;font-size:12px; }
+.fabric-fields { display:grid;gap:12px; }
+.new-fabric { max-width:620px;margin:24px auto 48px;display:grid;gap:22px; }
+.new-fabric h1 { font-size:32px; }
+.new-fabric .label-xs { display:block;margin-bottom:8px; }
+
 @media(min-width:1500px) { .app-header { padding-inline:6vw; }.project-bar { padding-inline:6vw; }.workflow-nav,.work-alert { margin-inline:6vw; }.studio-main,.app-footer { margin-inline:6vw; }.design-layout { grid-template-columns:275px minmax(0,1fr); }.design-layout > div { grid-template-columns:minmax(0,1fr) 270px!important; }.studio-grid { grid-template-columns:275px minmax(0,1fr) 270px; } }
 @media(max-width:1100px) { .app-header {padding-inline:24px;}.project-bar {padding-inline:24px;}.workflow-nav,.work-alert,.studio-main,.app-footer {margin-inline:24px;}.design-layout { grid-template-columns:220px minmax(0,1fr); }.design-layout > div { grid-template-columns:minmax(0,1fr)!important; }.design-layout > div > .space-y-4 { display:grid;grid-template-columns:1fr 1fr;gap:20px; }.studio-grid {grid-template-columns:220px minmax(0,1fr);}.right-sidebar {grid-column:1/-1;}.palette-list,.yarn-counts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}.workflow-caption {display:none;}.project-title input {width:280px;} }
+@media(max-width:900px) { .fabric-grid { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:700px) {
  .app-header {height:76px;padding:0 17px;}.brand {font-size:23px;gap:8px;}.brand-symbol {width:33px;}.brand-symbol svg {width:33px;height:33px;}.brand small {font-size:7px;letter-spacing:1.7px;}.local-tag {display:none;}.header-actions {gap:0;}.header-actions button {width:30px;}
  .project-bar {display:block;padding:28px 17px 15px;}.project-title {gap:5px;}.project-title input {width:calc(100% - 80px);font-size:25px;}.project-title>.label-xs {transform:translateY(-23px);}.project-actions {margin-top:14px;gap:7px;flex-wrap:wrap;}.project-actions button {flex:1;font-size:10px;padding-inline:8px;}

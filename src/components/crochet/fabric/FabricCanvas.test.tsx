@@ -5,8 +5,8 @@ import { expand } from "@/lib/crochet/fabric/expand";
 import { layoutFabric } from "@/lib/crochet/fabric/layout";
 import { currentStep } from "@/lib/crochet/fabric/steps";
 import { fabricWarnings } from "@/lib/crochet/fabric/warnings";
+import { stubCanvas } from "./canvas-stubs";
 import { FabricCanvas } from "./FabricCanvas";
-import { fakeContext } from "./fake-context";
 
 const fabric = sampleDoily();
 const expanded = expand(fabric);
@@ -14,35 +14,10 @@ const warnings = fabricWarnings(fabric, expanded);
 const l = layoutFabric(fabric, expanded);
 const design = { fabric, expanded, warnings };
 
-let contexts: Map<HTMLCanvasElement, ReturnType<typeof fakeContext>>;
+let contexts: ReturnType<typeof stubCanvas>;
 
 beforeEach(() => {
-  contexts = new Map();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  // jsdom no trae PointerEvent y sin él se pierden las coordenadas.
-  vi.stubGlobal(
-    "PointerEvent",
-    class extends MouseEvent {
-      isPrimary: boolean;
-      constructor(type: string, init: PointerEventInit = {}) {
-        super(type, init);
-        this.isPrimary = init.isPrimary ?? true;
-      }
-    },
-  );
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (
-    this: HTMLCanvasElement,
-  ) {
-    if (!contexts.has(this)) contexts.set(this, fakeContext());
-    return contexts.get(this)!.ctx as never;
-  });
+  contexts = stubCanvas();
 });
 afterEach(() => {
   cleanup();

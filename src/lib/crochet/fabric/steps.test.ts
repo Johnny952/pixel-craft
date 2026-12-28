@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { expand } from "./expand";
 import { circle, DOILY, rect } from "./fixtures";
-import { currentStep, moveStep, rewindProgress, roundAtoms, setMode, type Step } from "./steps";
+import {
+  currentStep,
+  motifText,
+  moveStep,
+  rewindProgress,
+  roundAtoms,
+  setMode,
+  type Step,
+} from "./steps";
 import type { Fabric, FabricProgress, StepMode, StitchId } from "./types";
 
 const atoms = (f: Fabric, r: number) => roundAtoms(f, expand(f), r);
@@ -241,5 +249,15 @@ describe("rewindProgress", () => {
     const done = at(plain(), 11, 0);
     const longer = circle(...DOILY, [["bajo"], 120]);
     expect(rewindProgress(done, longer)).toEqual({ mode: "stitch", round: 11, done: 0 });
+  });
+});
+
+describe("motifText", () => {
+  it.each<[StitchId[], string]>([
+    [["alto"], "alto"],
+    [["alto", "cadena", "cadena"], "alto + 2 cadenas"],
+    [["pina", "cadena", "alto", "cadena"], "piña + cadena + alto + cadena"],
+  ])("writes %j", (motif, text) => {
+    expect(motifText(motif)).toBe(text);
   });
 });
