@@ -43,6 +43,10 @@ describe("LESSONS", () => {
     expect(LESSONS.alto.videos[1]!.title).toBe("Punto alto");
   });
 
+  it.each(["v", "abanico"] as const)("does not count the climbing chains of %s", (id) => {
+    expect(text(id)).toContain("sube antes con 3 cadenas, que no cuentan como punto");
+  });
+
   it.each(STITCH_IDS.filter((id) => STITCHES[id].startChains > 0))(
     "starts a round of %s with the chains of the catalogue",
     (id) => {

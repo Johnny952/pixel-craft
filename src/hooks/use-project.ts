@@ -104,9 +104,10 @@ export function useProject() {
   useEffect(()=>()=>leaving.current(),[]);
 
   const discardUnreadable = useCallback(async () => { await deleteUnreadable(); setUnreadable([]); }, []);
-  const show = useCallback((next: Doc) => {
+  const show = useCallback((next: Doc, stored = true) => {
     void flush(); // what was typed while the other project was opening
-    persisted.current=latest.current=next;
+    latest.current=next;
+    if(stored)persisted.current=next;
     setDoc(next);
   }, [flush]);
 
@@ -114,7 +115,7 @@ export function useProject() {
   const create = useCallback(async (p: Project) => {
     const next={ id: uid(), project: complete(p) };
     if(saved!=="blocked")await saveProject(next.id, next.project, true);
-    show(next);
+    show(next,saved!=="blocked");
     if(saved!=="blocked")setSaved("saved");
   }, [saved, show]);
 

@@ -53,8 +53,9 @@ function designed(d: Doc, next: Fabric, now: number): Doc {
 }
 
 /**
- * `version` as a design: the progress and time stay those of `current`, and so do the notes
- * of the rounds both have. A round that `current` lacks brings the note it had.
+ * `version` as a design: the time stays that of `current`, and so do the notes of the rounds both
+ * have. A round that `current` lacks brings the note it had. The progress stays too, unless
+ * nothing was knitted since the change that is taken back: then it returns to where it was.
  */
 function restored(current: Fabric, version: Fabric): Fabric {
   const { progress, workedSeconds } = current;
@@ -66,7 +67,14 @@ function restored(current: Fabric, version: Fabric): Fabric {
   }
   const kept = Object.keys(lineNotes).length ? lineNotes : undefined;
   const next = { ...version, progress, lineNotes: kept, workedSeconds };
-  return { ...next, progress: rewindProgress(current, next) };
+  const left = rewindProgress(version, current);
+  const untouched = progress.round === left.round && progress.done === left.done;
+  return {
+    ...next,
+    progress: untouched
+      ? { ...version.progress, mode: progress.mode }
+      : rewindProgress(current, next),
+  };
 }
 
 function undone(d: Doc): Doc {
@@ -205,9 +213,10 @@ export function useFabric() {
   }, []);
 
   const show = useCallback(
-    (next: Doc) => {
+    (next: Doc, stored = true) => {
       void flush(); // what was changed while the other fabric was opening
-      persisted.current = latest.current = next;
+      latest.current = next;
+      if (stored) persisted.current = next;
       setDoc(next);
     },
     [flush],
@@ -224,7 +233,7 @@ export function useFabric() {
           return false;
         }
       }
-      show(next);
+      show(next, saved !== "blocked");
       if (saved !== "blocked") setSaved("saved");
       return true;
     },

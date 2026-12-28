@@ -356,7 +356,7 @@ function FabricStudio() {
             )}
             <NewFabric
               onCreate={(f) =>
-                void leave(() => show(f), "No se pudo guardar el tejido nuevo. Inténtalo de nuevo.")
+                leave(() => show(f), "No se pudo guardar el tejido nuevo. Inténtalo de nuevo.")
               }
             />
           </>

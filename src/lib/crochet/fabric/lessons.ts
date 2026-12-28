@@ -107,7 +107,7 @@ export const LESSONS: Record<StitchId, Lesson> = {
     steps: [
       "Teje 1 alto, después 1 cadena y después otro alto en el mismo sitio.",
       "La cadena del centro deja un hueco: en la vuelta siguiente puedes tejer dentro de él.",
-      "Al empezar una vuelta con este punto, sube antes con 3 cadenas, que hacen de primer alto.",
+      "Al empezar una vuelta con este punto, sube antes con 3 cadenas, que no cuentan como punto.",
     ],
     videos: [video("hBtvRdbHKD8", "Punto V", "Lanas y ovillos")],
   },
@@ -117,7 +117,7 @@ export const LESSONS: Record<StitchId, Lesson> = {
       "Teje 1 alto en el punto donde va el abanico.",
       "Sigue hasta tener 5 altos clavados en ese mismo punto.",
       "Acomoda los altos para que se abran en abanico, sin apretar la base.",
-      "Al empezar una vuelta con este punto, sube antes con 3 cadenas, que hacen de primer alto.",
+      "Al empezar una vuelta con este punto, sube antes con 3 cadenas, que no cuentan como punto.",
     ],
     videos: [
       video("blFPX9lCFcY", "Abanico", "AnnCrochet"),

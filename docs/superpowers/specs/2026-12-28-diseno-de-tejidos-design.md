@@ -1,6 +1,6 @@
 # Diseño de tejidos: prueba de concepto
 
-Estado: **pendiente de aprobación**. Investigación previa: [`docs/diseno-de-tejidos.md`](../../diseno-de-tejidos.md).
+Estado: **aprobado**. Investigación previa: [`docs/diseno-de-tejidos.md`](../../diseno-de-tejidos.md).
 Lo marcado con **(P)** es una propuesta de Claude, no algo que Johnny haya pedido o decidido.
 
 ## Qué se quiere y por qué
@@ -132,12 +132,12 @@ Cambiar una vuelta nunca modifica otras por su cuenta; solo se recalculan sus av
 ## Tejer
 
 - Avanza por **vuelta o fila**, por **grupo** (puntos seguidos iguales) o **punto a punto**. Lo hecho se ve normal, lo actual resaltado y lo pendiente tenue.
-- Cada paso dice qué tejer y dónde: «2 altos en el siguiente punto», «salta 2; abanico en el siguiente», «alto en el arco».
+- Cada paso dice qué tejer y dónde: «2 altos en el siguiente punto», «salta 3; abanico en el siguiente», «alto en el arco». Si las cadenas de subir no reemplazan al primer punto, su paso dice dónde empieza la vuelta: «en el mismo punto del cierre» en los círculos y «en el primer punto» en las filas; si en un círculo hay que saltar, «salta 2 contando el del cierre; abanico en el siguiente».
 - El comienzo, las cadenas para subir, el cierre con punto raso y girar la labor son pasos propios. No se dibujan ni cuentan en los avisos.
 - En altos y altos dobles simples, las cadenas para subir reemplazan al primer punto; en los demás son adicionales. Decide el primer punto que se clava. Si el motivo empieza con cadenas, en los círculos la vuelta empieza a contarse desde ese primer punto y las cadenas se tejen al final; en las filas, esas cadenas se suman a las de subir. **(P)**
 - Los círculos se tejen siempre por el derecho, en sentido antihorario. Las filas alternan dirección, y la primera va de derecha a izquierda. **(P)**
 - Se reutilizan pantalla encendida, temporizador, notas por vuelta y teclas de *Tejer*.
-- Si el diseño cambia, el avance vuelve al inicio de la primera vuelta modificada cuando esta ya estaba tejida; si no, se conserva. **(P)**
+- Si el diseño cambia, el avance vuelve al inicio de la primera vuelta modificada cuando esta ya estaba tejida, y un aviso lo dice; si no, se conserva. Al deshacer o rehacer, si no se tejió nada desde ese cambio, el avance vuelve a donde estaba. **(P)**
 
 ## Guardar
 

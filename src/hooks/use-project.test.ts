@@ -130,6 +130,13 @@ describe('several projects',()=>{
     act(()=>result.current.update(p=>({...p,name:'A'})));db.fail.commit=true;expect(await flush()).toBe(false);
     db.fail.commit=false;expect(await flush()).toBe(true);expect(stored(result.current.id)).toBe('A');
   });
+  it("without storage, a new project does not count as kept",async()=>{
+    db.fail.open=true;
+    const {result}=await start();
+    await act(()=>result.current.create(named('Gorro')));
+    let ok;await act(async()=>{ok=await result.current.flush();});
+    expect(ok).toBe(false);
+  });
   it('without storage, a new project still opens and is not claimed as saved',async()=>{
     db.fail.open=true;const {result}=await start();
     await act(()=>result.current.create(named('Gorro')));

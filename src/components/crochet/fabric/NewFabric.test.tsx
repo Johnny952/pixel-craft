@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Fabric } from "@/lib/crochet/fabric/types";
 import { NewFabric } from "./NewFabric";
@@ -62,5 +62,21 @@ describe("a new fabric", () => {
     fireEvent.click(screen.getByRole("button", { name: "Abrir el tapete de ejemplo" }));
     expect(made().name).toBe("Tapete de ejemplo");
     expect(made().rounds).toHaveLength(11);
+  });
+
+  it("says it is creating and ignores a second click until it ends", async () => {
+    let end = () => {};
+    const onCreate = vi.fn(() => new Promise<void>((resolve) => (end = resolve)));
+    render(<NewFabric onCreate={onCreate} />);
+    const make = screen.getByRole("button", { name: "Crear tejido" });
+    fireEvent.click(make);
+    fireEvent.click(make);
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(make).toBeDisabled();
+    expect(make).toHaveTextContent("Creando…");
+    expect(screen.getByRole("button", { name: "Abrir el tapete de ejemplo" })).toBeDisabled();
+    await act(async () => end());
+    expect(make).toBeEnabled();
+    expect(make).toHaveTextContent("Crear tejido");
   });
 });

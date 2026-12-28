@@ -48,10 +48,42 @@ describe("roundAtoms", () => {
     const t = texts(circle([["alto"], 36], [["abanico"], 9]), 1);
     expect(t.slice(0, 3)).toEqual([
       "3 cadenas para subir",
-      "salta 2; abanico en el siguiente",
+      "salta 2 contando el del cierre; abanico en el siguiente",
       "salta 3; abanico en el siguiente",
     ]);
     expect(t.at(-1)).toBe("Salta 1; cierra con punto raso en el primer punto");
+  });
+
+  it("says where the first stitch goes after chains that do not count", () => {
+    const c = texts(circle([["bajo"], 12], [["bajo"], 12]), 1);
+    expect(c.slice(0, 3)).toEqual([
+      "1 cadena para subir",
+      "bajo en el mismo punto del cierre",
+      "bajo en el siguiente punto",
+    ]);
+    const r = texts(rect(12, [["bajo"], 12], [["bajo"], 12]), 1);
+    expect(r.slice(0, 3)).toEqual([
+      "1 cadena para subir",
+      "bajo en el primer punto",
+      "bajo en el siguiente punto",
+    ]);
+    // Sin cadenas de subir, el sitio es el mismo.
+    expect(texts(circle([["bajo"], 12], [["raso"], 12]), 1)[0]).toBe(
+      "raso en el mismo punto del cierre",
+    );
+  });
+
+  it("keeps the wording of a first row and of a row that skips", () => {
+    expect(texts(rect(12, [["bajo"], 12]), 0)[2]).toBe("bajo en el siguiente punto");
+    expect(texts(rect(36, [["alto"], 36], [["abanico"], 9]), 1)[1]).toBe(
+      "salta 2; abanico en el siguiente",
+    );
+  });
+
+  it("counts from the closing stitch when the round below starts with chains", () => {
+    // Los lugares son cadena, alto, cadena, alto…: se cierra en el primer alto.
+    const f = circle([["cadena", "alto"], 6], [["bajo"], 6]);
+    expect(texts(f, 1)[1]).toBe("bajo en el mismo punto del cierre");
   });
 
   it("works into an arc", () => {
@@ -139,8 +171,32 @@ describe("steps", () => {
 
   it("groups stitches that go one in each place", () => {
     const f = circle([["bajo"], 12], [["bajo"], 12]);
-    expect(walk(f, "group", 1)).toContain("12 bajos, uno en cada punto");
+    expect(walk(f, "group", 1)).toContain(
+      "12 bajos, uno en cada punto, empezando en el mismo del cierre",
+    );
     expect(walk(circle([["alto"], 12]), "group", 0)).toContain("11 altos en el anillo");
+  });
+
+  it("says where a first group starts", () => {
+    const double = circle([["bajo"], 6], [["bajo"], 12]);
+    expect(walk(double, "group", 1).slice(1, 3)).toEqual([
+      "2 bajos en el mismo punto del cierre",
+      "2 bajos en el siguiente punto",
+    ]);
+    const row = rect(6, [["bajo"], 6], [["bajo"], 12]);
+    expect(walk(row, "group", 1)[1]).toBe("2 bajos en el primer punto");
+    const even = rect(12, [["bajo"], 12], [["bajo"], 12]);
+    expect(walk(even, "group", 1)[1]).toBe("12 bajos, uno en cada punto, empezando en el primero");
+    expect(walk(even, "group", 0)[2]).toBe("12 bajos, uno en cada punto");
+  });
+
+  it("says what a first group skips", () => {
+    const f = circle([["bajo"], 12], [["bajo"], 4]);
+    expect(walk(f, "group", 1)[1]).toBe("salta 1 contando el del cierre; bajo en el siguiente");
+    const spread = circle([["alto"], 36], [["bajo", "bajo", "abanico"], 12]);
+    expect(walk(spread, "group", 1)[1]).toBe(
+      "2 bajos, uno en cada punto, empezando en el mismo del cierre",
+    );
   });
 
   it("groups neighbouring chains", () => {

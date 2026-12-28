@@ -28,16 +28,53 @@ export function motifText(motif: StitchId[]): string {
 /** En altos y altos dobles simples, las cadenas para subir reemplazan al punto. */
 const replacedByChains = (id: StitchId) => id === "alto" || id === "doble";
 
-/** Qué tejer y dónde: `n` puntos como `first`, todos en su base o uno en cada punto. */
-function workText(first: Placed, n: number, spread: boolean): string {
-  const { stitch, base, skipped, sameBase } = first;
+/** Posición del primer punto que se clava: una vuelta válida siempre tiene uno. */
+const firstAnchored = ({ stitches }: ExpandedRound) =>
+  stitches.findIndex((s) => STITCHES[s.stitch].anchored);
+
+/** El primer punto de una vuelta cuando las cadenas de subir no lo reemplazan. */
+type Start = { position: number; isCircle: boolean; skipped: number };
+
+/**
+ * Dónde empieza una vuelta tejida sobre los puntos de otra. null: ya lo dicen la subida, el arco
+ * o los puntos que salta una fila.
+ */
+function roundStart(f: Fabric, e: ExpandedRound[], round: number): Start | null {
+  const below = e[round - 1];
+  if (!below) return null;
+  const position = firstAnchored(e[round]!);
+  const { stitch, base, place, skipped } = e[round]!.stitches[position]!;
+  if (base !== "stitch" || replacedByChains(stitch)) return null;
+  if (f.shape === "rectangle") {
+    return skipped > 0 ? null : { position, isCircle: false, skipped };
+  }
+  // Se cierra en el primer punto que se clava: las cadenas de antes quedan al final.
+  const closing = firstAnchored(below);
+  const join = below.leaves.findIndex((leaf) => leaf.position === closing);
+  return { position, isCircle: true, skipped: place! - join };
+}
+
+/**
+ * Qué tejer y dónde: `n` puntos como `first`, todos en su base o uno en cada punto. `start`:
+ * `first` es el primero de la vuelta.
+ */
+function workText(first: Placed, n: number, spread: boolean, start: Start | null = null): string {
+  const { stitch, base, sameBase } = first;
+  const skipped = start ? start.skipped : first.skipped;
   const name = n === 1 ? STITCHES[stitch].name : named(n, stitch);
   if (base === "none") return name;
   if (base === "ring") return `${name} en el anillo`;
-  const skip = skipped > 0 ? `salta ${skipped}; ` : "";
-  if (spread) return `${skip}${name}, ${stitch === "pina" ? "una" : "uno"} en cada punto`;
+  const skip = skipped > 0 ? `salta ${skipped}${start ? " contando el del cierre" : ""}; ` : "";
+  if (spread) {
+    const each = `${skip}${name}, ${stitch === "pina" ? "una" : "uno"} en cada punto`;
+    if (!start || skip) return each;
+    return `${each}, empezando en el ${start.isCircle ? "mismo del cierre" : "primero"}`;
+  }
   if (base === "arc") return `${skip}${name} en el ${sameBase ? "mismo arco" : "arco"}`;
   if (sameBase) return `${skip}${name} en el mismo punto`;
+  if (start && !skip) {
+    return `${name} en el ${start.isCircle ? "mismo punto del cierre" : "primer punto"}`;
+  }
   return `${skip}${name} en el siguiente${skip ? "" : " punto"}`;
 }
 
@@ -64,8 +101,7 @@ function climbAtom(first: Placed, at: number, leading: number[]): Atom | null {
 export function roundAtoms(f: Fabric, e: ExpandedRound[], round: number): Atom[] {
   const { stitches, leftover } = e[round]!;
   const isCircle = f.shape === "circle";
-  // Una vuelta válida siempre tiene un punto que se clava.
-  const at = stitches.findIndex((s) => STITCHES[s.stitch].anchored);
+  const at = firstAnchored(e[round]!);
   const first = stitches[at]!;
   const leading = Array.from({ length: at }, (_, i) => i);
   const atoms: Atom[] = [];
@@ -78,10 +114,11 @@ export function roundAtoms(f: Fabric, e: ExpandedRound[], round: number): Atom[]
   const climb = climbAtom(first, at, isCircle ? [] : leading);
   if (climb) atoms.push(climb);
   const replaced = replacedByChains(first.stitch);
+  const start = roundStart(f, e, round);
 
   const work = stitches.map((_, i) => i).slice(replaced ? at + 1 : at);
   for (const position of isCircle ? [...work, ...leading] : work) {
-    const text = workText(stitches[position]!, 1, false);
+    const text = workText(stitches[position]!, 1, false, position === at ? start : null);
     atoms.push({ kind: "work", positions: [position], text });
   }
 
@@ -99,7 +136,7 @@ export function roundAtoms(f: Fabric, e: ExpandedRound[], round: number): Atom[]
 }
 
 /** Une los puntos iguales seguidos: en la misma base, o uno en cada punto. */
-function groups(atoms: Atom[], stitches: Placed[], round: number): Step[] {
+function groups(atoms: Atom[], stitches: Placed[], round: number, start: Start | null): Step[] {
   const placed = (i: number) => {
     const atom = atoms[i];
     return atom?.kind === "work" ? stitches[atom.positions[0]!] : undefined;
@@ -108,6 +145,7 @@ function groups(atoms: Atom[], stitches: Placed[], round: number): Step[] {
   let from = 0;
   while (from < atoms.length) {
     const first = placed(from);
+    const opens = atoms[from]!.positions[0] === start?.position;
     let to = from + 1;
     let spread = false;
     if (first) {
@@ -137,7 +175,7 @@ function groups(atoms: Atom[], stitches: Placed[], round: number): Step[] {
       from,
       to,
       positions: atoms.slice(from, to).flatMap((a) => a.positions),
-      text: first ? workText(first, to - from, spread) : atoms[from]!.text,
+      text: first ? workText(first, to - from, spread, opens ? start : null) : atoms[from]!.text,
     });
     from = to;
   }
@@ -166,7 +204,7 @@ function roundText(shape: Fabric["shape"], round: number, { motif, repeats, chan
 function locate(f: Fabric, e: ExpandedRound[], round: number, done: number, mode: StepMode) {
   const atoms = roundAtoms(f, e, round);
   let steps: Step[];
-  if (mode === "group") steps = groups(atoms, e[round]!.stitches, round);
+  if (mode === "group") steps = groups(atoms, e[round]!.stitches, round, roundStart(f, e, round));
   else if (mode === "round") {
     const positions = atoms.flatMap((a) => a.positions);
     const text = roundText(f.shape, round, f.rounds[round]!);

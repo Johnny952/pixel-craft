@@ -12,17 +12,29 @@ const SHAPES: { id: Fabric["shape"]; name: string }[] = [
   { id: "rectangle", name: "Rectángulo" },
 ];
 
-export function NewFabric({ onCreate }: { onCreate: (f: Fabric) => void }) {
+export function NewFabric({ onCreate }: { onCreate: (f: Fabric) => Promise<void> | void }) {
   const [shape, setShape] = useState<Fabric["shape"]>("circle");
   const [stitch, setStitch] = useState<StitchId>("alto");
   const [rounds, setRounds] = useState(6);
   const [foundation, setFoundation] = useState(30);
+  const [busy, setBusy] = useState(false);
   const fabric = useMemo(
     () => newFabric({ shape, stitch, rounds, foundation }),
     [shape, stitch, rounds, foundation],
   );
   const noun = shape === "circle" ? "vueltas" : "filas";
   const made = fabric.rounds.length;
+
+  /** Guardar puede tardar: mientras tanto no se puede crear otro. */
+  async function make(f: Fabric) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onCreate(f);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <section className="new-fabric" aria-labelledby="new-fabric-title">
@@ -62,8 +74,10 @@ export function NewFabric({ onCreate }: { onCreate: (f: Fabric) => void }) {
         </p>
       )}
       <div className="fabric-buttons">
-        <Button onClick={() => onCreate(fabric)}>Crear tejido</Button>
-        <Button variant="outline" onClick={() => onCreate(sampleDoily())}>
+        <Button disabled={busy} onClick={() => void make(fabric)}>
+          {busy ? "Creando…" : "Crear tejido"}
+        </Button>
+        <Button variant="outline" disabled={busy} onClick={() => void make(sampleDoily())}>
           Abrir el tapete de ejemplo
         </Button>
       </div>

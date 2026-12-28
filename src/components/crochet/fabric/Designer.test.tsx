@@ -286,6 +286,68 @@ describe("the notice", () => {
   });
 });
 
+describe("an edit that moves the progress back", () => {
+  const at = (f: Fabric, round: number, done = 0): Fabric => ({
+    ...f,
+    progress: { mode: "stitch", round, done },
+  });
+  const status = () => screen.getByRole("status");
+
+  it("says it, with undo, even without another notice", () => {
+    setup(at(sampleDoily(), 7, 3));
+    pickRound(3);
+    click("Agregar una repetición");
+    expect(status()).toHaveTextContent("El avance volvió al inicio de la vuelta 3");
+    click("Deshacer el último cambio");
+    expect(current.progress).toMatchObject({ round: 7, done: 3 });
+  });
+
+  it("adds it to what the notice already said", () => {
+    setup(at(loose(), 7));
+    pickRound(6);
+    setRepeatsTo("24");
+    expect(status()).toHaveTextContent(
+      "Se borró 1 cambio suelto. El avance volvió al inicio de la vuelta 6",
+    );
+  });
+
+  it("speaks of rows in a rectangle", () => {
+    setup(at(rect(20, [["alto"], 20], [["alto"], 20]), 1, 4));
+    pickRound(1);
+    click("Agregar una repetición");
+    expect(status()).toHaveTextContent("El avance volvió al inicio de la fila 1");
+  });
+
+  it("says nothing when the progress stays", () => {
+    setup(at(sampleDoily(), 1, 3));
+    pickRound(3);
+    click("Agregar una repetición");
+    expect(status()).toBeEmptyDOMElement();
+  });
+
+  it("does not name a round that is no longer there", () => {
+    setup(at(circle([["alto"], 12], [["alto"], 24]), 2));
+    pickRound(2);
+    click("Eliminar vuelta");
+    expect(status()).not.toHaveTextContent("El avance");
+  });
+});
+
+describe("the zones that do not fit in the panel", () => {
+  it.each([
+    [4, "Y 1 aviso más en esta vuelta."],
+    [5, "Y 2 avisos más en esta vuelta."],
+  ])("are counted for %i zones", (n, text) => {
+    const f = circle(...[12, 24, 36, 48, 60, 72].map((r): [StitchId[], number] => [["alto"], r]));
+    f.rounds[5]!.changes = Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [String(5 + i * 14), "abanico"]),
+    );
+    setup(f);
+    pickRound(6);
+    expect(within(panel()).getByText(text)).toBeInTheDocument();
+  });
+});
+
 describe("a number of repeats still being typed", () => {
   const type = (value: string) => {
     act(() => repeats().focus());

@@ -53,7 +53,7 @@ El ancho se mide en puntos normales. "Ocupa" son los puntos de la vuelta anterio
 
 - Los nombres cambian según el país: "medio punto" y "medio alto" son puntos distintos. La app debería mostrar los sinónimos.
 - Los anchos del puff y de la piña son **estimaciones mías**, sin fuente. Los demás son una simplificación.
-- La app usa hoy otras proporciones en `src/lib/crochet/stitches.ts`. Con su valor para el punto bajo (1,15) saldrían 7,2 aumentos en vez de 6, así que habría que ajustarlas para esta sección.
+- Esta sección tiene sus propias proporciones, en `src/lib/crochet/fabric/catalogue.ts`. No usa las de los patrones (`src/lib/crochet/stitches.ts`), que no se tocaron: con su valor para el punto bajo (1,15) saldrían 7,2 aumentos en vez de 6.
 
 ## Resultados de la prueba
 
@@ -123,7 +123,8 @@ Cómo ofrecerlos en la app:
 | Guardado local, varios proyectos, exportar e importar | Sirve ampliando el formato, sin romper los proyectos actuales |
 | Temporizador, pantalla encendida, muestra de 10 × 10 cm | Sirven; la muestra daría la proporción real de tus puntos |
 | Notas por fila (`line-notes.ts`), sentido de la fila | Hay que adaptarlos: dependen de la cuadrícula |
-| Dibujo del patrón, reglas, PDF y PNG | Hay que hacerlos nuevos |
+| Dibujo del patrón y reglas | Se hicieron nuevos, en `src/lib/crochet/fabric/` y `src/components/crochet/fabric/` |
+| PDF y PNG | Los tejidos aún no los tienen: habría que hacerlos nuevos |
 
 ## Qué se eligió y qué quedó hecho
 
@@ -151,7 +152,8 @@ Las pruebas automáticas cubren, entre otras cosas, que el tapete de 11 vueltas 
 En el navegador, con Chrome sin ventana en este ordenador y una compilación para servidor Node del commit `bba914e`, hecha en una copia aparte y sin errores:
 
 - El tapete se armó desde la interfaz: sus 11 vueltas coinciden con las del ejemplo y mide unos 18 cm. Las vueltas 6 y 7 solo llevan el aviso de que no calzan parejo; las demás dicen «✓ Plana (estimado)».
-- Cambiar alto por abanico en la vuelta 3 avisa «Se ondula: sobra 400 %», y *Deshacer* la devuelve.
+- Cambiar alto por abanico en toda la vuelta 3 (36 puntos) avisa «Se ondula: sobra 400 %», y *Deshacer* la devuelve.
+- Cambiar un solo punto también avisa: en un círculo nuevo, el punto 55 de la vuelta 6 (72 altos), con «Solo uno» y de alto a abanico, da «En esta zona se ondula: sobra 44 %». Las demás vueltas no cambian y *Deshacer* devuelve «✓ Plana (estimado)».
 - Al recargar justo después de un cambio, el cambio se mantiene.
 - Se tejió hasta el final por grupos: 405 clics, 513 de 513 puntos y «¡Tejido terminado!», que sigue terminado al recargar.
 - Al cambiar un punto en un diseño de 2.052 puntos (círculo de 18 vueltas, vuelta exterior), del clic al segundo `requestAnimationFrame` pasan de 115 a 129 ms (4 tandas de 10 cambios), todos por debajo de 300 ms.

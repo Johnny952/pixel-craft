@@ -27,7 +27,7 @@ import {
   type Edit,
 } from "@/lib/crochet/fabric/edit";
 import { expand } from "@/lib/crochet/fabric/expand";
-import { motifText } from "@/lib/crochet/fabric/steps";
+import { motifText, rewindProgress } from "@/lib/crochet/fabric/steps";
 import type { Fabric, Round, StitchId } from "@/lib/crochet/fabric/types";
 import {
   fabricWarnings,
@@ -191,6 +191,15 @@ export function Designer({
     if (id !== chosen?.id) setNotice((now) => (now === notice ? null : now));
   }
 
+  /** Lo que dice el aviso si `next` hace retroceder el avance a una vuelta que sigue ahí. */
+  function rewound(next: Fabric): string {
+    const from = fabric.progress;
+    const to = rewindProgress(fabric, next);
+    if (to.round >= next.rounds.length) return "";
+    if (to.round === from.round && to.done === from.done) return "";
+    return `El avance volvió al inicio de la ${noun} ${to.round + 1}`;
+  }
+
   /** Aplica una edición. Con `ask`, pregunta antes de borrar cambios sueltos; si no, lo cuenta. */
   function apply(edit: Edit, { ask = false, done = "" } = {}): boolean {
     if (!edit.ok) {
@@ -205,7 +214,7 @@ export function Designer({
     }
     const lost =
       !ask && erased > 0 ? `${erased === 1 ? "Se borró" : "Se borraron"} ${loose(erased)}` : "";
-    const text = done || lost;
+    const text = [done || lost, rewound(edit.fabric)].filter(Boolean).join(". ");
     design(() => edit.fabric);
     if (text) tell({ text, undo: true, of: edit.fabric });
     else setNotice(null);
@@ -467,7 +476,7 @@ function RoundPanel({
       ))}
       {hidden > 0 && (
         <p className="fabric-hint">
-          Y {hidden} avisos más en esta {noun}.
+          Y {hidden} {hidden === 1 ? "aviso" : "avisos"} más en esta {noun}.
         </p>
       )}
       {warnings.length === 0 && <p className="fabric-flat">✓ Plana (estimado)</p>}

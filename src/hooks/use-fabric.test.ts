@@ -202,6 +202,13 @@ describe("useFabric", () => {
     expect(await flush(result)).toBe(false);
   });
 
+  it("does not count a new fabric as kept when the storage is blocked", async () => {
+    db.fail.open = true;
+    const { result } = await start();
+    await create(result, named("Gorro"));
+    expect(await flush(result)).toBe(false);
+  });
+
   it("tells there is an unreadable copy until it is discarded", async () => {
     await saveFabric("a", named("Manta"));
     db.seed("tejido:a", { roto: true });
@@ -428,6 +435,70 @@ describe("undo and redo", () => {
     advance();
     act(() => result.current.redo());
     expect(result.current.fabric!.progress.round).toBe(1);
+  });
+
+  describe("the progress an edit took back", () => {
+    const at = (result: Hook) => result.current.fabric!.progress;
+    const knit = (result: Hook, round: number, done = 0) =>
+      act(() => result.current.track((f) => ({ ...f, progress: { mode: "stitch", round, done } })));
+
+    it("returns with undo when nothing was knitted since", async () => {
+      const { result } = await withFabric();
+      knit(result, 4, 7);
+      repeats(result, 1, 30);
+      expect(at(result)).toEqual({ mode: "stitch", round: 1, done: 0 });
+      act(() => result.current.undo());
+      expect(at(result)).toEqual({ mode: "stitch", round: 4, done: 7 });
+    });
+
+    it("keeps the current mode, time and notes", async () => {
+      const { result } = await withFabric();
+      knit(result, 4, 7);
+      repeats(result, 1, 30);
+      act(() =>
+        result.current.track((f) => ({
+          ...f,
+          progress: { ...f.progress, mode: "group" },
+          workedSeconds: 90,
+        })),
+      );
+      act(() => result.current.undo());
+      expect(at(result)).toEqual({ mode: "group", round: 4, done: 7 });
+      expect(result.current.fabric!.workedSeconds).toBe(90);
+    });
+
+    it("does not return after knitting on", async () => {
+      const { result } = await withFabric();
+      knit(result, 4, 7);
+      repeats(result, 1, 30);
+      knit(result, 1, 3);
+      act(() => result.current.undo());
+      expect(at(result)).toEqual({ mode: "stitch", round: 1, done: 0 });
+    });
+
+    it("returns step by step when two edits are undone in a row", async () => {
+      const { result } = await withFabric();
+      knit(result, 4, 7);
+      repeats(result, 2, 40);
+      await wait(1000); // so that the two edits do not merge
+      repeats(result, 1, 30);
+      expect(at(result).round).toBe(1);
+      act(() => result.current.undo());
+      expect(at(result)).toMatchObject({ round: 2, done: 0 });
+      act(() => result.current.undo());
+      expect(at(result)).toMatchObject({ round: 4, done: 7 });
+    });
+
+    it("goes back again with redo and returns with another undo", async () => {
+      const { result } = await withFabric();
+      knit(result, 4, 7);
+      repeats(result, 1, 30);
+      act(() => result.current.undo());
+      act(() => result.current.redo());
+      expect(at(result)).toMatchObject({ round: 1, done: 0 });
+      act(() => result.current.undo());
+      expect(at(result)).toMatchObject({ round: 4, done: 7 });
+    });
   });
 
   it("a function that returns the same fabric leaves no history and saves nothing", async () => {
