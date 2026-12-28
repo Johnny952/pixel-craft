@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Slider } from "@/components/ui/slider";
 
@@ -42,4 +43,27 @@ export function Section({ title, children, icon }: { title: string; children: Re
       {children}
     </section>
   );
+}
+
+/** Applies valid numbers as they are typed; an empty or out-of-range text is only resolved on leaving the field. */
+export function NumberField({ value, min = 1, max, decimals = false, onChange }: { value: number; min?: number; max: number; decimals?: boolean; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const round = (n: number) => (decimals ? Math.round(n * 10) / 10 : Math.round(n));
+  const apply = (next: number) => { if (next !== value) onChange(next); };
+  const type = (text: string) => {
+    setDraft(text);
+    const n = Number(text);
+    if (text.trim() && round(n) === n && n >= min && n <= max) apply(n);
+  };
+  const commit = () => {
+    const n = Number(draft);
+    setDraft(null);
+    if (draft?.trim() && Number.isFinite(n)) apply(Math.max(min, Math.min(max, round(n))));
+  };
+  return <input className="field" type="number" min={min} max={max} step={decimals ? "any" : 1} value={draft ?? value} onChange={(e) => type(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+}
+
+/** Undoes the user's own number. */
+export function TypicalValueButton({ value, onClick }: { value: string; onClick: () => void }) {
+  return <button type="button" className="text-xs text-primary underline underline-offset-2" onClick={onClick}>Usar valor típico ({value})</button>;
 }

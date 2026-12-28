@@ -2,6 +2,14 @@ export type StitchId = "sc" | "hdc" | "dc" | "c2c" | "filet" | "mosaic" | "custo
 export type ReadingMode = "zigzag" | "linear" | "diagonal";
 export type Corner = "bl" | "br" | "tl" | "tr";
 
+/** What the user measured in their own 10 × 10 cm sample. */
+export interface YarnSample { stitches?: number | undefined; metres?: number | undefined }
+
+export interface YarnSettings {
+  samples?: Partial<Record<StitchId, YarnSample | undefined>> | undefined;
+  ballMetres?: number | undefined; // length of the ball the user buys
+}
+
 export interface Settings {
   cols: number;
   rows: number;
@@ -10,6 +18,7 @@ export interface Settings {
   gaugeRows: number; // rows per 10cm (custom)
   reading: ReadingMode;
   start: Corner;
+  yarn?: YarnSettings | undefined; // only for the size and yarn estimates; missing = typical values
 }
 
 export interface Crop { x: number; y: number; w: number; h: number } // fractions 0..1

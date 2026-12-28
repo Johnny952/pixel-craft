@@ -10,9 +10,12 @@ export const layerSchema=z.object({
   flipX:z.boolean(),flipY:z.boolean(),opacity:finite.min(0).max(1),visible:z.boolean(),crop:z.object({x:finite.min(0).max(1),y:finite.min(0).max(1),w:finite.positive().max(1),h:finite.positive().max(1)}).refine(c=>c.x+c.w<=1.001&&c.y+c.h<=1.001),
 });
 const shape={cols:dim,rows:dim,stitch:z.enum(['sc','hdc','dc','c2c','filet','mosaic','custom']),gaugeStitches:finite.min(1).max(1000),gaugeRows:finite.min(1).max(1000)};
+const stitches=finite.min(0.1).max(1000).optional(),metres=finite.min(0.1).max(10000).optional();
+const sample=z.object({stitches,metres}).optional();
+const yarn=z.object({samples:z.object({sc:sample,hdc:sample,dc:sample,c2c:sample,filet:sample,mosaic:sample,custom:sample}).optional(),ballMetres:finite.min(1).max(10000).optional()});
 export const projectSchema=z.object({
   version:z.literal(1),name:z.string().max(MAX_NAME),
-  settings:z.object({...shape,reading:z.enum(['zigzag','linear','diagonal']),start:z.enum(['bl','br','tl','tr'])}),
+  settings:z.object({...shape,reading:z.enum(['zigzag','linear','diagonal']),start:z.enum(['bl','br','tl','tr']),yarn:yarn.optional()}),
   layers:z.array(layerSchema).max(MAX_LAYERS),
   compile:z.object({brightness:finite.min(-100).max(100),contrast:finite.min(-100).max(100),saturation:finite.min(-100).max(100),sharpen:finite.min(0).max(200),smoothing:finite.min(0).max(10),posterize:finite.min(0).max(16),resample:z.enum(['nearest','bilinear','lanczos','area']),colors:finite.int().min(2).max(32),quantizer:z.enum(['kmeans','median']),autoPalette:z.boolean(),dither:z.enum(['none','fs','ordered']),ditherStrength:finite.min(0).max(100),background:hex}),
   palette:z.array(z.object({id:z.string(),name:z.string().max(MAX_NAME),hex})).max(32),

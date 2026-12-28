@@ -20,7 +20,7 @@ const small = () => project(3, 2, [0, 0, 1, 1, 1, -1]);
 describe("pattern document", () => {
   it("opens with the name, stitch, size and yarns with their symbol and count", () => {
     const cover = texts(small())[0]?.join("|") ?? "";
-    for (const part of ["Mi patrón", "C2C diagonal", "3 × 2", "A|Crema", "B|Añil", "2 puntos", "3 puntos", "Vacío"]) expect(cover).toContain(part);
+    for (const part of ["Mi patrón", "C2C diagonal", "3 × 2", "A|Crema", "B|Añil", "2 puntos", "3 puntos", "Vacío", "~5 × 3,3 cm", "~1 m", "Lana aproximada", "10 % de margen"]) expect(cover).toContain(part);
   });
   it("draws one symbol per filled cell in the chart", () => {
     const chart = texts(small())[1] ?? [];

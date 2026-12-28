@@ -64,3 +64,22 @@ describe("SetupPanel number fields", () => {
     expect([current.gaugeStitches, current.gaugeRows]).toEqual([100, 100]);
   });
 });
+
+describe("SetupPanel finished size", () => {
+  it("shows how big the piece will be and follows the user's sample", () => {
+    setup({ stitch: "sc" });
+    expect(screen.getByText("≈ 38 × 43 cm")).toBeTruthy();
+    type(input(/^Puntos en 10 cm/), "20");
+    expect(screen.getByText("≈ 32 × 37 cm")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /valor típico/ }));
+    expect(screen.getByText("≈ 38 × 43 cm")).toBeTruthy();
+  });
+  it.each([["c2c", /^Bloques en 10 cm/], ["filet", /^Mallas en 10 cm/]] as const)("asks for the units of %s", (stitch, label) => {
+    setup({ stitch });
+    expect(input(label).value).toBe("6");
+  });
+  it("uses the custom gauge", () => {
+    setup({ stitch: "custom", gaugeStitches: 20, gaugeRows: 32 });
+    expect(screen.getByText("≈ 32 × 20 cm")).toBeTruthy();
+  });
+});

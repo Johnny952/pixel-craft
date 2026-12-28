@@ -56,7 +56,7 @@ describe("patternImage", () => {
   it("lists the yarns used, with their stitches, and the empty cells", () => {
     const { legend } = patternImage(project(3, 1, [1, 1, 9]));
     expect(legend.map(({ yarn, name, amount }) => ({ yarn, name, amount }))).toEqual([
-      { yarn: 1, name: "Azul", amount: "2 puntos · 100 %" }, { yarn: -1, name: "Vacío", amount: "1 punto" },
+      { yarn: 1, name: "Azul", amount: "2 puntos · 100 % · ~1 m" }, { yarn: -1, name: "Vacío", amount: "1 punto" },
     ]);
   });
   it("keeps every yarn of a large palette inside the image", () => {
@@ -73,6 +73,6 @@ describe("patternImage", () => {
     const base = project(4, 4);
     const madeFor = { ...base.settings, stitch: "dc" as const };
     const image = patternImage({ ...base, pattern: { ...base.pattern!, madeFor } });
-    expect(image.subtitle).toBe("Punto Alto (1:2) · 4 × 4 (columnas × filas) · 16 puntos");
+    expect(image.subtitle).toBe("Punto Alto (1:2) · 4 × 4 (columnas × filas) · 16 puntos · ~2,5 × 5 cm");
   });
 });

@@ -29,8 +29,9 @@ export function applyCompilation(project: Project, result: CompileResult, cols: 
   return {...project,palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings)},progress:{...project.progress,position}};
 }
 
+/** Everything a compilation depends on; the yarn estimate is not part of it. */
 export function compilationInputs(p:Project) {
-  return JSON.stringify([p.settings,p.layers,p.compile,p.palette]);
+  return JSON.stringify([{...p.settings,yarn:undefined},p.layers,p.compile,p.palette]);
 }
 
 export function patternShape({stitch,cols,rows,gaugeStitches,gaugeRows}: Settings): PatternShape {

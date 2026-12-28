@@ -1,3 +1,4 @@
+import { decimal, MARGIN_PERCENT } from "./yarn";
 import { chartInfo, exportFileName, inkOn, SYMBOLS, symbolOf } from "./chart";
 import { hexToRgb } from "./color";
 import { encodeText, pdfBytes, textWidth, wrapText, type PdfDocument, type PdfPage } from "./pdf-writer";
@@ -87,7 +88,7 @@ const DIRECTIONS: Record<string, string> = {
 /** Cover with the yarns, the chart in one or more sheets, and the written lines. */
 export function patternDocument(project: Project): PdfDocument {
   const { palette, progress } = project;
-  const { cols, rows, cells, settings, ratio, fromBottom, fromRight, used, empty, yarnAt, rowNumber, colNumber, heavyCol, heavyRow, subtitle, amountOf } = chartInfo(project);
+  const { cols, rows, cells, settings, ratio, fromBottom, fromRight, used, empty, yarnAt, rowNumber, colNumber, heavyCol, heavyRow, subtitle, amountOf, estimate } = chartInfo(project);
   const layout = chartSheets(cols, rows, ratio);
   const title = drawable(project.name, "Patrón de crochet");
   const nameOf = (c: number) => drawable(palette[c]?.name ?? "", `Hilo ${c + 1}`);
@@ -126,6 +127,9 @@ export function patternDocument(project: Project): PdfDocument {
     if (c >= 0) cover.draw(centered(symbolOf(c), x + 7.5, y, 10, inkOn(hex)));
     cover.draw(text(shorten(c < 0 ? "Vacío" : nameOf(c), 10, amountX - x - 30), x + 22, y, 10), text(amount, amountX, y, 9, false, MUTED));
   });
+  cover.take(8);
+  const { sample, total: metres } = estimate;
+  cover.paragraph(`Lana aproximada con un ${MARGIN_PERCENT} % de margen: ${metres.toLocaleString("es")} m en total, para ${decimal(sample.stitches)} ${sample.unit.toLowerCase()} en 10 cm y ${decimal(sample.metres)} m de hilo en 10 × 10 cm. El gasto real depende de la lana, la aguja y la tensión.`, 9, { ink: MUTED });
 
   /* Chart */
   const { cellW, cellH, width, height, sheets } = layout;

@@ -13,6 +13,7 @@ import { floodFill } from '@/lib/crochet/reading';
 import { Field, SliderRow, NativeSelect, Section } from './ui';
 import { PatternCanvas } from './PatternCanvas';
 import { PalettePanel } from './PalettePanel';
+import { YarnPanel } from './YarnPanel';
 
 type Tool='pan'|'brush'|'erase'|'fill'|'pick';
 export function Compiler({project,update}: {project:Project;update:Updater}) {
@@ -96,6 +97,6 @@ export function Compiler({project,update}: {project:Project;update:Updater}) {
       {project.pattern?<PatternCanvas pattern={project.pattern} palette={project.palette} ratio={physicalRatio(project.settings)} showGrid={grid} {...(tool!=='pan'?{onCell:edit}:{})}/>:<div className="empty-pattern"><Sparkles/><h2>El próximo punto empieza aquí</h2><Button onClick={compile} disabled={busy}>Crear primer patrón</Button></div>}
       <div className="canvas-footer"><span>{project.pattern?.cols??project.settings.cols} × {project.pattern?.rows??project.settings.rows} puntos</span><span>{project.pattern?.cells.length.toLocaleString('es')} puntos en total</span></div>
     </div>
-    <aside className="studio-sidebar right-sidebar"><PalettePanel project={project} update={update} selected={color} onSelect={setColor}/></aside>
+    <aside className="studio-sidebar right-sidebar"><PalettePanel project={project} update={update} selected={color} onSelect={setColor}/><YarnPanel project={project} update={update}/></aside>
   </div>;
 }

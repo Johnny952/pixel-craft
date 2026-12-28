@@ -2,7 +2,7 @@
 
 Fecha: 28 de diciembre de 2026. Las referencias `archivo:línea` corresponden al commit `1fbd2f0`.
 
-Está corregido el orden de filas y columnas y lo que podía hacer perder el proyecto o el progreso (los dos apartados siguientes). El patrón ya se puede exportar a PDF y a PNG. También están corregidos todos los errores de la tabla *Errores comprobados*. **El resto de lo que se lista aquí sigue pendiente.**
+Está corregido el orden de filas y columnas y lo que podía hacer perder el proyecto o el progreso (los dos apartados siguientes). El patrón ya se puede exportar a PDF y a PNG, y la app calcula el tamaño en cm y la lana aproximada. También están corregidos todos los errores de la tabla *Errores comprobados*. **El resto de lo que se lista aquí sigue pendiente.**
 
 ## Orden de filas y columnas (cambio hecho)
 
@@ -56,7 +56,7 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 
 *Patrón en PDF*, junto a *Exportar proyecto*, descarga el patrón compilado en A4, sin enviar nada a ningún servidor:
 
-- **Portada:** imagen, puntada, tamaño, cómo leerlo e hilos con su símbolo y cantidad de puntos.
+- **Portada:** imagen, puntada, tamaño, cómo leerlo e hilos con su símbolo, cantidad de puntos y metros aproximados.
 - **Gráfico:** un símbolo y un color por punto, numeración y una línea gruesa cada 10. Si no cabe en una hoja se reparte en varias, y la portada indica cuál es cada una.
 - **Instrucciones escritas:** por filas, columnas o diagonales, con el mismo orden y sentido que en *Tejer*.
 
@@ -64,11 +64,11 @@ Límites del PDF:
 - Los nombres solo admiten caracteres latinos: los emojis y otros alfabetos se omiten.
 - Usa el patrón tal como se compiló; los ajustes cambiados después no aparecen hasta volver a compilar.
 - Un patrón muy grande ocupa muchas hojas y bloquea la página un momento: con 800 × 800 puntos fueron 687 hojas y unos 2 segundos.
-- No incluye el progreso ni una estimación de lana.
+- No incluye el progreso.
 
 ## Patrón en PNG (cambio hecho)
 
-*Patrón en PNG*, junto a *Patrón en PDF*, descarga el gráfico entero en una sola imagen, para compartirlo o verlo en el móvil. Lleva el nombre, la puntada, el tamaño, la numeración, una línea gruesa cada 10 puntos y los hilos con su símbolo y cantidad. Se genera en el navegador, sin enviar nada a ningún servidor.
+*Patrón en PNG*, junto a *Patrón en PDF*, descarga el gráfico entero en una sola imagen, para compartirlo o verlo en el móvil. Lleva el nombre, la puntada, el tamaño, la numeración, una línea gruesa cada 10 puntos y los hilos con su símbolo, cantidad de puntos y metros aproximados. Se genera en el navegador, sin enviar nada a ningún servidor.
 
 Límites del PNG:
 - La imagen no pasa de 16,7 millones de píxeles, para que también la puedan generar los móviles. Cuanto mayor es el patrón, más pequeño sale cada punto.
@@ -87,6 +87,36 @@ Límites del PNG:
 - Cada proyecto se guarda bajo su propia clave, así que dos pestañas con proyectos distintos no se pisan.
 
 Código: `src/lib/crochet/storage.ts`, `src/hooks/use-project.ts` y `src/components/crochet/ProjectsDialog.tsx`.
+
+## Tamaño y lana (cambio hecho)
+
+- *Diseñar* muestra cuánto medirá la pieza en cm y deja cambiar los puntos, bloques o mallas que entran en 10 cm.
+- *Compilar* muestra los metros y ovillos de cada color, con un 10 % de margen. Se pueden cambiar los metros por ovillo y los metros que gasta una muestra de 10 × 10 cm.
+- El PDF y el PNG llevan el tamaño y los metros por color.
+- Estos valores se guardan con el proyecto y no obligan a recompilar. Los proyectos anteriores usan los valores típicos.
+
+Valores típicos, con lana media y aguja de unos 4-5 mm:
+
+| Puntada | En 10 cm | Hilo en 10 × 10 cm |
+| --- | --- | --- |
+| Punto bajo | 17 puntos | 10,5 m |
+| Medio punto alto | 16 puntos | 10,5 m |
+| Punto alto | 16 puntos | 11 m |
+| C2C | 6 bloques | 12,5 m |
+| Filet | 6 mallas | 5 m |
+| Mosaico | 17 puntos | 24 m |
+| Calibre personalizado | el del usuario | 10,5 m para 17 puntos |
+
+Son cálculos propios a partir del hilo por punto medido por [Megan Booth](https://tomrocksmaths.com/wp-content/uploads/2026/06/how-to-never-lose-a-game-of-yarn-chicken-megan-booth.pdf) y de muestras habituales; no son medidas de esta app. Otras pruebas publicadas ([Nicki's Homemade Crafts](https://www.nickishomemadecrafts.com/basic-crochet-stitch-yarn-eater/), [Loopara](https://loopara.com/blogs/guide/what-crochet-stitch-uses-the-least-yarn)) encuentran que las puntadas altas gastan menos por superficie, así que en ellas la estimación puede quedar alta.
+
+Límites:
+- El gasto cambia con la lana, la aguja y la tensión. Para afinar, medir una muestra propia.
+- El alto sale de la proporción fija de cada puntada. Si la muestra tiene otra (sobre todo en mosaico), usar *Calibre personalizado*.
+- Filet cuenta mallas abiertas; las rellenas gastan más (unos 9 m en 10 × 10 cm).
+- No cuenta bordes ni remates más allá del margen.
+- Los 125 m por ovillo son solo un punto de partida: hay que mirar la etiqueta.
+
+Código: `src/lib/crochet/yarn.ts` y `src/components/crochet/YarnPanel.tsx`.
 
 ## Concepto
 
@@ -146,7 +176,7 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 ## Propuestas, en orden recomendado
 
 1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas y avisar entre pestañas.
-2. **Patrón y biblioteca.** Exportar a PDF y a PNG y varios proyectos, hecho. Faltan: tamaño en cm y estimación de lana; elegir entre foto propia y demo al empezar.
+2. **Patrón y biblioteca.** Exportar a PDF y a PNG y varios proyectos, hecho. Tamaño en cm y estimación de lana, hecho. Falta: elegir entre foto propia y demo al empezar.
 3. **Tejer con comodidad.** Uso sin conexión (PWA), pantalla siempre encendida, notas y marcas por fila, temporizador, números de fila y columna, limpieza de puntos sueltos.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 
