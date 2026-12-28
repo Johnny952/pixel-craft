@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleDoily } from "@/lib/crochet/fabric/edit";
 import { expand } from "@/lib/crochet/fabric/expand";
@@ -208,6 +208,125 @@ describe("loose changes", () => {
     pickRound(1);
     click(/^Volver al punto original/);
     expect(current.rounds[0]!.changes).toEqual({});
+  });
+});
+
+describe("a width warning that only loose changes cause", () => {
+  function widened(): Fabric {
+    const f = circle(...[6, 12, 18, 24, 30, 35].map((n): [StitchId[], number] => [["bajo"], n]));
+    expect(fabricWarnings(f)[5]).toEqual([]);
+    f.rounds[5]!.changes = { "3": "v", "20": "v" };
+    expect(fabricWarnings(f)[5]!.map((w) => w.kind)).toContain("width");
+    return f;
+  }
+
+  it("only offers going back to the original stitch", () => {
+    setup(widened());
+    pickRound(6);
+    expect(screen.queryByRole("button", { name: "Dejar plana" })).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: /^Volver al punto original/ })[0]!);
+    expect(current.rounds[5]!.repeats).toBe(35);
+    expect(Object.keys(current.rounds[5]!.changes)).toHaveLength(1);
+  });
+
+  it("does not offer to adjust outwards from it either", () => {
+    const f = widened();
+    f.rounds.push({ ...f.rounds[5]!, id: "outer", changes: {} });
+    setup(f);
+    pickRound(6);
+    expect(screen.queryByRole("button", { name: /^Ajustar desde aquí/ })).toBeNull();
+  });
+});
+
+describe("the notice", () => {
+  const status = () => screen.getByRole("status");
+  const full = () => {
+    const f = sampleDoily();
+    const last = f.rounds.at(-1)!;
+    const more = Array.from({ length: 60 - f.rounds.length }, (_, i) => ({
+      ...last,
+      id: `extra-${i}`,
+    }));
+    return { ...f, rounds: [...f.rounds, ...more] };
+  };
+
+  it("appears in the half of the window away from the click, in one permanent region", () => {
+    setup(full());
+    const region = status();
+    for (const [clientY, side] of [
+      [window.innerHeight - 40, "top"],
+      [40, "bottom"],
+    ] as const) {
+      const add = button("Agregar vuelta");
+      fireEvent.pointerDown(add, { clientY });
+      fireEvent.click(add);
+      expect(status()).toBe(region);
+      expect(region).toHaveTextContent("Un tejido puede tener hasta 60 vueltas");
+      expect(region).toHaveAttribute("data-side", side);
+    }
+  });
+
+  it("stays away from a control used with the keyboard", () => {
+    setup(full());
+    const add = button("Agregar vuelta");
+    vi.spyOn(add, "getBoundingClientRect").mockReturnValue({
+      top: window.innerHeight - 40,
+      height: 30,
+    } as DOMRect);
+    fireEvent.keyDown(add, { key: "Enter" });
+    fireEvent.click(add);
+    expect(status()).toHaveAttribute("data-side", "top");
+  });
+
+  it("can be closed", () => {
+    setup(full());
+    click("Agregar vuelta");
+    click("Cerrar el aviso");
+    expect(status()).toBeEmptyDOMElement();
+  });
+});
+
+describe("a number of repeats still being typed", () => {
+  const type = (value: string) => {
+    act(() => repeats().focus());
+    fireEvent.change(repeats(), { target: { value } });
+  };
+
+  it("is applied to its round when a stitch of another one is tapped", () => {
+    setup(sampleDoily());
+    pickRound(3);
+    type("30");
+    tap(5, 4);
+    expect(current.rounds[2]!.repeats).toBe(30);
+    expect(current.rounds[5]!.repeats).toBe(22);
+    expect(within(panel()).getByRole("heading")).toHaveTextContent("Vuelta 6");
+    expect(screen.getByText(/^Punto 5:/)).toBeInTheDocument();
+  });
+
+  it("still tells what it erased, and undoes in one step", () => {
+    setup(loose());
+    pickRound(6);
+    type("24");
+    tap(2, 0);
+    expect(current.rounds[5]).toMatchObject({ repeats: 24, changes: {} });
+    expect(screen.getByText("Se borró 1 cambio suelto")).toBeInTheDocument();
+    click("Deshacer el último cambio");
+    expect(current.rounds[5]).toMatchObject({ repeats: 25, changes: { "0": "medio" } });
+  });
+
+  it("commits nothing when unchanged or after Escape", () => {
+    const f = sampleDoily();
+    setup(f);
+    pickRound(3);
+    type(String(f.rounds[2]!.repeats));
+    tap(5, 4);
+    expect(current).toBe(f);
+    pickRound(3);
+    type("30");
+    fireEvent.keyDown(repeats(), { key: "Escape" });
+    expect(repeats()).toHaveValue(f.rounds[2]!.repeats);
+    tap(5, 4);
+    expect(current).toBe(f);
   });
 });
 

@@ -130,6 +130,9 @@ export function FabricCanvas({
     const rect = baseRef.current!.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * layout.width;
     const y = ((e.clientY - rect.top) / rect.height) * layout.height;
+    // El zoom cancela el `mousedown`, y con él el cambio de foco: sin esto, lo escrito a medias
+    // en un campo no recibiría su `blur` y se perdería al cambiar de vuelta.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     onSelect(stitchAt(layout, x, y));
   };
 
@@ -155,6 +158,8 @@ export function FabricCanvas({
         centerOnInit
         wheel={{ step: 0.07 }}
         doubleClick={{ disabled: true }}
+        // Sin inercia: el dibujo se queda donde lo deja el dedo.
+        panning={{ velocityDisabled: true }}
         onTransform={(_, state) => settle(state.scale)}
       >
         {({ zoomIn, zoomOut, resetTransform }) => (

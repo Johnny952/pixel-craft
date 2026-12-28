@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sampleDoily } from "@/lib/crochet/fabric/edit";
 import { expand } from "@/lib/crochet/fabric/expand";
@@ -120,4 +120,29 @@ it("veils what is left only while working", () => {
   const start = { round: 0, from: 0, to: 1, positions: [], text: "Haz un anillo mágico" };
   rerender(<FabricCanvas {...design} step={start} />);
   expect(veiled()).toBe(true);
+});
+
+it("stays where a drag leaves it", async () => {
+  // jsdom no mide: el dibujo es más grande que la ventana en la que se arrastra.
+  const size = (name: "clientWidth" | "offsetWidth" | "clientHeight" | "offsetHeight") =>
+    vi.spyOn(HTMLElement.prototype, name, "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("react-transform-component") ? 2400 : 600;
+    });
+  for (const name of ["clientWidth", "offsetWidth", "clientHeight", "offsetHeight"] as const)
+    size(name);
+  const { container } = render(<FabricCanvas {...design} />);
+  const content = container.querySelector<HTMLElement>(".react-transform-component")!;
+  const wait = (ms: number) => act(() => new Promise((done) => setTimeout(done, ms)));
+  await wait(50);
+  const before = content.style.transform;
+  fireEvent.mouseDown(base(), { clientX: 300, clientY: 300, buttons: 1 });
+  for (const x of [280, 260, 240, 220]) {
+    await wait(20);
+    fireEvent.mouseMove(window, { clientX: x, clientY: 300, buttons: 1 });
+  }
+  const left = content.style.transform;
+  expect(left).not.toBe(before);
+  fireEvent.mouseUp(window, { clientX: 220, clientY: 300 });
+  await wait(300);
+  expect(content.style.transform).toBe(left);
 });

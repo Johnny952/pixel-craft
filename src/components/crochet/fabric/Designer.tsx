@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -39,11 +39,13 @@ type Scope = "round" | "repeat" | "one";
 type Chosen = { id: string; position: number | null };
 /** Un aviso vale mientras el diseño siga como quedó en `of`. */
 type Notice = { text: string; undo: boolean; of: Fabric };
+type Side = "top" | "bottom";
 
 const MAX_ZONES = 3;
 const STITCH_OPTIONS = STITCH_IDS.map((id) => ({ value: id, label: STITCHES[id].name }));
 
 const loose = (n: number) => (n === 1 ? "1 cambio suelto" : `${n} cambios sueltos`);
+const changeless = (r: Round) => Object.keys(r.changes).length === 0;
 const sameDesign = (a: Fabric, b: Fabric) =>
   a.rounds === b.rounds &&
   a.name === b.name &&
@@ -56,6 +58,15 @@ function editsText(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable || target.tagName === "TEXTAREA") return true;
   return target instanceof HTMLInputElement && !["color", "range", "radio"].includes(target.type);
+}
+
+/** Si hay aviso de ancho y sin los cambios sueltos la vuelta quedaría plana. */
+function onlyLoose(f: Fabric, index: number, warnings: Warning[]): boolean {
+  const round = f.rounds[index]!;
+  if (!warnings.some((w) => w.kind === "width") || changeless(round)) return false;
+  const rounds = f.rounds.slice(0, index + 1);
+  rounds[index] = { ...round, changes: {} };
+  return fabricWarnings({ ...f, rounds })[index]!.length === 0;
 }
 
 /** El cambio suelto que más empuja un aviso de ancho, si sin los cambios no habría aviso. */
@@ -91,6 +102,8 @@ export function Designer({
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [scope, setScope] = useState<Scope>("one");
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [side, setSide] = useState<Side>("bottom");
+  const usedAt = useRef(0);
   const [extra, setExtra] = useState<StitchId>("cadena");
 
   const { shape, foundation, stitchHeight, rounds } = fabric;
@@ -121,9 +134,13 @@ export function Designer({
   );
   const shown = notice && sameDesign(notice.of, fabric) ? notice : null;
 
-  const { flat, widest } = useMemo(() => {
-    if (index < 0) return { flat: null, widest: null };
-    return { flat: flatten(fabric, index), widest: culprit(fabric, index, warnings[index]!) };
+  const { flat, widest, restorable } = useMemo(() => {
+    if (index < 0) return { flat: null, widest: null, restorable: false };
+    return {
+      flat: flatten(fabric, index),
+      widest: culprit(fabric, index, warnings[index]!),
+      restorable: onlyLoose(fabric, index, warnings[index]!),
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, warnings]);
 
@@ -141,15 +158,39 @@ export function Designer({
     return () => window.removeEventListener("keydown", onKey);
   }, [undo, redo]);
 
+  // Dónde se usó el último control, para que el aviso salga en la otra mitad de la ventana.
+  useEffect(() => {
+    const onPointer = (e: PointerEvent) => {
+      usedAt.current = e.clientY;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.target instanceof Element)) return;
+      const { top, height } = e.target.getBoundingClientRect();
+      usedAt.current = top + height / 2;
+    };
+    window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, []);
+
+  function tell(next: Notice) {
+    setNotice(next);
+    setSide(usedAt.current > window.innerHeight / 2 ? "top" : "bottom");
+  }
+
   function choose(id: string, at: number | null) {
     setChosen({ id, position: at });
-    if (id !== chosen?.id) setNotice(null);
+    // El mismo toque puede haber aplicado un número a medio escribir: ese aviso nuevo se queda.
+    if (id !== chosen?.id) setNotice((now) => (now === notice ? null : now));
   }
 
   /** Aplica una edición. Con `ask`, pregunta antes de borrar cambios sueltos; si no, lo cuenta. */
   function apply(edit: Edit, { ask = false, done = "" } = {}): boolean {
     if (!edit.ok) {
-      setNotice({ text: local(edit.reason), undo: false, of: fabric });
+      tell({ text: local(edit.reason), undo: false, of: fabric });
       return false;
     }
     if (edit.fabric === fabric) return false;
@@ -162,7 +203,8 @@ export function Designer({
       !ask && erased > 0 ? `${erased === 1 ? "Se borró" : "Se borraron"} ${loose(erased)}` : "";
     const text = done || lost;
     design(() => edit.fabric);
-    setNotice(text ? { text, undo: true, of: edit.fabric } : null);
+    if (text) tell({ text, undo: true, of: edit.fabric });
+    else setNotice(null);
     return true;
   }
 
@@ -174,12 +216,37 @@ export function Designer({
   function adjust() {
     const edit = adjustFrom(fabric, index);
     if (edit.ok && edit.fabric === fabric)
-      setNotice({ text: "No hay nada que se pueda ajustar", undo: false, of: fabric });
+      tell({ text: "No hay nada que se pueda ajustar", undo: false, of: fabric });
     else apply(edit, { ask: true });
   }
 
   return (
     <div className="fabric-grid">
+      <div role="status" className="fabric-status" data-side={side}>
+        {shown && (
+          <p className="fabric-notice">
+            <span>{shown.text}</span>
+            {shown.undo && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label="Deshacer el último cambio"
+                onClick={undo}
+              >
+                Deshacer
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Cerrar el aviso"
+              onClick={() => setNotice(null)}
+            >
+              <X />
+            </Button>
+          </p>
+        )}
+      </div>
       <div className="fabric-drawing">
         <div className="fabric-history">
           <Button variant="outline" size="sm" disabled={!canUndo} onClick={undo}>
@@ -202,23 +269,6 @@ export function Designer({
 
       <div className="fabric-side">
         <section className="studio-sidebar fabric-panel" aria-label="Cambiar el tejido">
-          <div role="status">
-            {shown && (
-              <p className="fabric-notice">
-                <span>{shown.text}</span>
-                {shown.undo && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label="Deshacer el último cambio"
-                    onClick={undo}
-                  >
-                    Deshacer
-                  </Button>
-                )}
-              </p>
-            )}
-          </div>
           {round ? (
             <RoundPanel
               // Lo escrito a medias no pasa de una vuelta a otra.
@@ -227,6 +277,7 @@ export function Designer({
               warnings={warnings[index]!}
               flat={flat}
               widest={widest}
+              restorable={restorable}
               scope={scope}
               setScope={setScope}
               extra={extra}
@@ -329,6 +380,7 @@ function RoundPanel({
   warnings,
   flat,
   widest,
+  restorable,
   scope,
   setScope,
   extra,
@@ -347,6 +399,8 @@ function RoundPanel({
   warnings: Warning[];
   flat: Edit | null;
   widest: number | null;
+  /** Basta con volver a los puntos originales: cambiar las repeticiones borraría lo hecho. */
+  restorable: boolean;
   scope: Scope;
   setScope(s: Scope): void;
   extra: StitchId;
@@ -414,12 +468,15 @@ function RoundPanel({
       )}
       {warnings.length === 0 && <p className="fabric-flat">✓ Plana (estimado)</p>}
       <div className="fabric-buttons">
-        {flat?.ok && flat.fabric !== fabric && flat.fabric.rounds !== fabric.rounds && (
-          <Button size="sm" onClick={() => apply(flatten(fabric, index), { ask: true })}>
-            Dejar plana
-          </Button>
-        )}
-        {others.length > 0 && !last && (
+        {!restorable &&
+          flat?.ok &&
+          flat.fabric !== fabric &&
+          flat.fabric.rounds !== fabric.rounds && (
+            <Button size="sm" onClick={() => apply(flatten(fabric, index), { ask: true })}>
+              Dejar plana
+            </Button>
+          )}
+        {!restorable && others.length > 0 && !last && (
           <Button variant="outline" size="sm" onClick={onAdjust}>
             Ajustar desde aquí hacia afuera
           </Button>
@@ -567,6 +624,7 @@ function RepeatsField({ value, onCommit }: { value: number; onCommit: (n: number
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
+          if (e.key === "Escape") setDraft(null);
         }}
       />
       <label htmlFor="fabric-repeats">Repeticiones</label>

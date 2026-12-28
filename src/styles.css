@@ -392,7 +392,11 @@
 .fabric-panel h2 { font-size:22px; }
 .fabric-motif { font-size:14px; }
 .fabric-hint { font-size:13px;color:var(--muted-foreground); }
-.fabric-notice { display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;font-size:13px;background:var(--accent);border-radius:7px; }
+.fabric-status { position:fixed;z-index:30;left:17px;right:17px;max-width:460px;margin-inline:auto;pointer-events:none; }
+.fabric-status[data-side="top"] { top:12px; }
+.fabric-status[data-side="bottom"] { bottom:12px; }
+.fabric-notice { display:flex;align-items:center;gap:10px;padding:9px 11px;font-size:13px;color:var(--accent-foreground);background:var(--accent);border:1px solid var(--border);border-radius:7px;box-shadow:var(--surface-shadow);pointer-events:auto; }
+.fabric-notice span { flex:1;min-width:0; }
 .fabric-repeats { display:flex;align-items:center;gap:8px;font-size:13px; }
 .fabric-repeats .field { width:76px;text-align:center; }
 .fabric-repeats button:last-child { margin-left:auto; }
