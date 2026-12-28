@@ -171,7 +171,7 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 
 **Detalles**
 - Plural "diagonals"; el nombre del archivo exportado pierde los acentos (`storage.ts:41`).
-- Páginas 404 y de error en inglés, `twitter:site` apunta a @Lovable y Google Fonts se carga de un tercero.
+- Páginas 404 y de error en inglés, `twitter:site` apunta a @Lovable y Google Fonts se carga de un tercero (se guarda para usarla sin conexión).
 
 ## Pantalla encendida (cambio hecho)
 
@@ -189,6 +189,17 @@ Requiere HTTPS (o localhost) y un navegador que lo permita. Si el sistema lo nie
 - Se conservan al reiniciar el progreso, al exportar e importar el proyecto y al recompilar con el mismo tamaño. Si cambia el tamaño, se borran y se avisa.
 
 **Límites:** las diagonales no tienen número destacado ni punto en los bordes, solo la lista. El PDF y el PNG no incluyen las notas.
+
+## Uso sin conexión (cambio hecho)
+
+Tras abrirla una vez con internet, la app funciona sin conexión: diseñar, compilar, tejer y exportar a PDF y PNG. Un aviso indica cuándo está lista. También se puede instalar desde el menú del navegador ("Instalar app" o "Añadir a pantalla de inicio").
+
+- **Versiones nuevas:** se descargan en segundo plano y se aplican al cerrar todas las pestañas de la app y volver a abrirla. Nunca cambian la app a mitad de una sesión, y los proyectos no se tocan.
+- **Cómo funciona:** el build genera `sw.js` con la lista de archivos (`src/lib/offline`). Solo se activa en producción y fuera de marcos, así que no actúa en desarrollo ni en la vista previa de Lovable.
+
+**Límites:** requiere HTTPS (o localhost). La tipografía se guarda a partir de la segunda visita con internet; hasta entonces, sin conexión se ve la del sistema. Si el navegador borra los datos del sitio, se pierden la copia sin conexión y los proyectos: conviene exportarlos.
+
+**Probado** en Chrome de escritorio con el servidor apagado. Falta probarlo en un móvil real.
 
 ## Manos libres (propuesta, sin implementar)
 
@@ -224,7 +235,7 @@ Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil 
    2. Deshacer exacto del último avance, hecho. "Anterior" vuelve al punto donde estabas, aunque fuera a mitad de línea, también tras recargar. Saltar a otra línea, reiniciar o cambiar el modo, el salto o el orden empieza de cero: a partir de ahí solo se deshacen los avances nuevos.
    3. Manos libres con comandos grabados (ver "Manos libres"). Depende de los dos puntos anteriores.
    4. Números de fila y columna, y notas y marcas por fila, hecho (ver "Números, notas y marcas").
-   5. Uso sin conexión (PWA).
+   5. Uso sin conexión e instalable en el móvil, hecho (ver "Uso sin conexión").
    6. Temporizador y limpieza de puntos sueltos.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 
