@@ -174,6 +174,12 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 - Plural "diagonals"; el nombre del archivo exportado pierde los acentos (`storage.ts:41`).
 - Páginas 404 y de error en inglés, `twitter:site` apunta a @Lovable y Google Fonts se carga de un tercero.
 
+## Pantalla encendida (cambio hecho)
+
+En *Tejer*, la pantalla no se apaga sola mientras queden puntos por hacer. Se activa sin tocar nada y *Tu sesión de tejido* lo indica cuando está funcionando. Se suelta al salir de *Tejer*, al terminar el tejido o al cambiar de pestaña o de app, y se recupera al volver.
+
+Requiere HTTPS (o localhost) y un navegador que lo permita. Si el sistema lo niega, por ejemplo con poca batería, no aparece el aviso y todo lo demás funciona igual.
+
 ## Manos libres (propuesta, sin implementar)
 
 Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil por fila, columna o diagonal; por puntos solo compensa con saltos grandes.
@@ -204,7 +210,7 @@ Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil 
 1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas y avisar entre pestañas.
 2. **Patrón y biblioteca.** Exportar a PDF y a PNG y varios proyectos, hecho. Tamaño en cm y estimación de lana, hecho. Elegir entre foto propia y ejemplo al empezar, hecho.
 3. **Tejer con comodidad.** En este orden:
-   1. Pantalla siempre encendida mientras se teje. Útil por sí sola y necesaria para el modo manos libres.
+   1. Pantalla siempre encendida mientras se teje, hecho (ver "Pantalla encendida"). Es necesaria para el modo manos libres.
    2. Deshacer exacto del último avance. Hoy "Anterior" vuelve al inicio de la línea previa y pierde la posición si se iba por la mitad.
    3. Manos libres con comandos grabados (ver "Manos libres"). Depende de los dos puntos anteriores.
    4. Números de fila y columna, y notas y marcas por fila.

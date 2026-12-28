@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, RotateCcw, CircleCheck, MoveRight } from 
 import { Button } from '@/components/ui/button';
 import type { Corner, Project, Progress } from '@/lib/crochet/types';
 import type { Updater } from '@/hooks/use-project';
+import { useWakeLock } from '@/hooks/use-wake-lock';
 import { buildLines, advance, currentBlock, lineIndexAt, lineDirection, runs, describeRuns, colorCounts, rowOrigin, colOrigin, cornerFrom, type RowOrigin, type ColOrigin } from '@/lib/crochet/reading';
 import { physicalRatio } from '@/lib/crochet/stitches';
 import { PatternCanvas } from './PatternCanvas';
@@ -21,6 +22,7 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
     const key=(e:KeyboardEvent)=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return;if(e.key===' '&&e.target instanceof Element&&e.target.closest('button,a,[role="button"]'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();move(1);}else if(['ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();move(-1);}};
     window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
   },[move]);
+  const awake=useWakeLock(!!pattern&&progress.position<L.order.length);
   if(!pattern)return <div className="empty-pattern"><h2>Tu tejido empieza con un patrón</h2><p className="text-muted-foreground">Compila tu composición antes de empezar.</p></div>;
   const total=L.order.length,pos=Math.min(total,progress.position);
   const active=currentBlock(L,{...progress,position:pos});
@@ -38,7 +40,7 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
       <Field label="Orden de las filas"><NativeSelect<RowOrigin> value={fromRow} onChange={v=>setStart(cornerFrom(v,fromCol))} options={[{value:'b',label:'De abajo hacia arriba'},{value:'t',label:'De arriba hacia abajo'}]}/></Field>
       <Field label="Orden de las columnas" hint={pos>0?'Al cambiar el orden se conserva la cantidad de puntos hechos, pero contada desde el nuevo inicio.':''}><NativeSelect<ColOrigin> value={fromCol} onChange={v=>setStart(cornerFrom(fromRow,v))} options={[{value:'r',label:'De derecha a izquierda'},{value:'l',label:'De izquierda a derecha'}]}/></Field>
       {progress.mode==='stitch'&&<><Field label="Tamaño del salto"><div className="jump-controls">{[1,3,5,10].map(n=><Button key={n} variant={progress.step===n?'default':'outline'} size="sm" onClick={()=>set({step:n})}>{n}</Button>)}</div></Field><Field label="Salto personalizado"><input aria-label="Salto personalizado" className="field" type="number" min={1} max={total} value={progress.step} onChange={e=>set({step:Math.max(1,Math.min(total,Math.round(Number(e.target.value)||1)))})}/></Field></>}
-      <div className="tracker-progress"><div className="flex justify-between items-baseline"><span className="label-xs">Progreso del tejido</span><strong>{percent}%</strong></div><progress value={pos} max={total}/><p>{pos.toLocaleString('es')} de {total.toLocaleString('es')} puntos</p></div>
+      <div className="tracker-progress"><div className="flex justify-between items-baseline"><span className="label-xs">Progreso del tejido</span><strong>{percent}%</strong></div><progress value={pos} max={total}/><p>{pos.toLocaleString('es')} de {total.toLocaleString('es')} puntos</p>{awake&&<p>La pantalla seguirá encendida mientras tejes.</p>}</div>
       <div className="tracker-position"><span className="label-xs">{label} activa</span><div><strong>{pos===total?'✓':li+1}</strong><span className="direction-arrow">{direction}</span></div><span className="text-xs text-muted-foreground">de {L.lines.length} {label.toLowerCase()}s</span></div>
       <div className="space-y-3"><Field label={`Ir a ${label.toLowerCase()}`}><LineField label={`Ir a ${label.toLowerCase()}`} line={li} count={L.lines.length} onGo={i=>set({position:L.starts[i]??0})}/></Field><Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={()=>{if(window.confirm('¿Reiniciar el progreso del tejido?'))set({position:0});}}><RotateCcw/>Reiniciar progreso</Button></div>
     </aside>

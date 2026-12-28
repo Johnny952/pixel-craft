@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultProject } from "@/lib/crochet/defaults";
 import type { Corner, Project } from "@/lib/crochet/types";
 import { Tracker } from "./Tracker";
@@ -115,5 +115,44 @@ describe("Tracker direction arrow", () => {
   it("still follows rows and columns", () => {
     expect(arrows("zigzag", "br", "row", [0, 3])).toEqual(["←", "→"]);
     expect(arrows("zigzag", "br", "col", [0, 2])).toEqual(["↑", "↓"]);
+  });
+});
+
+describe("Tracker screen", () => {
+  let held: number;
+  beforeEach(() => {
+    held = 0;
+    Object.defineProperty(navigator, "wakeLock", {
+      configurable: true,
+      value: {
+        request: async () => {
+          held++;
+          const lock = new EventTarget();
+          return Object.assign(lock, {
+            release: async () => {
+              held--;
+              lock.dispatchEvent(new Event("release"));
+            },
+          });
+        },
+      },
+    });
+  });
+  afterEach(() => {
+    cleanup();
+    Reflect.deleteProperty(navigator, "wakeLock");
+  });
+  it("stays on while there are stitches left and says so", async () => {
+    render(<Harness initial={project(3)} />);
+    expect(await screen.findByText(/La pantalla seguirá encendida/)).toBeTruthy();
+    expect(held).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: /Siguiente fila/ }));
+    await waitFor(() => expect(held).toBe(0));
+    expect(screen.queryByText(/La pantalla seguirá encendida/)).toBeNull();
+  });
+  it("is left alone when there is no pattern to work", async () => {
+    render(<Harness initial={{ ...project(0), pattern: null }} />);
+    await act(async () => {});
+    expect(held).toBe(0);
   });
 });
