@@ -1,6 +1,6 @@
 # Diseño de tejidos con puntos reales: investigación y prueba
 
-Fecha: 28 de diciembre de 2026. **Es una investigación, no un diseño aprobado.** No se ha programado nada en la app.
+Fecha: 28 de diciembre de 2026. Esto empezó como una investigación con una prueba desechable. Después se aprobó un [diseño](superpowers/specs/2026-12-28-diseno-de-tejidos-design.md) y se programó en la app, en la página `/tejidos`: ver [Qué se eligió y qué quedó hecho](#qué-se-eligió-y-qué-quedó-hecho).
 
 ## Conclusión
 
@@ -125,18 +125,52 @@ Cómo ofrecerlos en la app:
 | Notas por fila (`line-notes.ts`), sentido de la fila | Hay que adaptarlos: dependen de la cuadrícula |
 | Dibujo del patrón, reglas, PDF y PNG | Hay que hacerlos nuevos |
 
-## Formas de construirlo (sin decidir)
+## Qué se eligió y qué quedó hecho
 
-1. **Por vueltas y filas con motivos (recomendada).** Cada vuelta es un motivo que se repite, y se puede cambiar un punto suelto. Es lo que hace la prueba: rápido de usar y adecuado para mantas y tapetes. No cubre formas irregulares.
-2. **Puntos totalmente libres.** Cada punto se engancha donde quieras y una simulación acomoda el tejido. Permite cualquier forma y deformaciones más reales, pero es bastante más complejo, más lento de usar y arriesgado en el móvil.
-3. **Instrucciones escritas y vista 3D**, como [CrochetPARADE](https://www.crochetparade.org/). Es la más precisa para ver volumen, pero hay que escribir el patrón y se aleja de diseñar tocando. Su código es GPLv3, lo que condiciona reutilizarlo.
+Johnny eligió construirlo **por vueltas y filas con motivos que se repiten**, como prueba de concepto. Se descartaron por ahora los puntos totalmente libres con simulación (cubren cualquier forma, pero son lentos de usar y mucho más difíciles de calcular y de explicar por pasos) y las instrucciones escritas con vista 3D, como [CrochetPARADE](https://www.crochetparade.org/) (hay que escribir código y no es diseñar mirando).
 
-Recomiendo la 1, guardando desde el principio en qué punto se teje cada uno. Así se podría pasar a la 2 más adelante sin rehacer los proyectos.
+Quedó en la página `/tejidos`, con dos etapas:
 
-## Antes de programar
+- **Diseñar:** círculo o rectángulo, o el tapete de ejemplo de 11 vueltas. Se cambia el punto de toda la vuelta, de cada repetición o de un solo sitio, y se añaden, duplican o borran vueltas. Hay deshacer y rehacer, avisos de ancho (por vuelta y por zona) y de repeticiones que no calzan, y botones para dejar plana una vuelta, ajustar las siguientes o volver al punto original. Ningún aviso bloquea, y «plano» se presenta como estimación.
+- **Tejer:** por vuelta o fila, por grupo o punto a punto, con las cadenas de subida, el cierre y el giro dichos en texto, temporizador, notas y marcas por vuelta.
+- **Puntos:** los 11 de la tabla del diseño, cada uno con su ficha.
+- **Guardado:** aparte de los proyectos de cuadrícula, cuyo formato no cambió, con exportar e importar JSON. La página también se guarda para usarla sin conexión.
 
-1. Elegir una de las tres formas.
-2. Tejer dos muestras: un círculo plano de 6 vueltas y otro con una vuelta alterada. Sirven para ajustar los límites del aviso.
-3. Decidir qué puntos entran en la primera versión.
-4. Revisar los vídeos elegidos.
-5. Escribir y aprobar el diseño.
+La mecánica está en `src/lib/crochet/fabric` y los controles y el dibujo en `src/components/crochet/fabric`. Cada punto sabe en cuál de la vuelta anterior se clava, así que se podría pasar a puntos libres más adelante. Las proporciones de los puntos son propias de esta sección: las de la cuadrícula no se tocaron.
+
+Límites conocidos:
+
+- En vueltas con cadenas, los postes del dibujo pueden verse inclinados: cada punto se dibuja hacia donde se clava y las vueltas no se rotan.
+- La ondulación y el abombamiento solo se indican con sombra.
+- Los límites de los avisos (8 % y 15 %) y los anchos del puff y de la piña siguen siendo estimaciones.
+
+### Comprobación
+
+Las pruebas automáticas cubren, entre otras cosas, que el tapete de 11 vueltas se arma desde un círculo de una vuelta con las operaciones del diseñador. Sus vueltas 6 y 7 avisan que las repeticiones no calzan, como prevé el diseño.
+
+En el navegador, con Chrome sin ventana en este ordenador y una compilación para servidor Node del commit `bba914e`, hecha en una copia aparte y sin errores:
+
+- El tapete se armó desde la interfaz: sus 11 vueltas coinciden con las del ejemplo y mide unos 18 cm. Las vueltas 6 y 7 solo llevan el aviso de que no calzan parejo; las demás dicen «✓ Plana (estimado)».
+- Cambiar alto por abanico en la vuelta 3 avisa «Se ondula: sobra 400 %», y *Deshacer* la devuelve.
+- Al recargar justo después de un cambio, el cambio se mantiene.
+- Se tejió hasta el final por grupos: 405 clics, 513 de 513 puntos y «¡Tejido terminado!», que sigue terminado al recargar.
+- Al cambiar un punto en un diseño de 2.052 puntos (círculo de 18 vueltas, vuelta exterior), del clic al segundo `requestAnimationFrame` pasan de 115 a 129 ms (4 tandas de 10 cambios), todos por debajo de 300 ms.
+- Un proyecto de cuadrícula hecho con la versión de `main` se abre igual: mismo nombre y dibujo idéntico. Al actualizar, la versión nueva solo aparece cuando las pestañas de la app se han cerrado o han salido del sitio.
+- Con el servidor parado, `/` y `/tejidos` abren aunque solo se hubiera visitado una.
+- A 390 y 320 px de ancho, el encabezado de ninguna de las dos páginas obliga a desplazarse en horizontal.
+- El rectángulo de 30 cadenas por 4 filas se creó y se editó bien.
+
+**Observación abierta:** en dos pruebas tempranas, ese rectángulo no había aparecido 900 ms después de pulsar «Crear tejido» (en la que se miró, estaba más tarde). En 14 intentos posteriores tardó de 44 a 58 ms. No se encontró la causa.
+
+No se probó en Firefox, en Safari, en un teléfono real, con lectores de pantalla, con el disco realmente lleno, con dos pestañas cambiando a la vez ni con los videos de los puntos.
+
+En un teléfono: **sin medir**.
+
+## Queda para Johnny
+
+Nada de esto está hecho:
+
+1. **Ver y aprobar los videos.** Nadie los ha visto completos, así que ninguno está aprobado y las fichas no muestran videos. Por lo mismo, el reproductor no se ha probado con un video real. Se aprueban en `src/lib/crochet/fabric/lessons.ts`.
+2. **Revisar en las fichas** cómo se explican el picot (3 cadenas), el puff (5 lazadas y una cadena de cierre) y la piña (escrita como «popcorn»).
+3. **Probarlo en un teléfono**, incluido cuánto tarda en verse un cambio.
+4. **Tejer muestras** (un círculo plano de 6 vueltas y otro con una vuelta alterada) para ajustar `limits.ts` y la tabla de puntos (`catalogue.ts`). Hasta entonces no se sabe si los avisos aciertan con hilo.
