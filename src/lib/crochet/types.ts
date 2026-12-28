@@ -95,4 +95,6 @@ export interface Project {
   progress: Progress;
   /** Notes and marks of rows, columns or diagonals, by lineKey. */
   lineNotes?: LineNotes | undefined;
+  /** Seconds spent knitting, measured with the timer in Tejer. */
+  workedSeconds?: number | undefined;
 }

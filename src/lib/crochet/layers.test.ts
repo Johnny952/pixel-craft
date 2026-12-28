@@ -36,6 +36,11 @@ describe('addImage',()=>{
   });
   it('recognises the demo after it was saved and loaded',()=>expectSwapped(addImage(projectSchema.parse(JSON.parse(JSON.stringify(demo()))) as Project,photo)));
   it('replaces the demo after it was only recompiled',()=>expectSwapped(addImage(demo({pattern:{cols:2,rows:1,cells:[0,1]}}),photo)));
+  it('does not carry the time spent on the demo to the new project',()=>{
+    const after=addImage(demo({workedSeconds:90}),photo);
+    expectSwapped(after);
+    expect(after.workedSeconds).toBeUndefined();
+  });
   it('replaces the demo colours when its layer was hidden or deleted first',()=>{
     expectSwapped(addImage(demo({layers:[]}),photo));
     expectSwapped(addImage(demo({layers:demo().layers.map(l=>({...l,visible:false}))}),photo));

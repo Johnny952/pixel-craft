@@ -230,3 +230,67 @@ describe("Tracker notes and marks", () => {
     expect(note(1, "columna").value).toBe("");
   });
 });
+
+describe("Tracker knitting time", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const time = () => screen.getByRole("timer").textContent;
+  const button = (name: string) => screen.getByRole("button", { name });
+
+  it("starts paused with the time already spent", async () => {
+    render(<Harness initial={{ ...project(0), workedSeconds: 3725 }} />);
+    await wait(5000);
+    expect(time()).toBe("1:02:05");
+  });
+  it("counts from Empezar to Pausar and stores the time in the project", async () => {
+    render(<Harness initial={{ ...project(0), workedSeconds: 60 }} />);
+    fireEvent.click(button("Empezar"));
+    await wait(5000);
+    expect(time()).toBe("0:01:05");
+    fireEvent.click(button("Pausar"));
+    await wait(5000);
+    expect(time()).toBe("0:01:05");
+    expect(current.workedSeconds).toBe(65);
+  });
+  it("stops when the piece is finished and goes on if that is undone", async () => {
+    render(<Harness initial={project(3)} />);
+    fireEvent.click(button("Empezar"));
+    await wait(2000);
+    fireEvent.click(button("Siguiente fila"));
+    await wait(5000);
+    expect(time()).toBe("0:00:02");
+    expect(screen.queryByRole("button", { name: "Pausar" })).toBeNull();
+    fireEvent.click(button("Anterior"));
+    await wait(3000);
+    expect(time()).toBe("0:00:05");
+  });
+  it("goes back to zero only after confirming", () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<Harness initial={{ ...project(3), workedSeconds: 60 }} />);
+    fireEvent.click(button("Poner a cero"));
+    expect(current.workedSeconds).toBe(60);
+    confirm.mockReturnValue(true);
+    fireEvent.click(button("Poner a cero"));
+    expect(current.workedSeconds).toBeUndefined();
+    expect(current.progress.position).toBe(3);
+    expect(screen.queryByRole("button", { name: "Poner a cero" })).toBeNull();
+  });
+  it("restarting the progress keeps the time", () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<Harness initial={{ ...project(3), workedSeconds: 60 }} />);
+    fireEvent.click(button("Reiniciar progreso"));
+    expect(current.progress.position).toBe(0);
+    expect(current.workedSeconds).toBe(60);
+  });
+  it("after starting with the pointer, Space advances instead of pausing", () => {
+    render(<Harness initial={project(0)} />);
+    button("Empezar").focus();
+    fireEvent.click(button("Empezar"), { detail: 1 });
+    expect(document.activeElement).toBe(document.body);
+  });
+});

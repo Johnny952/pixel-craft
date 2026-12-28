@@ -210,6 +210,17 @@ En *Compilar*, con el patrón ya hecho, "Limpiar puntos sueltos" recolorea los g
 - Se puede deshacer y no toca el progreso del tejido. Recompilar descarta la limpieza, con el mismo aviso que los retoques a mano.
 - No distingue un detalle hecho a propósito, como un ojo de un solo punto: también lo cambia.
 
+## Tiempo de tejido (cambio hecho)
+
+En *Tejer*, "Empezar" y "Pausar" miden el tiempo dedicado a cada proyecto. Empieza siempre en pausa.
+
+- Se guarda con el proyecto: se conserva al recargar, al recompilar y al exportar o importar en JSON. Los proyectos anteriores empiezan en cero.
+- Se detiene al terminar el tejido y sigue si se deshace el final. "Reiniciar progreso" no lo borra; para eso está "Poner a cero".
+- No cuenta con la app oculta (otra pestaña, otra app o la pantalla apagada) ni con el equipo suspendido. Al volver, sigue solo.
+- El tiempo dedicado al ejemplo no pasa al proyecto propio cuando la primera foto lo sustituye.
+
+**Límites:** si se olvida pausar con la app a la vista, sigue contando. Salir de *Tejer*, recargar o cambiar entre tema claro y oscuro lo pausa. Al recargar, cerrar o cambiar de proyecto sin pausar se pueden perder hasta 30 segundos: el tiempo se guarda cada 30 segundos, al pausar y al ocultar la app, pero el navegador no espera a que termine un guardado iniciado al cerrar. Por lo mismo, un avance hecho menos de 0,6 segundos antes de recargar también se puede perder; esto ya ocurría antes del temporizador.
+
 ## Manos libres (propuesta, sin implementar)
 
 Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil por fila, columna o diagonal; por puntos solo compensa con saltos grandes.
@@ -246,7 +257,7 @@ Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil 
    4. Números de fila y columna, y notas y marcas por fila, hecho (ver "Números, notas y marcas").
    5. Uso sin conexión e instalable en el móvil, hecho (ver "Uso sin conexión").
    6. Limpieza de puntos sueltos, hecho (ver "Puntos sueltos").
-   7. Temporizador.
+   7. Temporizador, hecho (ver "Tiempo de tejido").
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 
 ## Alcance de la revisión

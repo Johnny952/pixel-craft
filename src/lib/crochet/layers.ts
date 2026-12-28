@@ -29,6 +29,6 @@ function isUntouchedDemo(p: Project): boolean {
 
 /** Adds an uploaded image. On the untouched demo it starts the user's own project: the empty palette makes the first compilation take its colours from the image. */
 export function addImage(project: Project, layer: Layer): Project {
-  if(isUntouchedDemo(project))return {...project,name:project.name===DEMO_NAME?NEW_PROJECT_NAME:project.name,layers:[layer],palette:[],pattern:null};
+  if(isUntouchedDemo(project))return {...project,name:project.name===DEMO_NAME?NEW_PROJECT_NAME:project.name,layers:[layer],palette:[],pattern:null,workedSeconds:undefined};
   return project.layers.length>=MAX_LAYERS?project:{...project,layers:[...project.layers,layer]};
 }

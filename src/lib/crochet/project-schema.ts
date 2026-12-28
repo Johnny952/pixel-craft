@@ -24,6 +24,7 @@ export const projectSchema=z.object({
   pattern:z.object({cols:dim,rows:dim,cells:z.array(finite.int().min(-1).max(31)).max(640000),edited:z.boolean().optional(),madeFor:z.object(shape).optional()}).nullable(),
   progress:z.object({mode:z.enum(['row','col','stitch']),step:finite.int().min(1).max(640000),position:finite.int().min(0).max(640000),trail:z.array(finite.int().min(0).max(640000)).max(MAX_TRAIL).optional()}),
   lineNotes:z.record(z.string().regex(/^[fcde]\d{1,6}$/),z.object({text:z.string().max(MAX_NOTE).optional(),marked:z.boolean().optional()})).refine(notes=>Object.keys(notes).length<=5000).optional(),
+  workedSeconds:finite.int().min(0).optional(),
 }).superRefine((p,ctx)=>{
   if(p.pattern&&(p.pattern.cells.length!==p.pattern.cols*p.pattern.rows||p.pattern.cells.some(c=>c>=p.palette.length)||p.progress.position>p.pattern.cells.length))ctx.addIssue({code:'custom',message:'La matriz o el progreso del patrón no son válidos'});
 });

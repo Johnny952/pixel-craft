@@ -11,6 +11,13 @@ describe('project files',()=>{
     expect(read({otra:{text:'a'}}).success).toBe(false);
     expect(read({f0:{text:'a'.repeat(501)}}).success).toBe(false);
   });
+  it('JSON keeps the time spent and still accepts projects without it',()=>{
+    const read=(workedSeconds?:unknown)=>projectSchema.safeParse(JSON.parse(JSON.stringify({...defaultProject(),workedSeconds})));
+    expect(read(3725).data?.workedSeconds).toBe(3725);
+    expect(read().success).toBe(true);
+    expect(read(-1).success).toBe(false);
+    expect(read('mucho').success).toBe(false);
+  });
   it('JSON keeps the advances that can be undone and still accepts projects without them',()=>{
     const p=defaultProject();
     const read=(trail?:unknown)=>projectSchema.safeParse(JSON.parse(JSON.stringify({...p,progress:{...p.progress,position:9,trail}})));

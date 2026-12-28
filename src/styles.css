@@ -340,6 +340,9 @@
 .tracker-progress strong { font-family:var(--font-display);font-size:30px;color:var(--primary); }
 .tracker-progress progress { width:100%;height:7px;accent-color:var(--primary); }
 .tracker-progress p { font-size:10px;color:var(--muted-foreground); }
+.tracker-time { display:grid;gap:8px;padding-bottom:20px;border-bottom:1px solid var(--border); }
+.tracker-time strong { font-family:var(--font-display);font-size:26px;font-variant-numeric:tabular-nums; }
+.tracker-time > div { display:flex;flex-wrap:wrap;gap:8px; }
 .tracker-position { padding:5px 0 15px; }
 .tracker-position > div { display:flex;align-items:center;gap:22px; }
 .tracker-position strong { font-family:var(--font-display);font-size:64px;font-weight:500;color:var(--foreground); }
