@@ -24,8 +24,9 @@ export function Compiler({project,update}: {project:Project;update:Updater}) {
   const [grid,setGrid]=useState(true);
   const history=useRef<number[][]>([]),future=useRef<number[][]>([]);
   const [,redraw]=useState(0);
-  // Undo buffers contain palette indices; discard them after a palette reorder/removal.
-  useEffect(()=>{history.current=[];future.current=[];redraw(v=>v+1);},[project.palette]);
+  // Undo buffers contain palette indices: they stay valid while the yarns keep their order, whatever their name or hex.
+  const paletteOrder=JSON.stringify(project.palette.map(c=>c.id));
+  useEffect(()=>{history.current=[];future.current=[];redraw(v=>v+1);},[paletteOrder]);
   useEffect(()=>{const w=new Worker(new URL('../../lib/crochet/compile.worker.ts',import.meta.url),{type:'module'});worker.current=w;return()=>{w.terminate();worker.current=null;};},[]);
   const set=<K extends keyof CompileOptions>(k:K,v:CompileOptions[K])=>update(p=>({...p,compile:{...p.compile,[k]:v}}));
   const compile=async()=>{

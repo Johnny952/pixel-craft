@@ -77,4 +77,24 @@ describe("Compiler", () => {
     expect(current.pattern?.cells.slice(0, 2)).toEqual([0, 1]);
     expect(toast.error).toHaveBeenCalled();
   });
+  it.each([
+    ["renaming", "Nombre del color 2", "Granate", { name: "Granate" }],
+    ["recolouring", "Cambiar Rojo", "#800000", { hex: "#800000" }],
+  ])("keeps undo and redo after %s a yarn", (_, label, value, expected) => {
+    render(<Harness initial={project()} />);
+    paint();
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByLabelText("Deshacer"));
+    expect(current.pattern?.cells[0]).toBe(1);
+    expect(current.palette[1]).toMatchObject(expected);
+    fireEvent.click(screen.getByLabelText("Rehacer"));
+    expect(current.pattern?.cells[0]).toBe(0);
+  });
+  it("discards undo when a yarn is removed, because its indices no longer match", () => {
+    render(<Harness initial={project()} />);
+    paint();
+    expect(screen.getByLabelText<HTMLButtonElement>("Deshacer").disabled).toBe(false);
+    fireEvent.click(screen.getByLabelText("Eliminar Blanco"));
+    expect(screen.getByLabelText<HTMLButtonElement>("Deshacer").disabled).toBe(true);
+  });
 });

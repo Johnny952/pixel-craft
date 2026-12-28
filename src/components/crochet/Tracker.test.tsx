@@ -68,3 +68,23 @@ describe("Tracker jump to line", () => {
     expect(current.progress.position).toBe(0);
   });
 });
+
+describe("Tracker keyboard", () => {
+  // fireEvent returns false when the default action (activating the button) was prevented.
+  it("leaves Space to the focused button", () => {
+    render(<Harness initial={project(3)} />);
+    const button = screen.getByText("Reiniciar progreso");
+    expect(fireEvent.keyDown(button, { key: " " })).toBe(true);
+    expect(current.progress.position).toBe(3);
+  });
+  it("advances with Space when no control is focused", () => {
+    render(<Harness initial={project(0)} />);
+    expect(fireEvent.keyDown(document.body, { key: " " })).toBe(false);
+    expect(current.progress.position).toBe(3);
+  });
+  it("still moves with the arrows while a button is focused", () => {
+    render(<Harness initial={project(0)} />);
+    fireEvent.keyDown(screen.getByText("Reiniciar progreso"), { key: "ArrowRight" });
+    expect(current.progress.position).toBe(3);
+  });
+});

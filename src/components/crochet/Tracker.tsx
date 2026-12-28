@@ -18,7 +18,7 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
   const fromRow=rowOrigin(settings.start),fromCol=colOrigin(settings.start);
   const move=useCallback((dir:1|-1)=>update(p=>({...p,progress:{...p.progress,position:advance(L,p.progress,dir)}})),[L,update]);
   useEffect(()=>{
-    const key=(e:KeyboardEvent)=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();move(1);}else if(['ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();move(-1);}};
+    const key=(e:KeyboardEvent)=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return;if(e.key===' '&&e.target instanceof Element&&e.target.closest('button,a,[role="button"]'))return;if(['ArrowRight','ArrowDown',' '].includes(e.key)){e.preventDefault();move(1);}else if(['ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();move(-1);}};
     window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
   },[move]);
   if(!pattern)return <div className="empty-pattern"><h2>Tu tejido empieza con un patrón</h2><p className="text-muted-foreground">Compila tu composición antes de empezar.</p></div>;
