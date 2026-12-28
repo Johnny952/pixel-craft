@@ -228,6 +228,23 @@
 .work-canvas { grid-area:canvas;min-width:0;min-height:0;overflow:hidden; }
 .work-controls { grid-area:controls;min-width:0;min-height:0; }
 @media(max-height:499px) { .work-shell { grid-template-columns:minmax(0,1fr) minmax(0,320px);grid-template-rows:52px auto minmax(0,1fr);grid-template-areas:"bar bar" "steps steps" "canvas controls"; }.work-controls { overflow-y:auto; } }
+/* Caja de instrucción al tejer: alto fijo (20 + 44 + 100) para que los botones no se muevan. */
+.knit-box { min-width:0;padding:8px 16px 4px;background:var(--card);border-top:1px solid var(--border); }
+.knit-label { display:flex;justify-content:space-between;gap:12px;height:20px;font-size:15px;line-height:20px;color:var(--muted-foreground);white-space:nowrap; }
+.knit-label > span:first-child { min-width:0;overflow:hidden;text-overflow:ellipsis; }
+.knit-more { font-size:14px;font-weight:700;color:var(--primary); }
+.knit-notice-row { height:44px; }
+.knit-notice { display:flex;align-items:center;gap:6px;width:100%;height:44px;font-size:14px;text-align:left; }
+.knit-notice svg { width:16px;height:16px;flex:none; }
+.knit-notice span { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.knit-notice[data-kind="warning"] { color:var(--destructive); }
+/* 100 px: la línea de antes, dos de 25 px y la de después. */
+.knit-text { height:100px;overflow-y:auto;overflow-wrap:anywhere; }
+.knit-notice:focus-visible,.knit-text:focus-visible { outline:2px solid var(--ring);outline-offset:-2px; }
+.knit-side { min-height:20px;font-size:14px;line-height:20px;color:var(--muted-foreground); }
+.knit-instruction { min-height:60px;font-family:var(--font-display);font-weight:600;line-height:1.2; }
+.knit-color { display:inline-flex;align-items:center;gap:6px;margin-right:14px;max-width:100%; }
+.knit-swatch { width:0.75em;height:0.75em;flex:none;border:1px solid var(--grid-line);border-radius:4px; }
 .work-aside { grid-area:aside;min-width:0;min-height:0;overflow-y:auto; }
 .work-shell.has-aside { grid-template-columns:minmax(0,1fr) minmax(0,320px);grid-template-areas:"bar bar" "steps steps" "canvas aside" "controls aside"; }
 /* En horizontal, sin controles el dibujo ocupa todo el ancho. */
