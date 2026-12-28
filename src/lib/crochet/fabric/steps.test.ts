@@ -65,6 +65,14 @@ describe("roundAtoms", () => {
     expect(a.at(-1)!.kind).toBe("join");
   });
 
+  it("names the arc when the chains replace a stitch that goes into one", () => {
+    const climb = "punto raso hasta el arco; 3 cadenas para subir (cuentan como el primer alto)";
+    const arc = ["alto", "cadena", "cadena"] satisfies StitchId[];
+    expect(texts(circle([arc, 1], [["alto"], 1]), 1)[0]).toBe(climb);
+    expect(texts(circle([[...arc, "alto"], 1], [["alto"], 1]), 1)[0]).toBe(climb);
+    expect(texts(circle([["cadena", "alto"], 6], [["alto"], 12]), 1)[0]).toBe(climb);
+  });
+
   it("adds the leading chains of a row to the climbing ones", () => {
     // Base de 5 para 5 repeticiones: el primer alto cae en el primer lugar, sin saltos.
     const f = rect(5, [["cadena", "alto"], 5]);

@@ -38,7 +38,10 @@ function climbAtom(first: Placed, at: number, leading: number[]): Atom | null {
   const text = `${chains(total)} para subir`;
   if (!replacedByChains(first.stitch)) return { kind: "climb", positions: leading, text };
   const also = leading.length ? ` y ${chains(leading.length)}` : "";
-  const reach = first.skipped ? `punto raso hasta el ${first.skipped + 1}.º punto; ` : "";
+  // Dentro de un arco no hay puntos que contar: se nombra el arco, se salten lugares o no.
+  const place =
+    first.base === "arc" ? "arco" : first.skipped ? `${first.skipped + 1}.º punto` : null;
+  const reach = place ? `punto raso hasta el ${place}; ` : "";
   return {
     kind: "climb",
     positions: [...leading, at],
