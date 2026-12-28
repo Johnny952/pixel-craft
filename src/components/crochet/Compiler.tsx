@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Brush, Eraser, PaintBucket, Pipette, SlidersHorizontal, Sparkles, Undo2, Redo2, Loader2, Grid3x3 } from 'lucide-react';
+import { Brush, Eraser, PaintBucket, Pipette, SlidersHorizontal, Sparkles, Undo2, Redo2, Loader2, Grid3x3, WandSparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import type { Project, CompileOptions } from '@/lib/crochet/types';
@@ -10,12 +10,14 @@ import { rasterize } from '@/lib/crochet/render';
 import { hexToRgb } from '@/lib/crochet/color';
 import { applyCompilation, compilationInputs, compilationLoss } from '@/lib/crochet/compilation-result';
 import { floodFill } from '@/lib/crochet/reading';
+import { cleanStrays } from '@/lib/crochet/stray';
 import { Field, SliderRow, NativeSelect, Section } from './ui';
 import { PatternCanvas } from './PatternCanvas';
 import { PalettePanel } from './PalettePanel';
 import { YarnPanel } from './YarnPanel';
 
 type Tool='pan'|'brush'|'erase'|'fill'|'pick';
+type StraySize='1'|'2'|'3'|'4'|'6';
 export function Compiler({project,update}: {project:Project;update:Updater}) {
   const worker=useRef<Worker|null>(null);
   const latest=useRef(project);latest.current=project;
@@ -23,6 +25,7 @@ export function Compiler({project,update}: {project:Project;update:Updater}) {
   const [tool,setTool]=useState<Tool>('pan');
   const [color,setColor]=useState(0);
   const [grid,setGrid]=useState(true);
+  const [straySize,setStraySize]=useState<StraySize>('1');
   const history=useRef<number[][]>([]),future=useRef<number[][]>([]);
   const [,redraw]=useState(0);
   // Undo buffers contain palette indices: they stay valid while the yarns keep their order, whatever their name or hex.
@@ -65,6 +68,15 @@ export function Compiler({project,update}: {project:Project;update:Updater}) {
     const value=tool==='erase'?-1:Math.min(color,project.palette.length-1);
     update(p=>{if(!p.pattern||p.pattern.cells[index]===value)return p;history.current.push(p.pattern.cells);if(history.current.length>60)history.current.shift();future.current=[];const cells=tool==='fill'?floodFill(p.pattern,index,value):p.pattern.cells.map((c,i)=>i===index?value:c);return {...p,pattern:{...p.pattern,cells,edited:true}};});
   };
+  const clean=()=>{
+    const pattern=project.pattern;if(!pattern)return;
+    const cells=cleanStrays(pattern,project.palette.map(c=>hexToRgb(c.hex)),Number(straySize));
+    const changed=cells.filter((c,i)=>c!==pattern.cells[i]).length;
+    if(!changed){toast.info('No hay puntos sueltos de ese tamaño.');return;}
+    history.current.push(pattern.cells);if(history.current.length>60)history.current.shift();future.current=[];
+    update(p=>p.pattern===pattern?{...p,pattern:{...pattern,cells,edited:true}}:p);
+    toast.success(`Se cambió el color de ${changed.toLocaleString('es')} ${changed===1?'punto':'puntos'}`);
+  };
   const undo=(reverse=false)=>{const source=reverse?future:history,target=reverse?history:future;const cells=source.current.pop();if(!cells||!project.pattern)return;target.current.push(project.pattern.cells);update(p=>({...p,pattern:p.pattern?{...p.pattern,cells}:null}));redraw(v=>v+1);};
   const o=project.compile;
   return <div className="studio-grid compiler-grid">
@@ -88,6 +100,11 @@ export function Compiler({project,update}: {project:Project;update:Updater}) {
         <label className="flex items-center justify-between text-xs text-muted-foreground">Fondo<input aria-label="Color de fondo" type="color" value={o.background} onChange={e=>set('background',e.target.value)}/></label>
       </Section>
       <Button className="w-full" disabled={busy} onClick={compile}>{busy?<Loader2 className="animate-spin"/>:<Sparkles/>}{busy?'Compilando…':'Compilar patrón'}</Button>
+      {project.pattern&&<Section title="Puntos sueltos" icon={<WandSparkles className="h-4 w-4 text-primary"/>}>
+        <p className="text-xs text-muted-foreground">Da a los puntos aislados el color que más los rodea, para cambiar menos de hilo. Puedes deshacerlo.</p>
+        <Field label="Tamaño máximo"><NativeSelect value={straySize} onChange={setStraySize} options={[{value:'1',label:'1 punto'},{value:'2',label:'Grupos de hasta 2'},{value:'3',label:'Grupos de hasta 3'},{value:'4',label:'Grupos de hasta 4'},{value:'6',label:'Grupos de hasta 6'}]}/></Field>
+        <Button variant="outline" className="w-full" disabled={busy} onClick={clean}>Limpiar puntos sueltos</Button>
+      </Section>}
     </aside>
     <div className="studio-center">
       <div className="editor-toolbar"><div className="flex items-center gap-1">

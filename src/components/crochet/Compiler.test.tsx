@@ -97,4 +97,30 @@ describe("Compiler", () => {
     fireEvent.click(screen.getByLabelText("Eliminar Blanco"));
     expect(screen.getByLabelText<HTMLButtonElement>("Deshacer").disabled).toBe(true);
   });
+  it("cleans stray stitches in one step that can be undone", () => {
+    const initial = project();
+    const cells = new Array<number>(cols * rows).fill(1);
+    cells[cols + 1] = 0;
+    render(<Harness initial={{ ...initial, pattern: { cols, rows, cells } }} />);
+    fireEvent.click(screen.getByText("Limpiar puntos sueltos"));
+    expect(current.pattern?.cells.every((c) => c === 1)).toBe(true);
+    expect(current.pattern?.edited).toBe(true);
+    expect(current.progress.position).toBe(4);
+    expect(toast.success).toHaveBeenCalledWith("Se cambió el color de 1 punto");
+    fireEvent.click(screen.getByLabelText("Deshacer"));
+    expect(current.pattern?.cells).toEqual(cells);
+  });
+  it("cleans bigger groups only when asked to", () => {
+    const cells = new Array<number>(cols * rows).fill(1);
+    cells[0] = cells[1] = 0;
+    render(<Harness initial={{ ...project(), pattern: { cols, rows, cells } }} />);
+    vi.spyOn(toast, "info").mockReturnValue(1);
+    fireEvent.click(screen.getByText("Limpiar puntos sueltos"));
+    expect(toast.info).toHaveBeenCalled();
+    expect(current.pattern?.cells).toBe(cells);
+    expect(screen.getByLabelText<HTMLButtonElement>("Deshacer").disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Tamaño máximo"), { target: { value: "2" } });
+    fireEvent.click(screen.getByText("Limpiar puntos sueltos"));
+    expect(current.pattern?.cells[0]).toBe(1);
+  });
 });

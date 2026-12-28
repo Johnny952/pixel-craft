@@ -201,6 +201,15 @@ Tras abrirla una vez con internet, la app funciona sin conexión: diseñar, comp
 
 **Probado** en Chrome de escritorio con el servidor apagado. Falta probarlo en un móvil real.
 
+## Puntos sueltos (cambio hecho)
+
+En *Compilar*, con el patrón ya hecho, "Limpiar puntos sueltos" recolorea los grupos pequeños del mismo color (de 1 a 6 puntos, según "Tamaño máximo") con el color que más los rodea. En caso de empate, con el más parecido.
+
+- Los puntos que se tocan en diagonal cuentan como unidos, para no romper contornos finos. Por eso no quita un tramado en damero.
+- Las celdas vacías ni se rellenan ni se usan como color.
+- Se puede deshacer y no toca el progreso del tejido. Recompilar descarta la limpieza, con el mismo aviso que los retoques a mano.
+- No distingue un detalle hecho a propósito, como un ojo de un solo punto: también lo cambia.
+
 ## Manos libres (propuesta, sin implementar)
 
 Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil por fila, columna o diagonal; por puntos solo compensa con saltos grandes.
@@ -236,7 +245,8 @@ Avanzar o retroceder en *Tejer* con la voz, sin soltar el tejido. Es más útil 
    3. Manos libres con comandos grabados (ver "Manos libres"). Depende de los dos puntos anteriores.
    4. Números de fila y columna, y notas y marcas por fila, hecho (ver "Números, notas y marcas").
    5. Uso sin conexión e instalable en el móvil, hecho (ver "Uso sin conexión").
-   6. Temporizador y limpieza de puntos sueltos.
+   6. Limpieza de puntos sueltos, hecho (ver "Puntos sueltos").
+   7. Temporizador.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.
 
 ## Alcance de la revisión
