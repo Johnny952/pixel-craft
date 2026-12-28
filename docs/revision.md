@@ -2,7 +2,7 @@
 
 Fecha: 28 de diciembre de 2026. Las referencias `archivo:línea` corresponden al commit `1fbd2f0`.
 
-Está corregido el orden de filas y columnas y lo que podía hacer perder el proyecto o el progreso (los dos apartados siguientes). **El resto de lo que se lista aquí sigue pendiente**; en la tabla, la columna *Estado* lo indica.
+Está corregido el orden de filas y columnas y lo que podía hacer perder el proyecto o el progreso (los dos apartados siguientes). También están corregidos todos los errores de la tabla *Errores comprobados*. **El resto de lo que se lista aquí sigue pendiente.**
 
 ## Orden de filas y columnas (cambio hecho)
 
@@ -38,8 +38,11 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | Espacio en Tejer con un botón enfocado | Pulsa ese botón. Sin ningún control enfocado, avanza el tejido. Las flechas funcionan en ambos casos |
 | "Anterior" por fila, columna o diagonal | A mitad de línea vuelve a su inicio; desde el inicio pasa a la línea previa |
 | Flecha de dirección en Tejer | Sigue el sentido real de la línea en el patrón; con un solo punto muestra "•" |
+| Brillo, contraste y saturación | Solo cambian la foto; el color de fondo elegido se mantiene |
+| Columnas, Filas y muestra de 10 cm | Se pueden vaciar para escribir otro número. Al salir, un campo vacío recupera el valor anterior y uno fuera de límites se ajusta |
 
 **Límites que siguen:**
+- La posterización sí afecta al color de fondo.
 - Una demo cuyos puntos se retocaron a mano con una versión anterior a `0a7ac33` no lleva la marca de edición: si no tiene progreso ni otros cambios, subir una foto la sustituye.
 - Si se edita el mismo proyecto en dos pestañas, gana la última que guarda.
 - La copia de un proyecto ilegible conserva los datos, pero puede que no se pueda importar sin repararla.
@@ -68,8 +71,8 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | Media | Espacio con otro botón enfocado avanza el patrón en vez de pulsar el botón | `Tracker.tsx:19` | Navegador | Corregido |
 | Media | "Anterior" a mitad de fila salta a la fila previa (10 columnas: de 25 a 10, no a 20) | `reading.ts:56-61` | Script | Corregido |
 | Media | La flecha de dirección es incorrecta en la mitad de las diagonales | `Tracker.tsx:28` | Script | Corregido |
-| Media | El brillo altera también el color de fondo | `pipeline.ts:227-231` | Script | Pendiente |
-| Baja | Borrar "Columnas" fuerza el valor 1 | `SetupPanel.tsx:8` | Navegador | Pendiente |
+| Media | El brillo altera también el color de fondo | `pipeline.ts:227-231` | Script | Corregido |
+| Baja | Borrar "Columnas" fuerza el valor 1 | `SetupPanel.tsx:8` | Navegador | Corregido |
 
 Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que cambian): nitidez 200, 2,3 %; suavizado 10, 0,4 %; posterizado 1, 0,0 %; posterizado 4, 21,2 %.
 
@@ -102,7 +105,7 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 
 ## Propuestas, en orden recomendado
 
-1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas, avisar entre pestañas y los errores pendientes de la tabla.
+1. **Proteger el trabajo.** Hecho en su mayor parte. Faltan copias automáticas y avisar entre pestañas.
 2. **Patrón y biblioteca.** Exportar a PDF/PNG con símbolos, numeración y filas escritas; varios proyectos; tamaño en cm y estimación de lana; elegir entre foto propia y demo al empezar.
 3. **Tejer con comodidad.** Uso sin conexión (PWA), pantalla siempre encendida, notas y marcas por fila, temporizador, números de fila y columna, limpieza de puntos sueltos.
 4. **Técnicas y diseño.** C2C, mosaico, filet y tapestry reales; paletas de marcas de lana; simetría, repeticiones, texto y formas editables.

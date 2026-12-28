@@ -10,6 +10,13 @@ describe('compilation',()=>{
     const result=runPipeline({w:2,h:1,rgba:new Uint8ClampedArray([255,0,0,255,0,0,255,255]),cols:2,rows:1,opts,palette:[[255,0,0],[0,0,255]]},[255,255,255]);
     expect(result.cells).toEqual([0,1]);
   });
+  it.each(['brightness','contrast','saturation'] as const)('%s changes the photo but not the selected background',key=>{
+    const opts={...defaultProject().compile,autoPalette:true,colors:2,[key]:60};
+    const r=runPipeline({w:2,h:1,rgba:new Uint8ClampedArray([90,60,40,255,0,0,0,0]),cols:2,rows:1,opts,palette:[]},[200,150,100]);
+    const at=(i:number)=>r.palette[r.cells[i]??-1]?.map(Math.round);
+    expect(at(1)).toEqual([200,150,100]);
+    expect(at(0)).not.toEqual([90,60,40]);
+  });
   it('empty transparent areas compile to the selected background',()=>{
     const opts={...defaultProject().compile,autoPalette:true,colors:2};
     const r=runPipeline({w:1,h:1,rgba:new Uint8ClampedArray([0,0,0,0]),cols:1,rows:1,opts,palette:[]},[255,255,255]);

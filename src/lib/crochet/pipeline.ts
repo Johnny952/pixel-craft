@@ -224,8 +224,9 @@ export interface CompileResult { cells: number[]; palette: RGB[] }
 export function runPipeline(req: CompileRequest, bg: RGB): CompileResult {
   const { opts } = req;
   let img = fromRGBA(req.w, req.h, req.rgba);
-  for(let i=0;i<img.data.length;i+=4){const a=(img.data[i+3]??0)/255;for(let c=0;c<3;c++) img.data[i+c]=(img.data[i+c]??0)*a+(bg[c]??0)*(1-a);img.data[i+3]=255;}
+  // Before the background is laid under the photo, so the chosen background keeps its exact color.
   adjust(img, opts);
+  for(let i=0;i<img.data.length;i+=4){const a=(img.data[i+3]??0)/255;for(let c=0;c<3;c++) img.data[i+c]=(img.data[i+c]??0)*a+(bg[c]??0)*(1-a);img.data[i+3]=255;}
   bilateral(img, opts.smoothing);
   unsharp(img, opts.sharpen);
   posterize(img, opts.posterize);
