@@ -9,6 +9,7 @@ import {
   saveFabric,
 } from "@/lib/crochet/fabric/storage";
 import type { Fabric } from "@/lib/crochet/fabric/types";
+import type { LineNotes } from "@/lib/crochet/types";
 import type { SaveStatus } from "./use-project";
 
 export type FabricUpdater = (fn: (f: Fabric) => Fabric) => void;
@@ -51,10 +52,20 @@ function designed(d: Doc, next: Fabric, now: number): Doc {
   };
 }
 
-/** `version` as a design: the progress, notes and time stay those of `current`. */
+/**
+ * `version` as a design: the progress and time stay those of `current`, and so do the notes
+ * of the rounds both have. A round that `current` lacks brings the note it had.
+ */
 function restored(current: Fabric, version: Fabric): Fabric {
-  const { progress, lineNotes, workedSeconds } = current;
-  const next = { ...version, progress, lineNotes, workedSeconds };
+  const { progress, workedSeconds } = current;
+  const present = new Set(current.rounds.map((r) => r.id));
+  const lineNotes: LineNotes = {};
+  for (const { id } of version.rounds) {
+    const note = (present.has(id) ? current : version).lineNotes?.[id];
+    if (note) lineNotes[id] = note;
+  }
+  const kept = Object.keys(lineNotes).length ? lineNotes : undefined;
+  const next = { ...version, progress, lineNotes: kept, workedSeconds };
   return { ...next, progress: rewindProgress(current, next) };
 }
 

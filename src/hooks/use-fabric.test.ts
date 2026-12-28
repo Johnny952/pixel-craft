@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setRepeats } from "@/lib/crochet/fabric/edit";
+import { addRound, deleteRound, setRepeats, type Edit } from "@/lib/crochet/fabric/edit";
 import { circle } from "@/lib/crochet/fabric/fixtures";
 import { listFabrics, saveFabric } from "@/lib/crochet/fabric/storage";
 import type { Fabric } from "@/lib/crochet/fabric/types";
@@ -346,6 +346,67 @@ describe("undo and redo", () => {
     expect(result.current.fabric!.rounds[4]!.repeats).toBe(66);
     expect(result.current.fabric!.progress.round).toBe(2);
     expect(result.current.fabric!.workedSeconds).toBe(60);
+  });
+
+  const edit = (result: Hook, fn: (f: Fabric) => Edit) =>
+    act(() =>
+      result.current.design((f) => {
+        const done = fn(f);
+        return done.ok ? done.fabric : f;
+      }),
+    );
+  const note = (result: Hook, id: string, text: string | null) =>
+    act(() =>
+      result.current.track((f) => {
+        const lineNotes = { ...f.lineNotes };
+        if (text === null) delete lineNotes[id];
+        else lineNotes[id] = { text };
+        return { ...f, lineNotes };
+      }),
+    );
+  const ids = (result: Hook) => result.current.fabric!.rounds.map((r) => r.id);
+  const notes = (result: Hook) => result.current.fabric!.lineNotes ?? {};
+
+  it("a deleted round comes back with its note, and leaves it behind when deleted again", async () => {
+    const { result } = await withFabric();
+    note(result, "v3", "Ojo aquí");
+    edit(result, (f) => deleteRound(f, 2));
+    expect(notes(result)).toEqual({});
+    act(() => result.current.undo());
+    expect(ids(result)).toContain("v3");
+    expect(notes(result)).toEqual({ v3: { text: "Ojo aquí" } });
+    act(() => result.current.redo());
+    expect(ids(result)).not.toContain("v3");
+    expect(notes(result)).toEqual({});
+    act(() => result.current.undo());
+    expect(notes(result)).toEqual({ v3: { text: "Ojo aquí" } });
+  });
+
+  it("undoing an added round leaves no note behind, and redo brings both back", async () => {
+    const { result } = await withFabric();
+    edit(result, addRound);
+    const added = ids(result)[5]!;
+    note(result, added, "Nueva");
+    act(() => result.current.undo());
+    expect(ids(result)).not.toContain(added);
+    expect(notes(result)).toEqual({});
+    act(() => result.current.redo());
+    expect(ids(result)).toContain(added);
+    expect(notes(result)).toEqual({ [added]: { text: "Nueva" } });
+  });
+
+  it("undo leaves the notes of the rounds that stay as they are now", async () => {
+    const { result } = await withFabric();
+    note(result, "v1", "Antes");
+    note(result, "v2", "Borrar");
+    repeats(result, 4, 66);
+    note(result, "v1", "Después");
+    note(result, "v2", null);
+    act(() => result.current.undo());
+    expect(notes(result)).toEqual({ v1: { text: "Después" } });
+    note(result, "v1", null);
+    act(() => result.current.redo());
+    expect(notes(result)).toEqual({});
   });
 
   it("design, undo and redo go back to the first changed round already worked", async () => {
