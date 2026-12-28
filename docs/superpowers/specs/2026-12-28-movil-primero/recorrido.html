@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Punto a Punto en el teléfono</title>
+<style>
+:root{--bg:oklch(.979 .009 80);--fg:oklch(.28 .022 155);--card:oklch(.997 .004 80);--pri:oklch(.45 .068 158);--prif:oklch(.99 .006 80);--sec:oklch(.925 .025 152);--mut:oklch(.5 .024 145);--bd:oklch(.9 .012 90);--cv:oklch(.947 .013 84);--petal:oklch(.65 .11 23);--red:oklch(.53 .19 27)}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.4 Manrope,system-ui,sans-serif;background:oklch(.93 .012 80);color:var(--fg);padding:28px 24px 48px}
+h1,h2,.d{font-family:Fraunces,Georgia,serif;font-weight:600}
+h1{font-size:28px}header{max-width:1160px;margin:0 auto 28px}header p{color:var(--mut);margin-top:4px}
+main{display:flex;flex-wrap:wrap;gap:36px;justify-content:center}
+figure{width:360px}figcaption{margin-bottom:12px;min-height:70px}figcaption b{display:block;font-size:18px}figcaption span{color:var(--mut);font-size:14px}
+.ph{width:360px;height:640px;background:var(--bg);border-radius:22px;overflow:hidden;box-shadow:0 0 0 7px oklch(.25 .02 155),0 14px 34px oklch(.25 .02 155/.25);display:flex;flex-direction:column;position:relative}
+button{font:inherit;color:inherit;border:1px solid var(--bd);background:var(--card);border-radius:12px;min-height:48px;padding:0 12px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--pri);outline-offset:1px}
+.pri{background:var(--pri);color:var(--prif);border-color:var(--pri);font-weight:700}
+.bar{height:52px;display:flex;align-items:center;flex:none;padding:0 2px}.bar button{border:0;background:none;width:48px;padding:0;font-size:22px}.bar b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv{background:var(--cv);flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.cv img{height:100%;width:100%;object-fit:contain;mix-blend-mode:multiply}
+.menu{padding:20px 16px;gap:10px;display:flex;flex-direction:column;flex:1}.menu h2{font-size:26px;margin-bottom:4px}
+.go{height:206px;display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left}.go .cv{width:100%}.go .t{padding:10px 14px;display:flex;justify-content:space-between;align-items:center;width:100%}.go small{display:block;font-weight:400}
+.op{display:flex;align-items:center;gap:14px;text-align:left;flex:1;min-height:64px}.op svg{width:30px;height:30px;color:var(--petal);flex:none}.op b,.op small{display:block}.op small{color:var(--mut);font-size:14px}
+.steps{display:flex;flex:none;border-bottom:1px solid var(--bd)}.steps button{flex:1;border:0;border-radius:0;background:none;padding:0 2px;font-size:14px;min-height:44px;color:var(--mut)}.steps .on{color:var(--fg);font-weight:700;box-shadow:inset 0 -3px var(--pri)}
+.sheet{height:262px;flex:none;background:var(--card);border-top:1px solid var(--bd);display:flex;flex-direction:column}
+.rd{display:flex;align-items:center;gap:4px;padding:4px 4px 0}.rd div{flex:1;text-align:center;line-height:1.25}.rd button{border:0;background:none;width:48px;font-size:22px}.rd small{color:var(--red);font-size:14px;display:block}
+.tabs{display:flex;margin:4px 12px;background:var(--sec);border-radius:12px;padding:3px}.tabs button{flex:1;border:0;background:none;min-height:42px;padding:0;font-size:14px;border-radius:9px}.tabs .on{background:var(--card);font-weight:700}
+.pane{flex:1;min-height:0;padding:6px 12px 10px;display:none}.pane.on{display:block}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px}.chips button{flex:none;min-height:46px;font-size:15px}.chips .on{background:var(--sec);border-color:var(--pri);font-weight:700}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.now{padding:12px 16px 4px;background:var(--card);border-top:1px solid var(--bd);flex:none}.now p{color:var(--mut);font-size:15px}.now .d{font-size:25px;line-height:1.2;min-height:60px}
+.act{display:flex;gap:10px;padding:8px 12px 14px;background:var(--card);flex:none}.act button{height:72px}.act .pri{flex:1;font-size:20px}
+.more{position:absolute;inset:auto 0 0;background:var(--card);border-radius:20px 20px 0 0;padding:14px 16px 16px;box-shadow:0 -10px 40px oklch(.2 .02 155/.35);display:none}.more.on{display:block}.more .l{display:flex;align-items:center;justify-content:space-between;min-height:54px;border-bottom:1px solid var(--bd)}.more .l button{min-height:44px}
+</style></head><body>
+<header><h1>Del menú al tejido, sin scroll</h1><p>Pantallas de 360 × 640, el tamaño de un teléfono chico. En la 2 puedes tocar las pestañas; en la 3, Siguiente, Anterior y ⋯.</p></header>
+<main>
+<figure><figcaption><b>1. Menú de entrada</b><span>Lo que dejaste a medias va primero. Un toque y estás tejiendo.</span></figcaption>
+<div class="ph"><div class="menu"><h2>Punto a Punto</h2>
+<button class="go"><span class="cv"><img src="/files/tejer.png" alt="Tapete a medio tejer"></span><span class="t pri"><span>Seguir tejiendo<small>Tapete de ejemplo, 3 %</small></span><span>→</span></span></button>
+<button class="op"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.7"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg><span><b>Desde una imagen</b><small>Convierte una foto en patrón</small></span></button>
+<button class="op"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="9"/><path d="M12 3v6.5M12 14.5V21M3 12h6.500M14.500 12H21"/></svg><span><b>Punto por punto</b><small>Arma tu tejido vuelta a vuelta</small></span></button>
+<button class="op"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span><b>Mis guardados</b><small>Abrir o importar un tejido</small></span></button>
+</div></div></figure>
+
+<figure><figcaption><b>2. Un paso de diseño: Vueltas</b><span>El dibujo queda siempre arriba. Abajo cambian solo los controles.</span></figcaption>
+<div class="ph"><div class="bar"><button aria-label="Volver">←</button><b>Tapete de ejemplo</b><button aria-label="Deshacer">↶</button><button aria-label="Más opciones">⋯</button></div>
+<nav class="steps"><button>Inicio</button><button class="on">Vueltas</button><button>Color y medida</button><button>Tejer</button></nav>
+<div class="cv"><img src="/files/disenar.png" alt="Tapete en diseño"></div>
+<div class="sheet"><div class="rd"><button aria-label="Vuelta anterior">‹</button><div><b>Vuelta 6 de 11</b><small>Se ondula: sobra 14 %</small></div><button aria-label="Vuelta siguiente">›</button></div>
+<div class="tabs"><button class="on" data-p="a">Punto</button><button data-p="b">Motivo</button><button data-p="c">Repeticiones</button></div>
+<div class="pane on" id="a"><div class="chips"><button class="on">alto</button><button>cadena</button><button>bajo</button><button>medio alto</button><button>alto doble</button><button>abanico</button><button>piña</button></div><div class="row"><button style="font-size:15px">En: toda la vuelta ▾</button><button class="pri" style="font-size:15px">Dejar plana</button></div></div>
+<div class="pane" id="b"><div class="chips"><button class="on">1. alto</button><button>2. cadena</button><button>3. cadena</button><button>+ Punto</button></div><div class="row"><button>← Mover</button><button>Mover →</button><button>Quitar</button></div></div>
+<div class="pane" id="c"><div class="row" style="margin-bottom:10px"><button style="font-size:24px" aria-label="Quitar una">−</button><b class="d" style="text-align:center;font-size:30px">25</b><button style="font-size:24px" aria-label="Agregar una">+</button></div><button class="pri" style="width:100%">Dejar plana</button></div>
+</div></div></figure>
+
+<figure><figcaption><b>3. Tejer</b><span>Qué hacer ahora, en grande, y un botón fácil de tocar sin soltar la lana.</span></figcaption>
+<div class="ph"><div class="bar"><button aria-label="Volver">←</button><b>Tapete de ejemplo</b><span style="color:var(--mut)">3 %</span><button aria-label="Más opciones" id="m">⋯</button></div>
+<div class="cv"><img src="/files/tejer.png" alt="Tapete con el punto actual marcado"></div>
+<div class="now"><p id="v">Vuelta 2 de 11</p><div class="d" id="s" aria-live="polite">alto en el siguiente punto</div></div>
+<div class="act"><button id="prev">Anterior</button><button class="pri" id="next">Siguiente</button></div>
+<div class="more" id="more"><div class="l"><span>Avanzar por</span><button>Grupo ▾</button></div><div class="l"><span>Tiempo 0:00:00</span><button>Empezar</button></div><div class="l"><span>Ir a otra vuelta</span><button>2 ▾</button></div><div class="l"><span>Nota de la vuelta 2</span><button>Escribir</button></div><div class="l"><span>Volver a cambiar el diseño</span><button>Diseñar</button></div><button class="pri" id="x" style="width:100%;margin-top:12px">Seguir tejiendo</button></div>
+</div></figure>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p))});
+document.querySelectorAll('.chips').forEach(c=>c.onclick=e=>{const b=e.target.closest('button');if(b)[...c.children].forEach(x=>x.classList.toggle('on',x===b))});
+const st=['alto en el siguiente punto','1 cadena','alto en el siguiente punto','1 cadena'];let i=0;const sh=()=>$('s').textContent=st[i];
+$('next').onclick=()=>{i=(i+1)%4;sh()};$('prev').onclick=()=>{i=(i+3)%4;sh()};$('m').onclick=()=>$('more').classList.toggle('on');$('x').onclick=()=>$('more').classList.remove('on');
+</script></body></html>
