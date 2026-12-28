@@ -221,6 +221,13 @@
   --color-brand-petal: var(--brand-petal);
 }
 .app-shell { min-height:100dvh; }
+/* Phone frame: the page never scrolls; the drawing takes whatever height is left. */
+.work-shell { display:grid;height:100dvh;overflow:hidden;grid-template-columns:minmax(0,1fr);grid-template-rows:52px auto minmax(0,1fr) auto;grid-template-areas:"bar" "steps" "canvas" "controls";padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.work-bar { grid-area:bar;min-width:0; }
+.work-steps { grid-area:steps;min-width:0; }
+.work-canvas { grid-area:canvas;min-width:0;min-height:0;overflow:hidden; }
+.work-controls { grid-area:controls;min-width:0;min-height:0; }
+@media(max-height:499px) { .work-shell { grid-template-columns:minmax(0,1fr) minmax(0,320px);grid-template-rows:52px auto minmax(0,1fr);grid-template-areas:"bar bar" "steps steps" "canvas controls"; }.work-controls { overflow-y:auto; } }
 .app-header { height:86px; padding:0 38px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); background:var(--card); }
 .brand { display:flex; align-items:center; gap:12px; color:var(--foreground); font-family:var(--font-display); font-size:27px; line-height:1.25; }
 .brand small { display:block; font-family:var(--font-sans); font-size:8px; font-weight:600; letter-spacing:2.4px; margin-top:5px; color:var(--muted-foreground); }
