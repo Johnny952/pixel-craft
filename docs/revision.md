@@ -41,8 +41,10 @@ Está corregido el orden de filas y columnas y lo que podía hacer perder el pro
 | Brillo, contraste y saturación | Solo cambian la foto; el color de fondo elegido se mantiene |
 | Columnas, Filas y muestra de 10 cm | Se pueden vaciar para escribir otro número. Al salir, un campo vacío recupera el valor anterior y uno fuera de límites se ajusta |
 | Paleta automática | No repite colores: si la imagen tiene menos colores distintos que los pedidos, o varios hilos salen idénticos, la paleta queda más corta |
+| Cambiar puntada, tamaño o calibre después de compilar | *Compilar* y *Tejer* avisan de qué cambió. El aviso desaparece al volver a compilar o al recuperar el ajuste anterior |
 
 **Límites que siguen:**
+- El aviso de patrón desactualizado no cubre cambios en la foto, las capas, los colores ni los filtros. En patrones compilados antes de este cambio solo se detecta por el tamaño: pasar, por ejemplo, de punto bajo a punto alto no avisa hasta que se vuelvan a compilar.
 - La posterización sí afecta al color de fondo.
 - Una demo cuyos puntos se retocaron a mano con una versión anterior a `0a7ac33` no lleva la marca de edición: si no tiene progreso ni otros cambios, subir una foto la sustituye.
 - Si se edita el mismo proyecto en dos pestañas, gana la última que guarda.
@@ -86,7 +88,7 @@ Filtros con poco efecto, medidos con **una sola imagen sintética** (celdas que 
 - Cambiar modo, lectura o esquina cambia qué celdas representa el progreso. En *Tejer* ahora se avisa al cambiar el orden; en los demás casos, no.
 
 **Diseño y compilación**
-- Cambiar la puntada tras compilar no avisa de que el patrón quedó desactualizado.
+- Corregido: cambiar la puntada tras compilar no avisaba de que el patrón quedó desactualizado.
 - La opacidad al 50 % se ve cerca del 82 % en el editor (`Composer.tsx:50-55`).
 - Cambiar columnas o filas no reescala las capas, y "Rellenar cuadrícula" ignora la rotación.
 - La rasterización se limita a 1400 px (`render.ts:50`).

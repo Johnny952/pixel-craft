@@ -1,6 +1,7 @@
 import type { CompileResult } from './pipeline';
-import type { Project } from './types';
+import type { PatternShape, Project, Settings } from './types';
 import { rgbToHex } from './color';
+import { physicalDimensions } from './stitches';
 
 const sameSize=(p:Project,cols:number,rows:number)=>p.pattern?.cols===cols&&p.pattern.rows===rows;
 
@@ -25,9 +26,28 @@ export function applyCompilation(project: Project, result: CompileResult, cols: 
     return previous?{...previous,hex}:{id:`compiled-${i}-${hex.slice(1)}`,hex,name:`Hilo ${i+1}`};
   });
   const position=sameSize(project,cols,rows)?project.progress.position:0;
-  return {...project,palette,pattern:{cols,rows,cells:result.cells},progress:{...project.progress,position}};
+  return {...project,palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings)},progress:{...project.progress,position}};
 }
 
 export function compilationInputs(p:Project) {
   return JSON.stringify([p.settings,p.layers,p.compile,p.palette]);
+}
+
+export function patternShape({stitch,cols,rows,gaugeStitches,gaugeRows}: Settings): PatternShape {
+  return {stitch,cols,rows,gaugeStitches,gaugeRows};
+}
+
+/** What changed in the settings since the pattern was compiled, worded for the user, or null if it still matches. */
+export function outdatedPattern({pattern,settings}: Project): string | null {
+  if(!pattern)return null;
+  const made=pattern.madeFor;
+  if(!made){
+    const size=physicalDimensions(settings);
+    return size.cols===pattern.cols&&size.rows===pattern.rows?null:'la puntada o el tamaño';
+  }
+  const changes:string[]=[];
+  if(made.stitch!==settings.stitch)changes.push('la puntada');
+  else if(made.stitch==='custom'&&(made.gaugeStitches!==settings.gaugeStitches||made.gaugeRows!==settings.gaugeRows))changes.push('el calibre');
+  if(made.cols!==settings.cols||made.rows!==settings.rows)changes.push('el tamaño');
+  return changes.length?changes.join(' y '):null;
 }

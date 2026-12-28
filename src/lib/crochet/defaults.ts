@@ -1,13 +1,15 @@
 import { demoLayer, demoPattern, DEMO_PALETTE } from "./demo";
-import type { Project } from "./types";
+import { patternShape } from "./compilation-result";
+import type { Project, Settings } from "./types";
 
 export const NEW_PROJECT_NAME = "Mi nuevo patrón";
 
 export function defaultProject(): Project {
+  const settings: Settings = { cols: 64, rows: 64, stitch: "sc", gaugeStitches: 18, gaugeRows: 20, reading: "zigzag", start: "br" };
   return {
     version: 1,
     name: "Jardín de tulipanes",
-    settings: { cols: 64, rows: 64, stitch: "sc", gaugeStitches: 18, gaugeRows: 20, reading: "zigzag", start: "br" },
+    settings,
     layers: [demoLayer()],
     compile: {
       brightness: 0, contrast: 0, saturation: 0, sharpen: 0, smoothing: 0, posterize: 0,
@@ -15,7 +17,7 @@ export function defaultProject(): Project {
       dither: "none", ditherStrength: 50, background: "#ffffff",
     },
     palette: DEMO_PALETTE.map(c=>({...c})),
-    pattern: demoPattern(),
+    pattern: { ...demoPattern(), madeFor: patternShape(settings) },
     progress: { mode: "row", step: 5, position: 0 },
   };
 }

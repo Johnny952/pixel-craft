@@ -9,13 +9,14 @@ export const layerSchema=z.object({
   naturalW:finite.positive().max(50000),naturalH:finite.positive().max(50000),x:finite,y:finite,scale:finite.positive().max(10000),rotation:finite,
   flipX:z.boolean(),flipY:z.boolean(),opacity:finite.min(0).max(1),visible:z.boolean(),crop:z.object({x:finite.min(0).max(1),y:finite.min(0).max(1),w:finite.positive().max(1),h:finite.positive().max(1)}).refine(c=>c.x+c.w<=1.001&&c.y+c.h<=1.001),
 });
+const shape={cols:dim,rows:dim,stitch:z.enum(['sc','hdc','dc','c2c','filet','mosaic','custom']),gaugeStitches:finite.min(1).max(1000),gaugeRows:finite.min(1).max(1000)};
 export const projectSchema=z.object({
   version:z.literal(1),name:z.string().max(MAX_NAME),
-  settings:z.object({cols:dim,rows:dim,stitch:z.enum(['sc','hdc','dc','c2c','filet','mosaic','custom']),gaugeStitches:finite.min(1).max(1000),gaugeRows:finite.min(1).max(1000),reading:z.enum(['zigzag','linear','diagonal']),start:z.enum(['bl','br','tl','tr'])}),
+  settings:z.object({...shape,reading:z.enum(['zigzag','linear','diagonal']),start:z.enum(['bl','br','tl','tr'])}),
   layers:z.array(layerSchema).max(MAX_LAYERS),
   compile:z.object({brightness:finite.min(-100).max(100),contrast:finite.min(-100).max(100),saturation:finite.min(-100).max(100),sharpen:finite.min(0).max(200),smoothing:finite.min(0).max(10),posterize:finite.min(0).max(16),resample:z.enum(['nearest','bilinear','lanczos','area']),colors:finite.int().min(2).max(32),quantizer:z.enum(['kmeans','median']),autoPalette:z.boolean(),dither:z.enum(['none','fs','ordered']),ditherStrength:finite.min(0).max(100),background:hex}),
   palette:z.array(z.object({id:z.string(),name:z.string().max(MAX_NAME),hex})).max(32),
-  pattern:z.object({cols:dim,rows:dim,cells:z.array(finite.int().min(-1).max(31)).max(640000),edited:z.boolean().optional()}).nullable(),
+  pattern:z.object({cols:dim,rows:dim,cells:z.array(finite.int().min(-1).max(31)).max(640000),edited:z.boolean().optional(),madeFor:z.object(shape).optional()}).nullable(),
   progress:z.object({mode:z.enum(['row','col','stitch']),step:finite.int().min(1).max(640000),position:finite.int().min(0).max(640000)}),
 }).superRefine((p,ctx)=>{
   if(p.pattern&&(p.pattern.cells.length!==p.pattern.cols*p.pattern.rows||p.pattern.cells.some(c=>c>=p.palette.length)||p.progress.position>p.pattern.cells.length))ctx.addIssue({code:'custom',message:'La matriz o el progreso del patrón no son válidos'});
