@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Designer } from "@/components/crochet/fabric/Designer";
+import { Knitter } from "@/components/crochet/fabric/Knitter";
 import { FabricsDialog } from "@/components/crochet/fabric/FabricsDialog";
 import { NewFabric } from "@/components/crochet/fabric/NewFabric";
 import { Button } from "@/components/ui/button";
@@ -334,10 +335,7 @@ function FabricStudio() {
             canRedo={studio.canRedo}
           />
         ) : (
-          <section className="new-fabric">
-            <h1>Tejer paso a paso</h1>
-            <p>Esta etapa todavía no está lista. Mientras tanto, puedes seguir con tu diseño.</p>
-          </section>
+          <Knitter fabric={current} track={studio.track} />
         )}
       </main>
 

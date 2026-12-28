@@ -84,6 +84,7 @@ describe("/tejidos", () => {
     const { router } = await open("/tejidos?etapa=1");
     await nameField();
     expect(screen.getByRole("button", { name: /Tejer/ })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("button", { name: /^Siguiente/ })).toBeInTheDocument();
     click(/Diseñar/);
     expect(await screen.findByRole("list", { name: "Vueltas" })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ etapa: 0 });

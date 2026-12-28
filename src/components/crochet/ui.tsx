@@ -67,3 +67,40 @@ export function NumberField({ value, min = 1, max, decimals = false, onChange }:
 export function TypicalValueButton({ value, onClick }: { value: string; onClick: () => void }) {
   return <button type="button" className="text-xs text-primary underline underline-offset-2" onClick={onClick}>Usar valor típico ({value})</button>;
 }
+
+/** Moves the progress only when a complete number is confirmed, never while it is being typed. */
+export function LineField({
+  label,
+  line,
+  count,
+  onGo,
+}: {
+  label: string;
+  line: number;
+  count: number;
+  onGo: (line: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    const value = Number(draft);
+    setDraft(null);
+    if (!draft?.trim() || !Number.isFinite(value)) return;
+    const next = Math.max(0, Math.min(count - 1, Math.round(value) - 1));
+    if (next !== line) onGo(next);
+  };
+  return (
+    <input
+      aria-label={label}
+      className="field"
+      type="number"
+      value={draft ?? line + 1}
+      min={1}
+      max={count}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+    />
+  );
+}

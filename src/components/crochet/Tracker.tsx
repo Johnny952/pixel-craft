@@ -4,12 +4,12 @@ import { Button } from '@/components/ui/button';
 import type { Corner, LineNote, Project, Progress } from '@/lib/crochet/types';
 import type { Updater } from '@/hooks/use-project';
 import { useWakeLock } from '@/hooks/use-wake-lock';
-import { useStopwatch } from '@/hooks/use-stopwatch';
+import { clock, useStopwatch } from '@/hooks/use-stopwatch';
 import { buildLines, moveProgress, currentBlock, lineIndexAt, lineDirection, runs, describeRuns, colorCounts, rowOrigin, colOrigin, cornerFrom, type RowOrigin, type ColOrigin } from '@/lib/crochet/reading';
 import { lineKey, notedLines, setLineNote, MAX_NOTE } from '@/lib/crochet/line-notes';
 import { physicalRatio } from '@/lib/crochet/stitches';
 import { PatternCanvas } from './PatternCanvas';
-import { Field, NativeSelect } from './ui';
+import { Field, LineField, NativeSelect } from './ui';
 
 export function Tracker({project,update}: {project:Project;update:Updater}) {
   const pattern=project.pattern;
@@ -74,21 +74,4 @@ export function Tracker({project,update}: {project:Project;update:Updater}) {
     </div>
     <aside className="studio-sidebar right-sidebar"><div className="section-heading"><h3>Hilos del proyecto</h3><span className="text-xs text-muted-foreground">{project.palette.length}</span></div><div className="yarn-counts">{project.palette.map((c,i)=><div key={c.id} className="yarn-count-row"><span className="yarn-swatch" style={{backgroundColor:c.hex}}/><div><strong>{c.name}</strong><span>{Math.round((counts[i]??0)/total*100)}% del patrón</span></div><b>{(counts[i]??0).toLocaleString('es')}<span>puntos</span></b></div>)}</div><div className="current-runs"><span className="label-xs">Secuencia actual</span>{rs.map((run,i)=><div className="run-row" key={i}><span className="small-swatch" style={{backgroundColor:project.palette[run.color]?.hex??'transparent'}}/><span>{project.palette[run.color]?.name??'Vacío'}</span><b>× {run.count}</b></div>)}</div></aside>
   </div>;
-}
-
-const two=(n:number)=>String(n).padStart(2,'0');
-/** 3725 → "1:02:05" */
-const clock=(s:number)=>`${Math.floor(s/3600)}:${two(Math.floor(s/60)%60)}:${two(s%60)}`;
-
-/** Moves the progress only when a complete number is confirmed, never while it is being typed. */
-function LineField({label,line,count,onGo}: {label:string;line:number;count:number;onGo:(line:number)=>void}) {
-  const [draft,setDraft]=useState<string|null>(null);
-  const commit=()=>{
-    const value=Number(draft);
-    setDraft(null);
-    if(!draft?.trim()||!Number.isFinite(value))return;
-    const next=Math.max(0,Math.min(count-1,Math.round(value)-1));
-    if(next!==line)onGo(next);
-  };
-  return <input aria-label={label} className="field" type="number" value={draft??line+1} min={1} max={count} onChange={e=>setDraft(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>;
 }

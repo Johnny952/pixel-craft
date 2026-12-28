@@ -113,3 +113,8 @@ export function suggestRepeats(f: Fabric, round: number, motif: StitchId[]): num
   // Las opciones van de menor a mayor, así que un empate se queda con la menor.
   return candidates.reduce((best, o) => (o.off < best.off - EPSILON ? o : best)).repeats;
 }
+
+/** En un rectángulo lo que se teje son filas, no vueltas. */
+export function localText(shape: Fabric["shape"], text: string): string {
+  return shape === "circle" ? text : text.replace(/vuelta/g, "fila").replace(/Vuelta/g, "Fila");
+}

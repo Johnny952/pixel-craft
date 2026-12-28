@@ -29,7 +29,12 @@ import {
 import { expand } from "@/lib/crochet/fabric/expand";
 import { motifText } from "@/lib/crochet/fabric/steps";
 import type { Fabric, Round, StitchId } from "@/lib/crochet/fabric/types";
-import { fabricWarnings, warningText, type Warning } from "@/lib/crochet/fabric/warnings";
+import {
+  fabricWarnings,
+  localText,
+  warningText,
+  type Warning,
+} from "@/lib/crochet/fabric/warnings";
 import { Field, NativeSelect, NumberField } from "../ui";
 import { FabricCanvas, type Selection } from "./FabricCanvas";
 import { StitchPicker } from "./StitchPicker";
@@ -118,8 +123,7 @@ export function Designer({
   const noun = circle ? "vuelta" : "fila";
   const Noun = circle ? "Vuelta" : "Fila";
   // Las dos palabras son femeninas: basta con cambiar una por otra.
-  const local = (text: string) =>
-    circle ? text : text.replace(/vuelta/g, "fila").replace(/Vuelta/g, "Fila");
+  const local = (text: string) => localText(fabric.shape, text);
 
   // Lo elegido puede haber desaparecido con una edición o al deshacer.
   const index = chosen ? rounds.findIndex((r) => r.id === chosen.id) : -1;

@@ -430,6 +430,8 @@
 .new-fabric h1 { font-size:32px; }
 .new-fabric .label-xs { display:block;margin-bottom:8px; }
 
+/* Tejer no tiene panel derecho. */
+.studio-grid.knit-grid { grid-template-columns:250px minmax(0,1fr); }
 @media(min-width:1500px) { .app-header { padding-inline:6vw; }.project-bar { padding-inline:6vw; }.workflow-nav,.work-alert { margin-inline:6vw; }.studio-main,.app-footer { margin-inline:6vw; }.design-layout { grid-template-columns:275px minmax(0,1fr); }.design-layout > div { grid-template-columns:minmax(0,1fr) 270px!important; }.studio-grid { grid-template-columns:275px minmax(0,1fr) 270px; } }
 @media(max-width:1100px) { .app-header {padding-inline:24px;}.project-bar {padding-inline:24px;}.workflow-nav,.work-alert,.studio-main,.app-footer {margin-inline:24px;}.design-layout { grid-template-columns:220px minmax(0,1fr); }.design-layout > div { grid-template-columns:minmax(0,1fr)!important; }.design-layout > div > .space-y-4 { display:grid;grid-template-columns:1fr 1fr;gap:20px; }.studio-grid {grid-template-columns:220px minmax(0,1fr);}.right-sidebar {grid-column:1/-1;}.palette-list,.yarn-counts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}.workflow-caption {display:none;}.project-title input {width:280px;} }
 @media(max-width:900px) { .fabric-grid { grid-template-columns:minmax(0,1fr); } }
