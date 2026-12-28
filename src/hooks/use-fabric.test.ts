@@ -2,7 +2,9 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addRound, deleteRound, setRepeats, type Edit } from "@/lib/crochet/fabric/edit";
+import { expand } from "@/lib/crochet/fabric/expand";
 import { circle } from "@/lib/crochet/fabric/fixtures";
+import { setMode } from "@/lib/crochet/fabric/steps";
 import { listFabrics, saveFabric } from "@/lib/crochet/fabric/storage";
 import type { Fabric } from "@/lib/crochet/fabric/types";
 import { installFakeIndexedDB } from "@/test/fake-indexeddb";
@@ -442,6 +444,9 @@ describe("undo and redo", () => {
     const knit = (result: Hook, round: number, done = 0) =>
       act(() => result.current.track((f) => ({ ...f, progress: { mode: "stitch", round, done } })));
 
+    const byRound = (result: Hook) =>
+      act(() => result.current.track((f) => ({ ...f, progress: setMode(f, expand(f), "round") })));
+
     it("returns with undo when nothing was knitted since", async () => {
       const { result } = await withFabric();
       knit(result, 4, 7);
@@ -465,6 +470,28 @@ describe("undo and redo", () => {
       act(() => result.current.undo());
       expect(at(result)).toEqual({ mode: "group", round: 4, done: 7 });
       expect(result.current.fabric!.workedSeconds).toBe(90);
+    });
+
+    it("returns to the exact stitch after a mode change moved it to the start of its step", async () => {
+      const { result } = await withFabric();
+      knit(result, 1, 7);
+      repeats(result, 4, 40); // not worked yet: the position stays
+      byRound(result);
+      expect(at(result)).toEqual({ mode: "round", round: 1, done: 0 });
+      act(() => result.current.undo());
+      expect(at(result)).toEqual({ mode: "round", round: 1, done: 7 });
+    });
+
+    it("counts what is knitted after a mode change", async () => {
+      const { result } = await withFabric();
+      knit(result, 1, 7);
+      repeats(result, 4, 40);
+      byRound(result);
+      act(() =>
+        result.current.track((f) => ({ ...f, progress: { ...f.progress, round: 2, done: 0 } })),
+      );
+      act(() => result.current.undo());
+      expect(at(result)).toEqual({ mode: "round", round: 2, done: 0 });
     });
 
     it("does not return after knitting on", async () => {

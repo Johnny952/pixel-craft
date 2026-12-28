@@ -63,10 +63,11 @@ function designed(d: Doc, next: Fabric, now: number): Doc {
   };
 }
 
+/** Changing the mode only moves `done`, to the start of its step, and that is not knitting. */
 function tracked(d: Doc, next: Fabric): Doc {
   const was = d.fabric!.progress,
     now = next.progress;
-  const moved = was.round !== now.round || was.done !== now.done;
+  const moved = was.round !== now.round || (was.mode === now.mode && was.done !== now.done);
   return { ...d, fabric: next, knitted: d.knitted + (moved ? 1 : 0) };
 }
 
