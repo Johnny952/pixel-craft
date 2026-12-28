@@ -86,6 +86,10 @@ Estructura: barra superior de 52 px (volver, nombre, deshacer, ⋯), fila de pas
 dibujo en el espacio libre y controles abajo (unos 262 px en Vueltas). Tejer no
 muestra la fila de pasos.
 
+**(P)** "Deshacer" aparece donde hoy existe: en Retoques, donde también deshace los
+cambios de paleta, y en todo el modo punto por punto. En Foto, Tamaño y puntada y los
+ajustes de Colores no aparece; ahí cada control tiene "Restablecer".
+
 **(P)** En ⋯ va lo que hoy está en la barra del proyecto: cambiar el nombre, exportar
 el archivo, PDF, PNG, tema y ayuda. Cada modo muestra solo lo que ya ofrece hoy.
 **(P)** El botón atrás del teléfono cierra primero la hoja abierta; si no hay, sale
@@ -118,7 +122,9 @@ Direcciones **(P)**: `/` es el menú, `/imagen?paso=…` el modo imagen y
 ## 2. Desde una imagen
 
 Pasos: **Foto → Tamaño y puntada → Colores → Retoques → Tejer**. Se puede saltar a
-cualquiera; sin foto visible, los posteriores a Foto están apagados y dicen por qué.
+cualquiera. **(P)** Los posteriores a Foto se apagan, diciendo por qué, solo si no hay
+foto visible ni patrón. Con un patrón ya hecho, Colores, Retoques y Tejer siguen
+abiertos aunque se borre la foto; lo único que no se puede es recalcular.
 
 - **Foto.** Sin foto: pantalla completa para elegir una o tomarla con la cámara. Con
   foto: se mueve con un dedo y se escala con dos. Pestañas **(P)**: Encuadre (girar,
@@ -144,10 +150,16 @@ cualquiera; sin foto visible, los posteriores a Foto están apagados y dicen por
   Tejer si algo cambió, y en Colores poco después de cada ajuste. Mientras tanto se
   ve el patrón anterior con "Calculando…". Un cálculo viejo nunca reemplaza a uno
   más nuevo.
-- **Con retoques o avance no se recalcula solo.** Aparece "Cambiaste el número de
+- **Con retoques, notas o avance no se recalcula solo.** Cuenta como retoque pintar
+  puntos y también cambiar, renombrar, agregar, fusionar o borrar un hilo de la
+  paleta. Eso último hoy no se registra: hay que guardarlo con el proyecto. Los
+  proyectos anteriores que ya tienen patrón se tratan como retocados. Aparece "Cambiaste el número de
   colores. El patrón sigue como estaba", con el botón "Actualizar"; al tocarlo se
   dice qué se pierde y se pide confirmar. Se puede seguir tejiendo sin actualizar.
 - Cambiar un color de la paleta o fusionar dos no recalcula, igual que hoy.
+- Mover el número de colores saca una paleta nueva de la foto. Los demás ajustes
+  conservan los hilos que hay, salvo que esté activada la paleta automática. Hoy, con
+  la automática apagada, mover ese número no hace nada.
 - Si el cálculo falla, se conserva el patrón anterior y se ofrece reintentar.
 - El deshacer de los retoques sobrevive al cambiar de paso, no al cerrar la app. Se
   vacía al recalcular.
@@ -167,6 +179,9 @@ Pasos: **Inicio → Vueltas → Color y medida → Tejer**.
 
   **(P)** Al tocar "Vuelta 6 de 11" se abre la lista de vueltas, con agregar,
   duplicar, eliminar y "Ajustar desde aquí hacia afuera".
+Cambiar una vuelta ya tejida hace retroceder el avance, lo avisa y se recupera con
+deshacer, como funciona hoy; no se agrega una confirmación a cada cambio.
+
 - **Color y medida.** Color, ancho del punto y alto del punto, con la medida final.
 
 ## 4. Tejer
@@ -200,6 +215,11 @@ Las flechas y la barra espaciadora siguen funcionando.
 
 Conserva los paneles laterales. Recibe el menú, los pasos nuevos y el cálculo
 automático, para que haya un solo recorrido y no dos apps.
+
+**(P)** Cada paso usa los mismos controles que en el celular, puestos en el panel
+lateral y todos a la vista, sin pestañas. Así, la pantalla que hoy reúne ajustes,
+pinceles y paleta se reparte entre Colores y Retoques; la paleta y el hilo por color
+aparecen en las dos.
 
 ## Orden de entrega **(P)**
 
