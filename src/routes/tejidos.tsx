@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useFabric } from "@/hooks/use-fabric";
+import { ScrollBox } from "@/components/crochet/shell/ScrollBox";
 import { WorkShell } from "@/components/crochet/shell/WorkShell";
 import { useTheme } from "@/components/crochet/shell/useTheme";
 import { useWorkGuard } from "@/components/crochet/shell/useWorkGuard";
@@ -167,7 +168,7 @@ function FabricStudio() {
       stepsLabel="Etapas del tejido"
       controls={null}
       canvas={
-        <div className="h-full overflow-y-auto">
+        <ScrollBox view={`${id}:${current ? stage : "new"}`}>
           <div className="app-header">
             <Link to="/" className="brand">
               <span className="brand-symbol">
@@ -355,7 +356,7 @@ function FabricStudio() {
               <Flower2 />
             </span>
           </footer>
-        </div>
+        </ScrollBox>
       }
     >
       <WrongSection
