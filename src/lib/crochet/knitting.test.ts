@@ -32,6 +32,7 @@ const color = ({ hex, name }: typeof red, count: number) => ({ kind: "color", he
 
 describe("knittingPercent", () => {
   it("solo dice 100 al terminar", () => {
+    expect(knittingPercent(29, 100)).toBe(29);
     expect(knittingPercent(999, 1000)).toBe(99);
     expect(knittingPercent(1000, 1000)).toBe(100);
     expect(knittingPercent(0, 0)).toBe(0);
@@ -142,8 +143,12 @@ describe("fabricKnitting", () => {
       kind: "warning",
       text: expect.stringMatching(/^Se ondula: sobra \d+ %$/),
     });
-    const flat = rect(10, [["bajo"], 10], [["bajo"], 7]);
-    expect(view(at(flat, 1)).notice?.text).not.toMatch(/vuelta/i);
+    // 31 sobre 30: no calzan parejo, pero el ancho sigue plano; es el único aviso.
+    const flat = rect(30, [["bajo"], 30], [["bajo"], 31]);
+    expect(view(at(flat, 1)).notice).toEqual({
+      kind: "warning",
+      text: "Las 31 repeticiones no calzan parejo con los 30 puntos de la fila anterior",
+    });
   });
 
   it("la nota gana al aviso", () => {

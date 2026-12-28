@@ -22,7 +22,7 @@ export type KnittingView = {
 
 /** Hacia abajo: 100 solo cuando ya no queda ningún punto. */
 export function knittingPercent(done: number, total: number): number {
-  return total > 0 ? Math.floor((done / total) * 100) : 0;
+  return total > 0 ? Math.floor((done * 100) / total) : 0;
 }
 
 const noteNotice = (note: LineNote): NonNullable<KnittingView["notice"]> => ({
