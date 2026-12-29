@@ -10,6 +10,7 @@ import {
   projectStarted,
   saveProject,
 } from "@/lib/crochet/storage";
+import type { Project } from "@/lib/crochet/types";
 import type { Work } from "@/lib/crochet/works";
 import { keepPaletteChoice } from "@/hooks/use-project";
 
@@ -31,18 +32,24 @@ export async function openWork(work: Work): Promise<WorkLink | null> {
   return workLink({ ...work, started: work.started ?? started });
 }
 
+/** Where an imported image project opens, whether it came in from the menu or from «/imagen». */
+export const importedProjectLink = (project: Project): WorkLink =>
+  workLink({
+    id: "",
+    name: "",
+    updated: 0,
+    mode: "image",
+    started: projectStarted(project),
+    step: "foto",
+  });
+
 /** Saves an imported file as another work of its own mode, and says where to show it. */
 export async function storeImport(found: Imported): Promise<WorkLink> {
   const work = { id: uid(), name: "", updated: Date.now() };
   if (found.kind === "project") {
     await saveProject(work.id, found.project, true);
     keepPaletteChoice();
-    return workLink({
-      ...work,
-      mode: "image",
-      started: projectStarted(found.project),
-      step: "foto",
-    });
+    return importedProjectLink(found.project);
   }
   await saveFabric(work.id, found.fabric, true);
   return workLink({

@@ -7,8 +7,9 @@ import { imageKnitting } from "@/lib/crochet/knitting";
 import { lineKey } from "@/lib/crochet/line-notes";
 import { patternDocument } from "@/lib/crochet/pattern-pdf";
 import { buildLines } from "@/lib/crochet/reading";
+import { keepLayerInside } from "@/lib/crochet/layers";
 import { adoptPattern } from "@/lib/crochet/recalculation";
-import { physicalDimensions } from "@/lib/crochet/stitches";
+import { physicalDimensions, worldSize } from "@/lib/crochet/stitches";
 import type { Project, ReadingMode, StitchId } from "@/lib/crochet/types";
 import { sizeLabel, settingsSize } from "@/lib/crochet/yarn";
 import { stubCanvas } from "../fabric/canvas-stubs";
@@ -278,5 +279,44 @@ describe("SizeStep: la lectura espera al patrón", () => {
     chooseReading("linear");
     chooseStitch("sc");
     expect(current.settings.reading).toBe("linear");
+  });
+});
+
+describe("SizeStep: las capas al cambiar la cuadrícula", () => {
+  const initial = (): Project => {
+    const { settings, ...rest } = base();
+    const sides = { ...settings, cols: 100, rows: 100 };
+    const world = worldSize(sides);
+    const corner = { ...layer, naturalW: 40, naturalH: 40, x: world.width - 20 };
+    return { ...rest, settings: sides, layers: [{ ...corner, y: world.height - 20 }] };
+  };
+  const expected = (from: Project, sides: { cols?: number; rows?: number }) => {
+    const world = worldSize({ ...from.settings, ...sides });
+    return from.layers.map((l) => keepLayerInside(l, world));
+  };
+
+  it.each([
+    ["Columnas (puntos)", "cols", "Restablecer columnas"],
+    ["Filas", "rows", "Restablecer filas"],
+  ] as const)("%s: cada capa queda dentro de las medidas nuevas", (label, key, reset) => {
+    const from = initial();
+    render(<Harness initial={from} />);
+    type(label, "30");
+    expect(current.layers).toEqual(expected(from, { [key]: 30 }));
+    expect(current.layers).not.toEqual(from.layers);
+    const narrow = current;
+    fireEvent.click(screen.getByRole("button", { name: reset }));
+    expect(current.settings[key]).not.toBe(30);
+    expect(current.layers).toEqual(expected(narrow, { [key]: current.settings[key] }));
+  });
+
+  it("los números a medio teclear no arrastran las capas", () => {
+    const from = initial();
+    render(<Harness initial={from} />);
+    const input = screen.getByLabelText("Columnas (puntos)");
+    fireEvent.focus(input);
+    for (const value of ["", "1", "12", "120"]) fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+    expect(current.layers).toEqual(expected(from, { cols: 120 }));
   });
 });

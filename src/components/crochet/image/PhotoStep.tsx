@@ -228,15 +228,21 @@ export function PhotoStep({
   // `tick` solo sirve para volver a pintar cuando llega una imagen o cambia el hueco.
   void tick;
 
-  /** Ningún cambio puede dejar la foto fuera de la rejilla. */
-  const change = (id: string, next: (l: Layer) => Partial<Layer>) =>
+  const change = (id: string, next: Partial<Layer>) =>
+    update((p) => ({
+      ...p,
+      layers: p.layers.map((l) => (l.id === id ? { ...l, ...next } : l)),
+    }));
+  /** Mover, escalar o girar no puede dejar la foto fuera de la rejilla. */
+  const place = (id: string, next: Partial<Layer>) =>
     update((p) => ({
       ...p,
       layers: p.layers.map((l) =>
-        l.id === id ? keepLayerInside({ ...l, ...next(l) }, worldSize(p.settings)) : l,
+        l.id === id ? keepLayerInside({ ...l, ...next }, worldSize(p.settings)) : l,
       ),
     }));
-  const patch = (p: Partial<Layer>) => current && change(current.id, () => p);
+  const patch = (p: Partial<Layer>) => current && change(current.id, p);
+  const transform = (p: Partial<Layer>) => current && place(current.id, p);
 
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
@@ -275,12 +281,12 @@ export function PhotoStep({
         g.dx += dx / view.zoom;
         g.dy += dy / view.zoom;
         const next = cropEdge(g.start, g.edge, g.dx, g.dy);
-        change(g.start.id, () => ({ crop: next.crop, x: next.x, y: next.y }));
+        change(g.start.id, { crop: next.crop, x: next.x, y: next.y });
       } else if (g.kind === "move") {
         g.x += dx / view.zoom;
         g.y += dy / view.zoom;
         const { x, y } = g;
-        change(g.start.id, () => ({ x, y }));
+        place(g.start.id, { x, y });
       }
     },
     onDragEnd: () => {
@@ -295,7 +301,7 @@ export function PhotoStep({
       } else if (g?.kind === "move" || g?.kind === "crop") {
         currentRef.current = g.start;
         const { id, x, y, crop } = g.start;
-        // Sin `change`: vuelve tal como estaba, sin que ningún tope lo recoloque.
+        // Sin `place`: vuelve tal como estaba, sin que ningún tope lo recoloque.
         update((p) => ({
           ...p,
           layers: p.layers.map((l) => (l.id === id ? { ...l, x, y, crop } : l)),
@@ -319,7 +325,7 @@ export function PhotoStep({
       g.y = now.y + (g.y - before.y) * k;
       g.scale = scale;
       const { x, y } = g;
-      change(g.id, () => ({ x, y, scale }));
+      place(g.id, { x, y, scale });
     },
   });
 
@@ -445,14 +451,14 @@ export function PhotoStep({
                   <Button
                     variant="secondary"
                     aria-label="Rotar -90°"
-                    onClick={() => patch({ rotation: (current.rotation - 90) % 360 })}
+                    onClick={() => transform({ rotation: (current.rotation - 90) % 360 })}
                   >
                     <RotateCcw />
                   </Button>
                   <Button
                     variant="secondary"
                     aria-label="Rotar 90°"
-                    onClick={() => patch({ rotation: (current.rotation + 90) % 360 })}
+                    onClick={() => transform({ rotation: (current.rotation + 90) % 360 })}
                   >
                     <RotateCw />
                   </Button>
@@ -475,7 +481,7 @@ export function PhotoStep({
                   <Button
                     variant="outline"
                     onClick={() =>
-                      patch({
+                      transform({
                         x: world.width / 2,
                         y: world.height / 2,
                         scale: Math.max(
@@ -490,7 +496,7 @@ export function PhotoStep({
                   <Button
                     variant="outline"
                     onClick={() =>
-                      patch({
+                      transform({
                         x: world.width / 2,
                         y: world.height / 2,
                         scale: fitScale(current, world),
@@ -562,6 +568,7 @@ export function PhotoStep({
                     variant="destructive"
                     aria-label="Eliminar capa"
                     onClick={() => {
+                      if (!window.confirm("¿Eliminar esta capa? No se puede deshacer.")) return;
                       update((p) => ({
                         ...p,
                         layers: p.layers.filter((l) => l.id !== current.id),
@@ -592,8 +599,8 @@ export function PhotoStep({
                   min={-180}
                   max={180}
                   suffix="°"
-                  onChange={(v) => patch({ rotation: v })}
-                  onReset={() => patch({ rotation: 0 })}
+                  onChange={(v) => transform({ rotation: v })}
+                  onReset={() => transform({ rotation: 0 })}
                 />
                 <Slider
                   label="Escala"
@@ -601,8 +608,8 @@ export function PhotoStep({
                   min={0.01}
                   max={Math.max(4, current.scale * 2)}
                   step={0.005}
-                  onChange={(v) => patch({ scale: v })}
-                  onReset={() => patch({ scale: fitScale(current, world) })}
+                  onChange={(v) => transform({ scale: v })}
+                  onReset={() => transform({ scale: fitScale(current, world) })}
                 />
                 <Slider
                   label="Opacidad"

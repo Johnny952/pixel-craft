@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePhone } from "@/hooks/use-phone";
 import { defaultProject } from "@/lib/crochet/defaults";
+import { keepLayerInside } from "@/lib/crochet/layers";
 import { defaultReading, recalculation, withStitch } from "@/lib/crochet/recalculation";
-import { cellRatio, passesPerRow, STITCHES } from "@/lib/crochet/stitches";
-import type { Corner, Project, ReadingMode, Settings, StitchId } from "@/lib/crochet/types";
+import { cellRatio, passesPerRow, STITCHES, worldSize } from "@/lib/crochet/stitches";
+import type { Corner, Layer, Project, ReadingMode, Settings, StitchId } from "@/lib/crochet/types";
 import { sampleOf, settingsSize, sizeLabel, withSample } from "@/lib/crochet/yarn";
 import { Field, NativeSelect, NumberField } from "../ui";
 import { Resettable } from "./controls";
@@ -44,6 +45,21 @@ export function SizeStep({
     update((p) => ({ ...p, settings: next(p.settings) }));
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     change((s) => ({ ...s, [key]: value }));
+  // Al teclear «120» pasan «1» y «12»: las capas se acomodan desde como estaban al entrar al campo.
+  const typing = useRef<Layer[] | null>(null);
+  const resize = (side: "cols" | "rows", value: number) => {
+    const from = typing.current;
+    update((p) => {
+      const next = { ...p.settings, [side]: value };
+      const world = worldSize(next);
+      const placed = (from ?? p.layers).map((l) => keepLayerInside(l, world));
+      return { ...p, settings: next, layers: placed };
+    });
+  };
+  const whileTyping = {
+    onFocus: () => void (typing.current = layers),
+    onBlur: () => void (typing.current = null),
+  };
 
   const { cols, rows } = settings;
   const maxCols = longest(cols, rows);
@@ -67,19 +83,23 @@ export function SizeStep({
     <>
       <Resettable
         reset="Restablecer columnas"
-        onReset={() => set("cols", Math.min(initial.cols, maxCols))}
+        onReset={() => resize("cols", Math.min(initial.cols, maxCols))}
       >
-        <Field label="Columnas (puntos)">
-          <NumberField value={cols} max={maxCols} onChange={(v) => set("cols", v)} />
-        </Field>
+        <div {...whileTyping}>
+          <Field label="Columnas (puntos)">
+            <NumberField value={cols} max={maxCols} onChange={(v) => resize("cols", v)} />
+          </Field>
+        </div>
       </Resettable>
       <Resettable
         reset="Restablecer filas"
-        onReset={() => set("rows", Math.min(initial.rows, maxRows))}
+        onReset={() => resize("rows", Math.min(initial.rows, maxRows))}
       >
-        <Field label="Filas">
-          <NumberField value={rows} max={maxRows} onChange={(v) => set("rows", v)} />
-        </Field>
+        <div {...whileTyping}>
+          <Field label="Filas">
+            <NumberField value={rows} max={maxRows} onChange={(v) => resize("rows", v)} />
+          </Field>
+        </div>
       </Resettable>
       <p>
         Medida final: <strong>≈ {sizeLabel(settingsSize(settings))}</strong>

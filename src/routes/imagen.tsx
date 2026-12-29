@@ -15,7 +15,7 @@ import { MAX_NAME } from '@/lib/crochet/project-schema';
 import { KnittingScreen } from '@/components/crochet/knitting/KnittingScreen';
 import { ExportPdfButton } from '@/components/crochet/ExportPdfButton';
 import { ExportPngButton } from '@/components/crochet/ExportPngButton';
-import { storeImport } from '@/components/crochet/menu/open-work';
+import { importedProjectLink, storeImport } from '@/components/crochet/menu/open-work';
 import { WorkShell } from '@/components/crochet/shell/WorkShell';
 import { Sheet } from '@/components/crochet/shell/Sheet';
 import { useSheet } from '@/components/crochet/shell/useSheet';
@@ -75,7 +75,7 @@ function Index(){
     try{imported=await readImport(file);}catch{toast.error('El archivo no es un proyecto válido.');return;}
     if(imported.kind==='fabric'){await openOtherMode(imported);return;}
     const p=imported.project;
-    await leave(async()=>{await create(p);setStep('foto');toast.success('Proyecto importado');},'No se pudo guardar el proyecto importado. Sigues en el anterior.');
+    await leave(async()=>{await create(p);await navigate({...importedProjectLink(p),replace:true});toast.success('Proyecto importado');},'No se pudo guardar el proyecto importado. Sigues en el anterior.');
   };
   // Un tejido se abre en su modo, una vez guardado lo que hay aquí.
   const openOtherMode=async(found:Awaited<ReturnType<typeof readImport>>)=>{

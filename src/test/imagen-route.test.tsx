@@ -214,8 +214,16 @@ describe("/imagen en escritorio", () => {
       const work = await loadProject();
       expect(work.project).toMatchObject({ progress: old.progress, lineNotes: old.lineNotes, workedSeconds: 3725 });
     });
-    goTo(/Tejer/);
+    // Un proyecto ya empezado se abre tejiendo.
     expect((await screen.findByRole("timer")).textContent).toContain("1:02:05");
+  });
+
+  it("un proyecto importado sin avance abre en Foto, como desde el menú", async () => {
+    const view = await openAt("medidas", made());
+    const imported = { ...made(), name: "Otro sin empezar" };
+    fireEvent.change(view.container.querySelector('input[accept*="json"]')!, { target: { files: [jsonFile(imported)] } });
+    await waitFor(async () => expect((await loadProject()).project?.name).toBe("Otro sin empezar"));
+    await waitFor(() => expect(view.router.state.location.search).toEqual({ paso: "foto" }));
   });
 
   it("un archivo exportado con la versión anterior abre con avance, notas y tiempo (tejido)", async () => {

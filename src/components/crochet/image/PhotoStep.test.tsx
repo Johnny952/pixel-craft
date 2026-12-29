@@ -252,6 +252,7 @@ describe("PhotoStep", () => {
     press("a.png");
     nudge("Opacidad", "ArrowLeft");
     expect(first().opacity).toBeCloseTo(0.99);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     press("Eliminar capa");
     expect(names()).toEqual(["b"]);
   });
@@ -385,6 +386,54 @@ describe("PhotoStep keeps images on the grid", () => {
     press("Rotar 90°");
     expect(Math.abs(first().rotation)).toBe(90);
     expect(first().y).toBeCloseTo(20);
+  });
+
+  /** Saved outside the grid by an earlier version. */
+  const outside = () => layer("a", { naturalW: 10, naturalH: 10, scale: 1, x: -40, y: -30 });
+  const place = () => {
+    const { x, y, scale } = first();
+    return { x, y, scale };
+  };
+
+  it.each([
+    ["cambiar la opacidad", () => (tab("Capas"), nudge("Opacidad", "ArrowLeft"))],
+    ["voltear en horizontal", () => press("Voltear horizontal")],
+    ["voltear en vertical", () => press("Voltear vertical")],
+  ])("%s no mueve una capa que estaba fuera", (_, act) => {
+    open([outside()]);
+    const before = first();
+    act();
+    expect(first()).not.toEqual(before);
+    expect(place()).toEqual({ x: -40, y: -30, scale: 1 });
+  });
+
+  it("moverla sí la acomoda", () => {
+    // Asoma por el centro de la vista, que es donde cae el dedo.
+    const x = world.width * 0.9;
+    open([layer("a", { naturalW: world.width, naturalH: world.height, scale: 1, x })]);
+    drag(screen.getByTestId("photo-surface"), -20, 0);
+    expect(first().x).toBeCloseTo(world.width / 2);
+  });
+
+  it.each([
+    ["escalarla", () => (tab("Ajuste fino"), nudge("Escala"))],
+    ["girarla", () => press("Rotar 90°")],
+  ])("%s sí la acomoda", (_, act) => {
+    open([outside()]);
+    act();
+    whole();
+  });
+
+  it("«Eliminar capa» pregunta antes y cancelar la deja", () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    open();
+    tab("Capas");
+    press("Eliminar capa");
+    expect(confirm).toHaveBeenCalledWith("¿Eliminar esta capa? No se puede deshacer.");
+    expect(current.layers.map((l) => l.id)).toEqual(["a"]);
+    confirm.mockReturnValue(true);
+    press("Eliminar capa");
+    expect(current.layers).toEqual([]);
   });
 });
 
