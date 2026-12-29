@@ -343,12 +343,6 @@
 .new-fabric .label-xs { display:block;margin-bottom:8px; }/* Tejer no tiene panel derecho. */
 @media(min-width:1500px) {.work-alert { margin-inline:6vw; } }
 @media(max-width:1100px) {.work-alert {margin-inline:24px;}}
-@media(max-width:700px) {
-
- .work-alert {margin-inline:17px;}
-
-.pattern-surface {height:530px;}.section-heading h3 {font-size:14px;}.color-name {font-size:12px;}.color-hex {font-size:12px;}.palette-row .text-xs {font-size:12px;}
-}
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after {animation-duration:0.01ms!important;transition-duration:0.01ms!important;} }
 
 /* Match the light overrides above so every studio surface switches together. */

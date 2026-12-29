@@ -17,16 +17,20 @@ const fontSizes = (sheet: string) =>
       })),
   );
 
-/** What is inside each @media block that applies to phones. */
-const phoneBlocks = [
-  ...css.matchAll(/@media[^{]*(?:max-width:\s*899px|max-height:\s*499px)[^{]*\{/g),
-].map((match) => {
-  const start = match.index + match[0].length;
-  let end = start;
-  for (let depth = 1; depth > 0 && end < css.length; end++)
-    depth += css[end] === "{" ? 1 : css[end] === "}" ? -1 : 0;
-  return css.slice(start, end - 1);
-});
+/** What is inside each @media block that only reaches phone-sized screens. */
+const phoneBlocks = [...css.matchAll(/@media[^{]*\{/g)]
+  .filter(([query]) =>
+    [...query.matchAll(/max-(width|height):\s*(\d+)px/g)].some(
+      ([, side, value]) => Number(value) <= (side === "width" ? 899 : 499),
+    ),
+  )
+  .map((match) => {
+    const start = match.index + match[0].length;
+    let end = start;
+    for (let depth = 1; depth > 0 && end < css.length; end++)
+      depth += css[end] === "{" ? 1 : css[end] === "}" ? -1 : 0;
+    return css.slice(start, end - 1);
+  });
 
 describe("styles.css", () => {
   it("no parte la paleta en columnas, porque vive en un panel de 320 px", () => {
