@@ -60,7 +60,23 @@ export async function knit(name, walk) {
 
 const act = (name, walk) => `(${knit})(${JSON.stringify(name)}, ${JSON.stringify(walk) ?? false})`;
 const image = { path: "/imagen?paso=tejer", seedAt: "/imagen", seed: "knit-image.json" };
-const fabric = { path: "/tejidos?paso=tejer", seedAt: "/tejidos", seed: "knit-fabric.json" };
+const fabric = { path: "/tejidos?paso=tejer", seedAt: "/imagen", seed: "knit-fabric.json" };
+const editing = { path: "/tejidos?paso=vueltas", seedAt: "/imagen", seed: "knit-fabric.json" };
+
+// Sent as source: fails if the seed named `name` is not the one open, then opens `tab` or the list.
+const onRounds = (name, total, tab) => `(async () => {
+  const button = () => [...document.querySelectorAll("button")].find((b) => / de ${total}$/.test(b.textContent.trim()));
+  if (!document.body.textContent.includes(${JSON.stringify(name)}) || !button())
+    throw new Error("No se cargó «" + ${JSON.stringify(name)} + "»");
+  const tab = ${JSON.stringify(tab ?? null)};
+  if (tab) [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent === tab).click();
+  else button().click();
+  await new Promise((done) => setTimeout(done, 300));
+  if (tab && !document.querySelector('[role="tab"][aria-selected="true"]')?.textContent.includes(tab))
+    throw new Error("No se abrió la pestaña «" + tab + "»");
+  if (!tab && document.querySelectorAll('[role="dialog"] li').length !== ${total})
+    throw new Error("La lista no muestra ${total} vueltas");
+})()`;
 
 // Sent as source: each fails if the menu is not showing what the step is about.
 const onMenu = (text) =>
@@ -81,7 +97,13 @@ const openSaved = (count) => `(async () => {
  * @type {{ name: string, path: string, seedAt?: string, seed?: string | string[], times?: number, act?: string, pending?: boolean }[]}
  */
 export const STEPS = [
-  { name: "menu", path: "/", seedAt: "/imagen", seed: "knit-image.json", act: onMenu("Muestra de medida") },
+  {
+    name: "menu",
+    path: "/",
+    seedAt: "/imagen",
+    seed: "knit-image.json",
+    act: onMenu("Muestra de medida"),
+  },
   { name: "menu-empty", path: "/", act: onMenu("tulipanes") },
   {
     name: "saved",
@@ -94,7 +116,24 @@ export const STEPS = [
   { name: "home", path: "/imagen", pending: true },
   { name: "image-compile", path: "/imagen?paso=colores", pending: true },
   { name: "image-knit", ...image, act: act("Muestra de medida") },
-  { name: "fabric", path: "/tejidos", pending: true },
+  {
+    name: "fabric-start",
+    path: "/tejidos",
+    act: `if (!document.body.textContent.includes("Empieza un tejido")) throw new Error("No está el inicio")`,
+  },
+  { name: "fabric-rounds-stitch", ...editing, act: onRounds("Tapete de medida", 4, "Punto") },
+  { name: "fabric-rounds-motif", ...editing, act: onRounds("Tapete de medida", 4, "Motivo") },
+  {
+    name: "fabric-rounds-repeats",
+    ...editing,
+    act: onRounds("Tapete de medida", 4, "Repeticiones"),
+  },
+  {
+    name: "fabric-round-list",
+    ...editing,
+    seed: "knit-fabric-60.json",
+    act: onRounds("Tapete de sesenta", 60),
+  },
   { name: "fabric-knit", ...fabric, act: act("Tapete de medida") },
   // En una foto no hay avisos, solo notas.
   { name: "knit-image", ...image, act: act("Muestra de medida", ["note"]) },
@@ -474,8 +513,7 @@ async function measureOne(chrome, url, step, [width, height], shots) {
           nodeId: root.nodeId,
           selector: 'input[type="file"][accept*="json"]',
         });
-        if (!nodeId)
-          throw new Error(`${step.seedAt ?? step.path} no tiene dónde importar ${file}`);
+        if (!nodeId) throw new Error(`${step.seedAt ?? step.path} no tiene dónde importar ${file}`);
         await send("DOM.setFileInputFiles", { nodeId, files: [path.resolve(SEEDS, file)] });
         await settle();
       }

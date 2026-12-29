@@ -558,3 +558,308 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
 
 /* El aviso flotante trae 13 px de fábrica; en el teléfono el texto es de 14 como mínimo. */
 [data-sonner-toaster] [data-sonner-toast][data-styled]{font-size:14px}
+
+/* Inicio y Vueltas del tejido punto a punto. */
+.start-step {
+  height: 100%;
+  overflow-y: auto;
+  padding: 0 14px 20px;
+  font-size: 16px;
+}
+.start-step .new-fabric {
+  margin: 16px auto;
+  gap: 16px;
+}
+.start-step .new-fabric h1,
+.start-summary h1 {
+  font-size: 26px;
+}
+.start-step .label-xs,
+.start-step .fabric-hint,
+.start-step p,
+.start-step .fabric-choices,
+.start-step .stitch-picker button {
+  font-size: 14px;
+}
+.start-step input {
+  font-size: 16px;
+}
+.start-step button,
+.start-step input:not([type="radio"]),
+.start-step .stitch-choice > button:last-child,
+.start-step .fabric-choices label {
+  min-height: 44px;
+  min-width: 44px;
+}
+/* Las dos mitades se tocan en una fracción de píxel y el medidor las da por encimadas. */
+.start-step .stitch-choice {
+  gap: 1px;
+}
+.start-step input[type="radio"] {
+  width: 20px;
+  height: 20px;
+}
+.start-back {
+  display: block;
+  margin: 12px auto 0;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.start-summary {
+  max-width: 620px;
+  margin: 24px auto;
+  display: grid;
+  gap: 16px;
+}
+.start-summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.start-summary dd {
+  font-weight: 700;
+}
+.start-summary button {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.rounds-step {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 262px;
+  height: 100%;
+}
+.rounds-canvas {
+  min-height: 0;
+  overflow: hidden;
+}
+.rounds-canvas > .pattern-surface {
+  height: 100%;
+}
+.rounds-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+}
+.rounds-panel button,
+.rounds-panel select,
+.round-list button {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 14px;
+}
+.rounds-panel button:disabled {
+  opacity: 0.4;
+}
+.rounds-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 0;
+  text-align: center;
+  line-height: 1.25;
+}
+.rounds-title > div {
+  flex: 1;
+  min-width: 0;
+}
+.rounds-title > div > button {
+  width: 100%;
+  font-size: 16px;
+  font-weight: 700;
+}
+.rounds-title small {
+  display: block;
+  margin-top: -8px;
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rounds-title small.bad,
+.round-list small {
+  color: var(--destructive);
+}
+.rounds-title .rounds-arrow {
+  width: 48px;
+  font-size: 24px;
+}
+.rounds-tabs {
+  display: flex;
+  margin: 0 12px;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--secondary);
+}
+.rounds-tabs button {
+  flex: 1;
+  border-radius: 9px;
+}
+.rounds-tabs button[aria-selected="true"] {
+  background: var(--card);
+  font-weight: 700;
+}
+.rounds-pane {
+  flex: 1 0 auto;
+  min-width: 0;
+  padding: 2px 12px;
+}
+.rounds-scroll {
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+}
+.rounds-scroll .stitch-picker {
+  flex-wrap: nowrap;
+  width: max-content;
+}
+.rounds-scroll .stitch-picker button {
+  font-size: 14px;
+}
+.rounds-scroll .stitch-choice > button:last-child {
+  min-width: 44px;
+}
+.rounds-chips {
+  display: flex;
+  gap: 8px;
+}
+.rounds-chips button {
+  flex: none;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.rounds-chips button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--secondary);
+  font-weight: 700;
+}
+.rounds-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rounds-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.rounds-row > button,
+.rounds-row select,
+.rounds-row input,
+.round-list-actions button {
+  min-height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.rounds-row > button.primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.rounds-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.rounds-row select {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+.rounds-repeats {
+  margin-bottom: 8px;
+}
+.rounds-repeats input {
+  width: 100%;
+  text-align: center;
+  font-size: 30px;
+}
+.rounds-repeats button {
+  font-size: 24px;
+}
+.rounds-notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.rounds-notice p {
+  flex: 1;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.rounds-notice button {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  text-decoration: underline;
+}
+/* La lista se desplaza; las acciones quedan quietas debajo. */
+.round-list {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(85dvh - 6rem - env(safe-area-inset-bottom));
+}
+.round-list ol {
+  min-height: 0;
+  overflow-y: auto;
+}
+.round-list li button {
+  width: 100%;
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.round-list li button[aria-current="true"] {
+  background: var(--secondary);
+  font-weight: 700;
+}
+.round-list small {
+  display: block;
+  font-size: 14px;
+}
+.round-list-actions {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 8px 0 0;
+}
+.round-list-actions .wide {
+  grid-column: 1 / -1;
+}
+@media (max-height: 499px) {
+  .rounds-step {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  }
+  .rounds-panel {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+}
+@media (max-width: 499px) {
+  .work-steps span[aria-hidden] {
+    display: none;
+  }
+  .work-steps .truncate {
+    white-space: normal;
+    line-height: 1.15;
+    text-align: center;
+  }
+}

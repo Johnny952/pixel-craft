@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
@@ -40,6 +40,17 @@ const named = (name: string): Fabric => ({ ...sampleDoily(), name });
 const nameField = () => screen.findByRole("textbox", { name: "Nombre del tejido" });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const start = () => screen.findByRole("heading", { name: "Empieza un tejido" });
+/** La pantalla con el nombre, «Nuevo», «Importar» y el diseñador. */
+const DESIGN = "/tejidos?paso=medida";
+const roundTitle = () => screen.findByRole("button", { name: /^Vuelta \d+ de \d+$/ });
+
+/** Se está editando por vueltas el tejido que se llama así. */
+async function onRounds(name: string) {
+  await waitFor(() =>
+    expect(within(screen.getByRole("banner")).getByText(name)).toBeInTheDocument(),
+  );
+  expect(await roundTitle()).toBeInTheDocument();
+}
 
 function choose(container: HTMLElement, text: string) {
   const file = Object.assign(new File([text], "x.json"), { text: async () => text });
@@ -48,37 +59,82 @@ function choose(container: HTMLElement, text: string) {
 
 describe("/tejidos", () => {
   it("opens on the start screen without data, and creates a fabric there", async () => {
-    await open();
+    const { router } = await open();
     expect(await start()).toBeInTheDocument();
     click("Crear tejido");
-    expect(await nameField()).toHaveValue("Mi nuevo tejido");
+    await onRounds("Mi nuevo tejido");
+    expect(router.state.location.search).toEqual({ paso: "vueltas" });
     expect(await storage.listFabrics()).toHaveLength(1);
   });
 
   it("opens on the saved design", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
     await open();
-    expect(await nameField()).toHaveValue("Mantel");
-    expect(screen.getByRole("list", { name: "Vueltas" }).children).toHaveLength(11);
+    await onRounds("Mantel");
+    expect(await roundTitle()).toHaveTextContent("Vuelta 11 de 11");
   });
 
-  it("opens the design stage when the address asks for one that does not exist", async () => {
+  it("opens the rounds when the address asks for a step that does not exist", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
     await open("/tejidos?paso=nada");
-    await nameField();
-    expect(screen.getByRole("button", { name: /Diseñar/ })).toHaveAttribute("aria-current", "step");
-    expect(screen.getByRole("list", { name: "Vueltas" })).toBeInTheDocument();
+    await onRounds("Mantel");
+    expect(screen.getByRole("button", { name: "Vueltas" })).toHaveAttribute("aria-current", "step");
   });
 
-  it("goes from one stage to the other through the address", async () => {
+  it("goes from one step to the other through the address", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    const { router } = await open("/tejidos?paso=tejer");
+    const { router } = await open("/tejidos?paso=vueltas");
+    await onRounds("Mantel");
+    click("Tejer");
     expect(await screen.findByRole("button", { name: /^Siguiente/ })).toBeInTheDocument();
     // Tejer no tiene fila de pasos: se vuelve con «Volver a cambiar el diseño».
     expect(screen.queryByRole("button", { name: /Tejer/ })).not.toBeInTheDocument();
     click("Diseñar");
-    expect(await screen.findByRole("list", { name: "Vueltas" })).toBeInTheDocument();
+    await onRounds("Mantel");
     expect(router.state.location.search).toEqual({ paso: "vueltas" });
+  });
+
+  it("sin tejido, Vueltas, Color y medida y Tejer están apagados: «Primero crea tu tejido.»", async () => {
+    const { router } = await open();
+    await start();
+    for (const name of ["Vueltas", "Color y medida", "Tejer"]) {
+      click(name);
+      expect(screen.getByText("Primero crea tu tejido.")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Empieza un tejido" })).toBeInTheDocument();
+    }
+    expect(router.state.location.search).toEqual({});
+  });
+
+  it.each(["vueltas", "medida", "tejer"])("sin tejido, el paso %s cae en Inicio", async (paso) => {
+    await open(`/tejidos?paso=${paso}`);
+    expect(await start()).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Inicio" })).toHaveAttribute("aria-current", "step");
+  });
+
+  it("«Crear otro tejido» no toca el que estaba abierto", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    const before = await storage.openFabric("a");
+    const { router } = await open("/tejidos?paso=inicio");
+    click("Crear otro tejido");
+    click("Crear tejido");
+    await onRounds("Mi nuevo tejido");
+    expect(router.state.location.search).toEqual({ paso: "vueltas" });
+    const names = (await storage.listFabrics()).map((f) => f.name);
+    expect(names.sort()).toEqual(["Mantel", "Mi nuevo tejido"]);
+    expect((await storage.openFabric("a"))?.rounds).toEqual(before?.rounds);
+  });
+
+  it("en Vueltas, Ctrl+Z deshace y Ctrl+Y rehace", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    await open("/tejidos?paso=vueltas");
+    fireEvent.click(await roundTitle());
+    fireEvent.click(await screen.findByRole("button", { name: "Agregar" }));
+    await waitFor(async () => expect(await roundTitle()).toHaveTextContent("Vuelta 12 de 12"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(await roundTitle()).toHaveTextContent("de 11");
+    fireEvent.keyDown(window, { key: "y", ctrlKey: true });
+    expect(await roundTitle()).toHaveTextContent("de 12");
   });
 });
 
@@ -89,12 +145,12 @@ describe("files", () => {
       exported = JSON.stringify(f);
     });
     await storage.saveFabric("a", named("Mantel"), true);
-    const { container } = await open();
+    const { container } = await open(DESIGN);
     await nameField();
     click("Exportar");
     fireEvent.change(await nameField(), { target: { value: "Otro" } });
     choose(container, exported);
-    await waitFor(async () => expect(await nameField()).toHaveValue("Mantel"));
+    await onRounds("Mantel");
     const names = (await storage.listFabrics()).map((f) => f.name);
     expect(names.sort()).toEqual(["Mantel", "Otro"]);
   });
@@ -105,7 +161,7 @@ describe("files", () => {
   ])("refuses %s and keeps the design", async (_, text) => {
     const error = vi.spyOn(toast, "error").mockReturnValue(1);
     await storage.saveFabric("a", named("Mantel"), true);
-    const { container } = await open();
+    const { container } = await open(DESIGN);
     await nameField();
     choose(container, text);
     await waitFor(() => expect(error).toHaveBeenCalledWith("El archivo no es un tejido válido."));
@@ -118,18 +174,18 @@ describe("switching designs", () => {
   it("saves the current one before opening another", async () => {
     await storage.saveFabric("b", named("Carpeta"));
     await storage.saveFabric("a", named("Mantel"), true);
-    await open();
+    await open(DESIGN);
     fireEvent.change(await nameField(), { target: { value: "Mantel rojo" } });
     click("Mis tejidos");
     fireEvent.click(await screen.findByRole("button", { name: "Abrir Carpeta" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await nameField()).toHaveValue("Carpeta");
+    await onRounds("Carpeta");
     expect((await storage.listFabrics()).map((f) => f.name)).toContain("Mantel rojo");
   });
 
   it("asks when the current one cannot be saved, and stays if the answer is no", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    await open();
+    await open(DESIGN);
     fireEvent.change(await nameField(), { target: { value: "Mantel rojo" } });
     db.fail.commit = true;
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
@@ -141,19 +197,19 @@ describe("switching designs", () => {
 
   it("can come back from the start screen without losing the design", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    await open();
+    await open(DESIGN);
     await nameField();
     click("Nuevo");
     await start();
     click("Volver al diseño");
-    expect(await nameField()).toHaveValue("Mantel");
+    await onRounds("Mantel");
   });
 
   it("deletes another fabric from the list after asking", async () => {
     await storage.saveFabric("b", named("Carpeta"));
     await storage.saveFabric("a", named("Mantel"), true);
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    await open();
+    await open(DESIGN);
     await nameField();
     click("Mis tejidos");
     fireEvent.click(await screen.findByRole("button", { name: "Eliminar Carpeta" }));
@@ -193,7 +249,7 @@ describe("storage alerts while knitting", () => {
     db.fail.open = true;
     const { router } = await open();
     click("Crear tejido");
-    await nameField();
+    await roundTitle();
     await act(() => router.navigate({ to: "/tejidos", search: { paso: "tejer" } }));
     await knitting();
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -268,7 +324,7 @@ describe("the colours of the marks", () => {
   it("follow the theme in «Diseñar»", async () => {
     stubTokens();
     await storage.saveFabric("a", sampleDoily(), true);
-    await open();
+    await open(DESIGN);
     await screen.findByRole("img");
     // Algo resaltado: un punto elegido en el diseño.
     tap(6, 8);
@@ -309,7 +365,7 @@ describe("the way to the patterns", () => {
 
   it("links to them from the header, saving the change that was waiting", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    await open();
+    await open(DESIGN);
     fireEvent.change(await nameField(), { target: { value: "Mantel azul" } });
     const link = screen.getByRole("link", { name: "Patrones" });
     expect(link).toHaveAttribute("href", "/imagen");
@@ -320,17 +376,17 @@ describe("the way to the patterns", () => {
 
   it("keeps a change made after leaving was accepted", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    const { unmount } = await open();
+    const { unmount } = await open(DESIGN);
     fireEvent.change(await nameField(), { target: { value: "Mantel azul" } });
     unmount();
-    await open();
+    await open(DESIGN);
     expect(await nameField()).toHaveValue("Mantel azul");
     await waitFor(async () => expect(await fabrics()).toEqual(["Mantel azul"]));
   });
 
   it("keeps that change also when the browser has no room for the emergency copy", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    const { unmount } = await open();
+    const { unmount } = await open(DESIGN);
     fireEvent.change(await nameField(), { target: { value: "Mantel azul" } });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError");
@@ -341,7 +397,7 @@ describe("the way to the patterns", () => {
 
   it("asks before leaving with changes that cannot be saved", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    const { router } = await open();
+    const { router } = await open(DESIGN);
     fireEvent.change(await nameField(), { target: { value: "Otro" } });
     db.fail.commit = true;
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
@@ -356,7 +412,7 @@ describe("the way to the patterns", () => {
     // Another project was open, and has changes that were not saved when its page closed.
     await saveProject("old", grid("Bufanda"), true);
     keepUnsaved("old", grid("Bufanda"), grid("Bufanda azul"));
-    const { container, router, unmount } = await open();
+    const { container, router, unmount } = await open(DESIGN);
     fireEvent.change(await nameField(), { target: { value: "Mantel azul" } });
     const file = grid();
     file.compile = { ...file.compile, autoPalette: true };
@@ -375,7 +431,8 @@ describe("the way to the patterns", () => {
 
   it("shows the pattern even if a project of the first versions is still to be moved", async () => {
     db.seed("current", grid("De antes"));
-    const { container } = await open();
+    await storage.saveFabric("a", named("Mantel"), true);
+    const { container } = await open(DESIGN);
     choose(container, JSON.stringify(grid()));
     expect(await projectName()).toHaveValue("Mi manta");
     expect(await projects()).toEqual(["De antes", "Mi manta"]);
@@ -383,7 +440,7 @@ describe("the way to the patterns", () => {
 
   it("no cambia de modo si no puede guardar lo abierto", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    const { container, router } = await open();
+    const { container, router } = await open(DESIGN);
     fireEvent.change(await nameField(), { target: { value: "Otro" } });
     db.fail.commit = true;
     const error = vi.spyOn(toast, "error");
@@ -403,13 +460,13 @@ describe("the way to the patterns", () => {
 describe("el asistente en la dirección", () => {
   it("«Nuevo» no crea nada hasta tocar Crear, y deja volver", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    const { router } = await open();
+    const { router } = await open(DESIGN);
     await nameField();
     click("Nuevo");
     await start();
     expect(router.state.location.search).toEqual({ paso: "inicio", nuevo: true });
     click("Volver al diseño");
-    expect(await nameField()).toHaveValue("Mantel");
+    await onRounds("Mantel");
     expect(router.state.location.search).toEqual({ paso: "vueltas" });
     expect(await storage.listFabrics()).toHaveLength(1);
   });

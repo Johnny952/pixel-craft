@@ -21,18 +21,12 @@ import { Field, NativeSelect, NumberField } from "../ui";
 import { FabricCanvas } from "./FabricCanvas";
 import { StitchPicker } from "./StitchPicker";
 import { useRoundEditor, type RoundEditor, type Scope } from "./useRoundEditor";
+import { useUndoKeys } from "./useUndoKeys";
 
 type Side = "top" | "bottom";
 
 const MAX_ZONES = 3;
 const STITCH_OPTIONS = STITCH_IDS.map((id) => ({ value: id, label: STITCHES[id].name }));
-
-/** Los campos con texto propio tienen su propio deshacer. */
-function editsText(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target.tagName === "TEXTAREA") return true;
-  return target instanceof HTMLInputElement && !["color", "range", "radio"].includes(target.type);
-}
 
 export function Designer({
   fabric,
@@ -68,19 +62,7 @@ export function Designer({
   });
   const { expanded, warnings, index, round, selection, notice, choose } = editor;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || editsText(e.target)) return;
-      if (document.querySelector('[role="dialog"]')) return;
-      const key = e.key.toLowerCase();
-      if (key !== "z" && key !== "y") return;
-      e.preventDefault();
-      if (key === "y" || e.shiftKey) redo();
-      else undo();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [undo, redo]);
+  useUndoKeys(undo, redo);
 
   // Dónde se usó el último control, para que el aviso salga en la otra mitad de la ventana.
   useEffect(() => {

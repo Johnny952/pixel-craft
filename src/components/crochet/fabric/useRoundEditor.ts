@@ -155,6 +155,8 @@ export function useRoundEditor({
   }
 
   return {
+    shape,
+    rounds,
     expanded,
     warnings,
     index,

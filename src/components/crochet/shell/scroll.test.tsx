@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -103,7 +103,7 @@ describe("desplazamiento al cambiar de paso o de trabajo en /tejidos", () => {
   const nameField = () => screen.findByRole("textbox", { name: "Nombre del tejido" });
   async function existing() {
     await storage.saveFabric("a", { ...sampleDoily(), name: "Mantel" }, true);
-    const view = await open("/tejidos");
+    const view = await open("/tejidos?paso=medida");
     await nameField();
     return view;
   }
@@ -132,7 +132,8 @@ describe("desplazamiento al cambiar de paso o de trabajo en /tejidos", () => {
     click("Mis tejidos");
     fireEvent.click(await screen.findByRole("button", { name: `Abrir ${other}` }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(async () => expect(await nameField()).toHaveValue(other));
+    // Abrir un tejido lleva a sus vueltas: la barra dice cuál es.
+    await waitFor(() => expect(within(screen.getByRole("banner")).getByText(other)).toBeVisible());
     expect(box(container).scrollTop).toBe(0);
   });
 

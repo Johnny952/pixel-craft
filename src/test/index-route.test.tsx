@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
@@ -287,7 +287,9 @@ describe("the way to the fabrics", () => {
       target: { files: [file] },
     });
   };
-  const fabricName = () => screen.findByRole("textbox", { name: "Nombre del tejido" });
+  /** La barra del modo de tejidos dice cuál está abierto. */
+  const openedFabric = (name: string) =>
+    waitFor(() => expect(within(screen.getByRole("banner")).getByText(name)).toBeInTheDocument());
 
   it("links to them from the header", async () => {
     await openApp();
@@ -349,7 +351,7 @@ describe("the way to the fabrics", () => {
     const { container, router } = await openApp();
     fireEvent.change(name(), { target: { value: "Manta azul" } });
     choose(container, JSON.stringify(doily()));
-    expect(await fabricName()).toHaveValue("Mantel");
+    await openedFabric("Mantel");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(router.state.location.pathname).toBe("/tejidos");
     expect(router.state.location.search).toEqual({ paso: "vueltas" });
@@ -360,7 +362,7 @@ describe("the way to the fabrics", () => {
   it("importar un tejido abre su modo también en la primera visita", async () => {
     const { container } = await openApp();
     choose(container, JSON.stringify(doily()));
-    expect(await fabricName()).toHaveValue("Mantel");
+    await openedFabric("Mantel");
     expect(await names()).toEqual([]);
   });
   it("no cambia de modo si no puede guardar lo abierto", async () => {
@@ -378,7 +380,7 @@ describe("the way to the fabrics", () => {
     db.fail.commit = false;
     expect((await loadFabric()).fabric).toBeNull();
     choose(container, JSON.stringify(doily()));
-    expect(await fabricName()).toHaveValue("Mantel");
+    await openedFabric("Mantel");
     expect(await names()).toEqual(["Bufanda"]);
   });
   it("el botón de volver guarda antes de ir al menú", async () => {
