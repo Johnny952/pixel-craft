@@ -13,13 +13,22 @@ import {
   listFabrics,
   loadFabric,
   openFabric,
+  rememberStep,
   saveFabric,
 } from "./storage";
+import { fabricThumb } from "../thumbnail";
 import type { Fabric } from "./types";
+
+vi.mock("../thumbnail", async (original) => {
+  const real = await original<typeof import("../thumbnail")>();
+  return { ...real, fabricThumb: vi.fn(real.fabricThumb) };
+});
+const draw = vi.mocked(fabricThumb);
 
 let db: ReturnType<typeof installFakeIndexedDB>;
 beforeEach(() => {
   db = installFakeIndexedDB();
+  draw.mockReset().mockReturnValue("data:dibujo");
   localStorage.clear();
 });
 afterEach(() => {
@@ -84,8 +93,26 @@ describe("several fabrics", () => {
     now.mockReturnValue(5000);
     await saveFabric("a", doily("Uno"));
     expect(await listFabrics()).toEqual([
-      { id: "a", name: "Uno", shape: "circle", rounds: 2, updated: 5000 },
-      { id: "b", name: "Prueba", shape: "rectangle", rounds: 1, updated: 3000 },
+      {
+        id: "a",
+        name: "Uno",
+        shape: "circle",
+        rounds: 2,
+        updated: 5000,
+        percent: 0,
+        started: false,
+        thumb: "data:dibujo",
+      },
+      {
+        id: "b",
+        name: "Prueba",
+        shape: "rectangle",
+        rounds: 1,
+        updated: 3000,
+        percent: 0,
+        started: false,
+        thumb: "data:dibujo",
+      },
     ]);
   });
   it("deleting the active one leaves the other", async () => {
@@ -253,5 +280,115 @@ describe("fabrics that could not be read", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     await downloadUnreadableFabrics();
     expect(click).not.toHaveBeenCalled();
+  });
+});
+
+describe("fabric summaries", () => {
+  const rows = (): Fabric => rect(10, [["bajo"], 10], [["bajo"], 10]);
+  const at = (f: Fabric, round: number, done: number): Fabric => ({
+    ...f,
+    progress: { ...f.progress, round, done },
+  });
+  const first = async () => (await listFabrics())[0]!;
+
+  it("guarda porcentaje y si empezó", async () => {
+    const f = rows();
+    await saveFabric("a", f);
+    expect(await first()).toMatchObject({ percent: 0, started: false });
+    await saveFabric("a", at(f, 1, 0));
+    expect(await first()).toMatchObject({ percent: 50, started: true });
+    await saveFabric("a", at(f, 2, 0));
+    expect(await first()).toMatchObject({ percent: 100, started: true });
+  });
+  it("la cadena base o el anillo todavía no son puntos tejidos", async () => {
+    await saveFabric("a", at(doily(), 0, 1));
+    expect(await first()).toMatchObject({ percent: 0, started: false });
+  });
+  it("avanzar no rehace el dibujo", async () => {
+    const f = rows();
+    await saveFabric("avanza", f);
+    await saveFabric("avanza", at(f, 1, 0));
+    expect(draw).toHaveBeenCalledTimes(1);
+    await saveFabric("avanza", { ...f, color: "#000000" });
+    await saveFabric("avanza", { ...f, color: "#000000", rounds: [...f.rounds] });
+    await saveFabric("avanza", { ...f, color: "#000000", rounds: [...f.rounds], foundation: 12 });
+    expect(draw).toHaveBeenCalledTimes(4);
+  });
+  it("si no hay dibujo nuevo conserva el anterior", async () => {
+    await saveFabric("falla", rows());
+    draw.mockReturnValue(undefined);
+    await saveFabric("falla", at(rows(), 1, 0));
+    expect(await first()).toMatchObject({ thumb: "data:dibujo", percent: 50 });
+  });
+  it("un tejido borrado no deja su dibujo al siguiente", async () => {
+    const f = rows();
+    await saveFabric("borra", f);
+    await deleteFabric("borra");
+    draw.mockReturnValue(undefined);
+    await saveFabric("borra", f);
+    expect(await first()).not.toHaveProperty("thumb");
+  });
+  it("rememberStep no cambia updated", async () => {
+    const now = vi.spyOn(Date, "now");
+    now.mockReturnValue(1000);
+    await saveFabric("a", rows());
+    now.mockReturnValue(2000);
+    await saveFabric("b", rows());
+    now.mockReturnValue(9000);
+    await rememberStep("a", "Fila 2 de 2");
+    await rememberStep("nadie", "x");
+    expect((await listFabrics()).map(({ id, updated, step }) => [id, updated, step])).toEqual([
+      ["b", 2000, undefined],
+      ["a", 1000, "Fila 2 de 2"],
+    ]);
+    await Promise.all([saveFabric("a", at(rows(), 1, 0)), rememberStep("a", "otro")]);
+    expect((await listFabrics()).find((item) => item.id === "a")).toMatchObject({
+      step: "otro",
+      percent: 50,
+    });
+  });
+  it("una biblioteca vieja, sin estos campos, se lee igual", async () => {
+    const items = [{ id: "v", name: "Viejo", shape: "rectangle", rounds: 2, updated: 7 }];
+    db.seed("tejidos:library", { active: "v", items });
+    db.seed("tejido:v", rows());
+    expect(await listFabrics()).toEqual(items);
+    expect((await loadFabric()).id).toBe("v");
+  });
+});
+
+describe("fabric thumbnail", () => {
+  const real = async () =>
+    (await vi.importActual<typeof import("../thumbnail")>("../thumbnail")).fabricThumb;
+
+  it("draws each stitch in the yarn of the work, at most 96 px a side", async () => {
+    let stitches = 0;
+    const ctx = {
+      strokeStyle: "",
+      scale() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {
+        stitches++;
+      },
+      stroke() {},
+    };
+    const sizes: number[] = [];
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation(function (
+      this: HTMLCanvasElement,
+    ) {
+      sizes.push(this.width, this.height);
+      return "data:image/png;base64,x";
+    });
+    const thumb = await real();
+    expect(thumb({ ...doily(), color: "#123456" })).toBe("data:image/png;base64,x");
+    expect(Math.max(...sizes)).toBe(96);
+    expect(stitches).toBe(36);
+    expect(ctx.strokeStyle).toBe("#123456");
+  });
+  it("gives nothing without a canvas, and never throws", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const thumb = await real();
+    expect(thumb(doily())).toBeUndefined();
   });
 });

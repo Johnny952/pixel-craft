@@ -18,3 +18,7 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
+
+// jsdom has no canvas and prints a trace on every attempt: behave as a browser without one.
+HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
+HTMLCanvasElement.prototype.toDataURL = () => "";

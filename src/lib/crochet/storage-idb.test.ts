@@ -95,7 +95,7 @@ describe('several projects',()=>{
     now.mockReturnValue(3000);await saveProject('b',named('Gorro'));
     now.mockReturnValue(5000);await saveProject('a',named('Manta'));now.mockRestore();
     const {cols,rows}=defaultProject().settings;
-    expect(await listProjects()).toEqual([{id:'a',name:'Manta',cols,rows,updated:5000},{id:'b',name:'Gorro',cols,rows,updated:3000}]);
+    expect(await listProjects()).toEqual([{id:'a',name:'Manta',cols,rows,updated:5000,percent:0,started:false},{id:'b',name:'Gorro',cols,rows,updated:3000,percent:0,started:false}]);
   });
   it('deletes only the chosen project',async()=>{
     await saveProject('a',named('Manta'));await saveProject('b',named('Gorro'));await deleteProject('a');

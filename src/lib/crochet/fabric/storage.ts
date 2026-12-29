@@ -1,7 +1,11 @@
 import { read, readwrite } from "../db";
+import { fabricKnitting } from "../knitting";
 import { downloadBlob } from "../storage";
+import { createDrawings, fabricThumb } from "../thumbnail";
 import { createUnsaved } from "../unsaved";
+import { expand, type ExpandedRound } from "./expand";
 import { fabricSchema } from "./schema";
+import { roundAtoms } from "./steps";
 import type { Fabric } from "./types";
 
 /** Fabrics have their own keys, so an earlier version of the app ignores them. */
@@ -15,6 +19,11 @@ export type FabricSummary = {
   shape: Fabric["shape"];
   rounds: number;
   updated: number;
+  // Missing in libraries saved by earlier versions.
+  percent?: number;
+  started?: boolean;
+  step?: string;
+  thumb?: string;
 };
 
 type Library = { active: string | null; items: FabricSummary[] };
@@ -31,21 +40,68 @@ const without = (library: Library, id: string): Library => ({
   items: library.items.filter((item) => item.id !== id),
 });
 
+const drawings = createDrawings();
+
+/** What the stitches depend on; knitting on changes none of it. */
+const stitchesOf = (f: Fabric) => [f.rounds, f.shape, f.foundation, f.stitchHeight] as const;
+
+let expanded: { from: readonly unknown[]; rounds: ExpandedRound[] } | null = null;
+
+/** Every stitch saves, so the last expansion is kept. */
+function expandOnce(f: Fabric): ExpandedRound[] {
+  const from = stitchesOf(f);
+  if (!expanded || from.some((value, i) => value !== expanded!.from[i])) {
+    expanded = { from, rounds: expand(f) };
+  }
+  return expanded.rounds;
+}
+
+function summarize(id: string, f: Fabric, previous?: FabricSummary): FabricSummary {
+  const stitches = expandOnce(f);
+  // The warnings only word the notice, which a summary does not show.
+  const { percent } = fabricKnitting(
+    f,
+    stitches,
+    stitches.map(() => []),
+  );
+  const { round, done } = f.progress;
+  // The ring or the foundation chain comes first and is not a stitch yet.
+  const started =
+    round > 0 ||
+    (done > 0 &&
+      roundAtoms(f, stitches, 0)
+        .slice(0, done)
+        .some((atom) => atom.positions.length > 0));
+  const thumb = drawings.of(id, [f.color, ...stitchesOf(f)], () => fabricThumb(f), previous?.thumb);
+  return {
+    id,
+    name: f.name,
+    shape: f.shape,
+    rounds: f.rounds.length,
+    updated: Date.now(),
+    percent,
+    started,
+    ...(previous?.step !== undefined && { step: previous.step }),
+    ...(thumb && { thumb }),
+  };
+}
+
 /** `activate` makes it the fabric `loadFabric` gives; otherwise that one only changes if there is none. */
 export async function saveFabric(id: string, f: Fabric, activate = false): Promise<void> {
   fabricSchema.parse(f); // never replace a good fabric with one that would not load
   const unsaved = fabricUnsaved.read(id);
   await readwrite((store) =>
     readLibrary(store, (library) => {
-      const summary = { id, name: f.name, shape: f.shape, rounds: f.rounds.length };
+      const summary = summarize(
+        id,
+        f,
+        library.items.find((item) => item.id === id),
+      );
       store.put(f, fabricKey(id));
       store.put(
         {
           active: activate ? id : (library.active ?? id),
-          items: [
-            { ...summary, updated: Date.now() },
-            ...library.items.filter((item) => item.id !== id),
-          ],
+          items: [summary, ...library.items.filter((item) => item.id !== id)],
         },
         LIBRARY,
       );
@@ -131,6 +187,16 @@ export async function openFabric(id: string): Promise<Fabric | null> {
   return (await openStored(id)).fabric;
 }
 
+/** Notes where the work was left, without counting as a change. */
+export async function rememberStep(id: string, step: string): Promise<void> {
+  await readwrite((store) =>
+    readLibrary(store, (library) => {
+      const items = library.items.map((item) => (item.id === id ? { ...item, step } : item));
+      store.put({ ...library, items }, LIBRARY);
+    }),
+  );
+}
+
 /** Latest change first. */
 export async function listFabrics(): Promise<FabricSummary[]> {
   let items: FabricSummary[] = [];
@@ -150,6 +216,7 @@ export async function deleteFabric(id: string): Promise<void> {
     }),
   );
   fabricUnsaved.forget(id);
+  drawings.forget(id);
 }
 
 /** Una copia por cada tejido apartado, tal como se encontró. */

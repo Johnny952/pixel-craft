@@ -1,7 +1,9 @@
 import type { Project } from "./types";
 import { read, readwrite } from "./db";
 import { uid } from "./defaults";
+import { imageKnitting } from "./knitting";
 import { projectSchema } from "./project-schema";
+import { createDrawings, projectThumb } from "./thumbnail";
 import { forgetUnsaved, readUnsaved, withUnsaved } from "./unsaved";
 
 const UNREADABLE = "unreadable", LIBRARY = "library";
@@ -9,7 +11,11 @@ const UNREADABLE = "unreadable", LIBRARY = "library";
 const LEGACY = "current";
 const projectKey = (id: string) => `project:${id}`;
 
-export interface ProjectSummary { id: string; name: string; cols: number; rows: number; updated: number }
+export interface ProjectSummary {
+  id: string; name: string; cols: number; rows: number; updated: number;
+  // Missing in libraries saved by earlier versions.
+  percent?: number; started?: boolean; step?: string; thumb?: string;
+}
 
 /** What is saved, without the projects themselves: they carry their images and are heavy to read. */
 interface Library { active: string | null; items: ProjectSummary[] }
@@ -30,8 +36,21 @@ const without = (library: Library, id: string): Library => ({
   items: library.items.filter((item) => item.id !== id),
 });
 
+const drawings = createDrawings();
+
+function summarize(id: string, p: Project, previous?: ProjectSummary): ProjectSummary {
+  const thumb = drawings.of(id, [p.pattern, p.palette], () => projectThumb(p), previous?.thumb);
+  return {
+    id, name: p.name, cols: p.settings.cols, rows: p.settings.rows, updated: Date.now(),
+    started: !!p.pattern && p.progress.position > 0,
+    ...(p.pattern && { percent: imageKnitting(p).percent }),
+    ...(previous?.step !== undefined && { step: previous.step }),
+    ...(thumb && { thumb }),
+  };
+}
+
 function putProject(store: IDBObjectStore, library: Library, id: string, p: Project, activate: boolean): Library {
-  const summary = { id, name: p.name, cols: p.settings.cols, rows: p.settings.rows, updated: Date.now() };
+  const summary = summarize(id, p, library.items.find((item) => item.id === id));
   const next = {
     active: activate ? id : (library.active ?? id),
     items: [summary, ...library.items.filter((item) => item.id !== id)],
@@ -132,6 +151,14 @@ export function openProject(id: string): Promise<StoredWork> {
   return openStored((store, library, work) => readProject(store, library, id, work));
 }
 
+/** Notes where the work was left, without counting as a change. */
+export async function rememberStep(id: string, step: string) {
+  await readwrite((store) => readLibrary(store, (library) => {
+    const items = library.items.map((item) => (item.id === id ? { ...item, step } : item));
+    store.put({ ...library, items }, LIBRARY);
+  }));
+}
+
 /** Latest change first. */
 export async function listProjects(): Promise<ProjectSummary[]> {
   let items: ProjectSummary[] = [];
@@ -145,6 +172,7 @@ export async function deleteProject(id: string) {
     store.put(without(library, id), LIBRARY);
   }));
   forgetUnsaved(id);
+  drawings.forget(id);
 }
 
 export async function discardUnreadable() {
