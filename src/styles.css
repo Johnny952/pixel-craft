@@ -465,8 +465,10 @@
 
 /* Tejer: el dibujo llena su sitio; los botones y ⋯ se tocan con el dedo. */
 .knit-canvas { display:flex;flex-direction:column;height:100%; }
-.knit-canvas > .work-alert { margin:8px;padding:8px 12px;font-size:14px; }
-.knit-drawing { flex:1;min-height:0; }
+.knit-alerts { flex:0 1 auto;min-height:0;overflow-y:auto; }
+.knit-alerts > .work-alert { margin:8px;padding:8px 12px;font-size:14px; }
+.knit-alerts button { font-size:14px; }
+.knit-drawing { flex:1 1 0;min-height:130px; }
 .knit-drawing > .pattern-surface { height:100%; }
 .knit-empty { display:flex;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center; }
 .knit-empty h2 { font-size:24px; }
@@ -505,6 +507,7 @@
 @media(max-width:899px),(max-height:499px) {
   .view-tools button { width:44px;height:44px; }
   .view-tools { bottom:8px; }
+  .knit-alerts button { min-width:44px;min-height:44px; }
   .view-label { display:none; }
   .pattern-ruler { font-size:14px; }
   .pattern-ruler span { padding:2px; }

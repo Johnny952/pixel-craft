@@ -61,13 +61,25 @@ export function KnittingScreen({ source, ...frame }: { source: KnittingSource } 
       onBack={frame.onBack}
       controls={null}
       canvas={
-        <div className="knit-empty">
-          <h2>Tu tejido empieza con un patrón</h2>
-          <p className="text-muted-foreground">Compila tu composición antes de empezar.</p>
-          <Button onClick={frame.onDesign}>Diseñar</Button>
-        </div>
+        <KnitCanvas notice={frame.notice}>
+          <div className="knit-empty">
+            <h2>Tu tejido empieza con un patrón</h2>
+            <p className="text-muted-foreground">Compila tu composición antes de empezar.</p>
+            <Button onClick={frame.onDesign}>Diseñar</Button>
+          </div>
+        </KnitCanvas>
       }
     />
+  );
+}
+
+/** El dibujo y, encima, los avisos: si no caben, se desplazan ellos y el dibujo no desaparece. */
+function KnitCanvas({ notice, children }: { notice: ReactNode; children: ReactNode }) {
+  return (
+    <div className="knit-canvas">
+      <div className="knit-alerts">{notice}</div>
+      <div className="knit-drawing">{children}</div>
+    </div>
   );
 }
 
@@ -285,11 +297,7 @@ function ImageKnit({
   );
 }
 
-function FabricKnit({
-  fabric,
-  track,
-  ...frame
-}: { fabric: Fabric; track: FabricUpdater } & Frame) {
+function FabricKnit({ fabric, track, ...frame }: { fabric: Fabric; track: FabricUpdater } & Frame) {
   const { shape, foundation, stitchHeight, rounds, progress } = fabric;
   // El progreso no cambia la geometría: no hace falta volver a repartir puntos al avanzar.
   const { expanded, warnings } = useMemo(() => {
@@ -389,13 +397,7 @@ function FabricKnit({
       move={move}
       reset={() => goTo(0)}
       drawing={
-        <FabricCanvas
-          fabric={fabric}
-          expanded={expanded}
-          warnings={warnings}
-          step={step}
-          follow
-        />
+        <FabricCanvas fabric={fabric} expanded={expanded} warnings={warnings} step={step} follow />
       }
     />
   );
@@ -497,12 +499,7 @@ function Knit({
       onBack={onBack}
       progress={view.percent}
       {...(phone ? { onMore: () => openSheet(null) } : { aside: panel })}
-      canvas={
-        <div className="knit-canvas">
-          {notice}
-          <div className="knit-drawing">{drawing}</div>
-        </div>
-      }
+      canvas={<KnitCanvas notice={notice}>{drawing}</KnitCanvas>}
       controls={
         <>
           <InstructionBox

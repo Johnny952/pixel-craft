@@ -157,6 +157,43 @@ function FabricStudio() {
     }
   }
 
+  // Se ven en las dos pantallas: en el taller y al tejer.
+  const alerts = (
+    <>
+      {unreadable && (
+        <div className="work-alert" role="alert">
+          <p>
+            <strong>Un tejido guardado no se pudo leer.</strong> Lo apartamos para no
+            sobrescribirlo. Descarga una copia antes de descartarlo.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              void downloadUnreadableFabrics().catch(() =>
+                toast.error("No se pudo descargar la copia. Inténtalo de nuevo."),
+              )
+            }
+          >
+            Descargar copia
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => void discard()}>
+            Descartar
+          </Button>
+        </div>
+      )}
+      {saved === "blocked" && (
+        <div className="work-alert" role="alert">
+          <p>
+            <strong>Tus cambios no se están guardando.</strong> No pudimos abrir el almacenamiento
+            de este navegador. Exporta el tejido antes de cerrar y recarga la página para volver a
+            intentarlo.
+          </p>
+        </div>
+      )}
+    </>
+  );
+
   if (current && stage === 1)
     return (
       <KnittingScreen
@@ -166,6 +203,7 @@ function FabricStudio() {
         status={saved}
         onBack={() => void navigate({ to: "/" })}
         onDesign={() => go(0)}
+        notice={alerts}
       />
     );
 
@@ -294,38 +332,7 @@ function FabricStudio() {
             </div>
           </div>
 
-          {unreadable && (
-            <div className="work-alert" role="alert">
-              <p>
-                <strong>Un tejido guardado no se pudo leer.</strong> Lo apartamos para no
-                sobrescribirlo. Descarga una copia antes de descartarlo.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  void downloadUnreadableFabrics().catch(() =>
-                    toast.error("No se pudo descargar la copia. Inténtalo de nuevo."),
-                  )
-                }
-              >
-                Descargar copia
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => void discard()}>
-                Descartar
-              </Button>
-            </div>
-          )}
-          {saved === "blocked" && (
-            <div className="work-alert" role="alert">
-              <p>
-                <strong>Tus cambios no se están guardando.</strong> No pudimos abrir el
-                almacenamiento de este navegador. Exporta el tejido antes de cerrar y recarga la
-                página para volver a intentarlo.
-              </p>
-            </div>
-          )}
-
+          {alerts}
           {current && <p className="step-hint">{STAGES[stage]!.hint}</p>}
 
           <main className="studio-main" key={id}>

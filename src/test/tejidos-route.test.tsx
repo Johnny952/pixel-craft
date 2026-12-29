@@ -204,6 +204,40 @@ it("warns when the browser storage cannot be opened", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Tus cambios no se están guardando");
 });
 
+describe("storage alerts while knitting", () => {
+  const knitting = () => screen.findByRole("button", { name: /^Siguiente/ });
+
+  it("says that nothing is being saved", async () => {
+    db.fail.open = true;
+    const { router } = await open();
+    click("Crear tejido");
+    await nameField();
+    await act(() => router.navigate({ to: "/tejidos", search: { etapa: 1 } }));
+    await knitting();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Tus cambios no se están guardando. No pudimos abrir el almacenamiento de este navegador. Exporta el tejido antes de cerrar y recarga la página para volver a intentarlo.",
+    );
+  });
+
+  it("offers the unreadable fabric, to download or discard", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    db.seed("tejidos:unreadable", [{ roto: true }]);
+    const download = vi.spyOn(storage, "downloadUnreadableFabrics").mockResolvedValue();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await open("/tejidos?etapa=1");
+    await knitting();
+    expect(screen.getByRole("alert")).toHaveTextContent("Un tejido guardado no se pudo leer.");
+    click("Descargar copia");
+    expect(download).toHaveBeenCalled();
+    click("Descartar");
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    confirm.mockReturnValue(true);
+    click("Descartar");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(db.read("tejidos:unreadable")).toBeUndefined();
+  });
+});
+
 /** Los colores del tema, con un valor que dice de cuál vienen. */
 function stubTokens() {
   const real = window.getComputedStyle.bind(window);

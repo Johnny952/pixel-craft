@@ -1,4 +1,9 @@
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,9 +11,12 @@ import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
 import { defaultProject, NEW_PROJECT_NAME } from "@/lib/crochet/defaults";
 import { sampleDoily } from "@/lib/crochet/fabric/edit";
 import { fabricUnsaved, listFabrics, loadFabric, saveFabric } from "@/lib/crochet/fabric/storage";
+import * as storage from "@/lib/crochet/storage";
 import { listProjects, loadProject, saveProject } from "@/lib/crochet/storage";
+import type { Project } from "@/lib/crochet/types";
 import { Route } from "@/routes/index";
 import { Route as FabricsRoute } from "@/routes/tejidos";
+import knitSeed from "../../scripts/phone-seeds/knit-image.json";
 import { installFakeIndexedDB } from "./fake-indexeddb";
 
 vi.mock("@/components/crochet/Composer", () => ({ Composer: () => <p>Lienzo</p> }));
@@ -22,14 +30,28 @@ vi.mock("@/lib/crochet/render", async (original) => ({
 }));
 
 let db: ReturnType<typeof installFakeIndexedDB>;
-beforeEach(() => { db = installFakeIndexedDB(); localStorage.clear(); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+beforeEach(() => {
+  db = installFakeIndexedDB();
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 async function openApp(url = "/") {
   const root = createRootRoute();
   const index = Route.update({ id: "/", path: "/", getParentRoute: () => root } as never);
-  const fabrics = FabricsRoute.update({ id: "/tejidos", path: "/tejidos", getParentRoute: () => root } as never);
-  const router = createRouter({ routeTree: root.addChildren([index as never, fabrics as never]), history: createMemoryHistory({ initialEntries: [url] }) });
+  const fabrics = FabricsRoute.update({
+    id: "/tejidos",
+    path: "/tejidos",
+    getParentRoute: () => root,
+  } as never);
+  const router = createRouter({
+    routeTree: root.addChildren([index as never, fabrics as never]),
+    history: createMemoryHistory({ initialEntries: [url] }),
+  });
   const view = render(<RouterProvider router={router as never} />);
   await screen.findByText("Mis proyectos");
   await waitFor(() => expect(screen.queryByText("Abriendo tu taller…")).toBeNull());
@@ -144,10 +166,62 @@ describe("project page", () => {
   });
 });
 
+describe("storage alerts while knitting", () => {
+  const knitting = () => screen.findByRole("button", { name: /^Siguiente/ });
+  const patterned = () => structuredClone(knitSeed) as unknown as Project;
+  beforeEach(() => {
+    stubCanvas();
+  });
+
+  it("says that nothing is being saved", async () => {
+    db.fail.open = true;
+    const { container, router } = await openApp();
+    const text = JSON.stringify(patterned());
+    const file = new File([text], "muestra.json");
+    if (!file.text) file.text = async () => text;
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    await screen.findByLabelText("Nombre del proyecto");
+    await act(() => router.navigate({ to: "/", search: { phase: 2 } }));
+    await knitting();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Tus cambios no se están guardando. No pudimos abrir el almacenamiento de este navegador. Exporta el proyecto antes de cerrar y recarga la página para volver a intentarlo.",
+    );
+  });
+
+  it("offers the unreadable project, to download or discard", async () => {
+    await saveProject("a", patterned());
+    db.seed("unreadable", [{ broken: true }]);
+    const download = vi.spyOn(storage, "downloadUnreadable").mockImplementation(() => {});
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await openApp("/?phase=2");
+    await knitting();
+    expect(screen.getByRole("alert")).toHaveTextContent("Un proyecto guardado no se pudo leer.");
+    fireEvent.click(screen.getByRole("button", { name: "Descargar copia" }));
+    expect(download).toHaveBeenCalledWith([{ broken: true }]);
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(db.read("unreadable")).toEqual([{ broken: true }]);
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(db.read("unreadable")).toBeUndefined();
+  });
+
+  it("warns also when there is no pattern to knit", async () => {
+    await saveProject("a", { ...stored(), pattern: null });
+    db.seed("unreadable", [{ broken: true }]);
+    await openApp("/?phase=2");
+    await screen.findByText("Tu tejido empieza con un patrón");
+    expect(screen.getByRole("alert")).toHaveTextContent("no se pudo leer");
+  });
+});
+
 describe("first visit", () => {
   const choice = () => screen.queryByRole("heading", { name: "¿Con qué quieres empezar?" });
   const photo = (file: string, content = "ok") => new File([content], file, { type: "image/png" });
-  const pick = (files: File[]) => fireEvent.change(document.querySelector('input[type="file"][accept*="image/png"]')!, { target: { files } });
+  const pick = (files: File[]) =>
+    fireEvent.change(document.querySelector('input[type="file"][accept*="image/png"]')!, {
+      target: { files },
+    });
   const layers = async () => (await loadProject()).project?.layers.map((l) => l.name);
 
   it("asks what to start with and stores nothing until then", async () => {
@@ -183,11 +257,15 @@ describe("first visit", () => {
     pick([photo("gato.png"), photo("perro.png")]);
     expect(await screen.findByText("Lienzo")).toBeTruthy();
     expect(name().value).toBe(NEW_PROJECT_NAME);
-    await waitFor(async () => expect(await layers()).toEqual(["gato.png", "perro.png"]), { timeout: 2000 });
+    await waitFor(async () => expect(await layers()).toEqual(["gato.png", "perro.png"]), {
+      timeout: 2000,
+    });
   });
   it("accepts a dropped photo", async () => {
     await openApp();
-    fireEvent.drop(screen.getByText(/arrástrala aquí/), { dataTransfer: { files: [photo("gato.png")] } });
+    fireEvent.drop(screen.getByText(/arrástrala aquí/), {
+      dataTransfer: { files: [photo("gato.png")] },
+    });
     await waitFor(() => expect(name().value).toBe(NEW_PROJECT_NAME));
   });
   it("keeps asking when the photo cannot be read", async () => {
@@ -196,7 +274,9 @@ describe("first visit", () => {
     pick([photo("rota.png", "broken")]);
     await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining("rota.png")));
     expect(choice()).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Subir mi foto" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Subir mi foto" })).toBeEnabled(),
+    );
   });
   it("keeps asking when the example cannot be stored", async () => {
     const error = vi.spyOn(toast, "error").mockReturnValue(1);
@@ -215,11 +295,15 @@ describe("first visit", () => {
 });
 
 describe("the way to the fabrics", () => {
-  beforeEach(() => { stubCanvas(); });
+  beforeEach(() => {
+    stubCanvas();
+  });
   const doily = (name = "Mantel") => ({ ...sampleDoily(), name });
   const choose = (container: HTMLElement, text: string) => {
     const file = Object.assign(new File([text], "x.json"), { text: async () => text });
-    fireEvent.change(container.querySelector('input[accept*="json"]')!, { target: { files: [file] } });
+    fireEvent.change(container.querySelector('input[accept*="json"]')!, {
+      target: { files: [file] },
+    });
   };
   const offer = () => screen.findByRole("dialog", { name: "Este archivo es un tejido." });
   const accept = () => fireEvent.click(screen.getByRole("button", { name: "Abrir en Tejidos" }));
@@ -315,8 +399,20 @@ describe("the way to the fabrics", () => {
     expect(await names()).toEqual([]);
   });
   it.each([
-    ["the open project", () => { db.fail.commit = true; }, "Bufanda"],
-    ["the fabric", () => { db.fail.commit = true; }, "Mi manta"],
+    [
+      "the open project",
+      () => {
+        db.fail.commit = true;
+      },
+      "Bufanda",
+    ],
+    [
+      "the fabric",
+      () => {
+        db.fail.commit = true;
+      },
+      "Mi manta",
+    ],
   ])("stays and says so when it cannot save %s", async (_, fail, typed) => {
     await saveProject("a", stored());
     const { container, router } = await openApp();
@@ -337,7 +433,10 @@ describe("the way to the fabrics", () => {
     expect(await fabricName()).toHaveValue("Mantel");
     expect(await names()).toEqual([typed]);
   });
-  it.each([["damaged", "{"], ["unknown", '{"kind":"otra cosa"}']])("rejects a %s file without offering anything", async (_, text) => {
+  it.each([
+    ["damaged", "{"],
+    ["unknown", '{"kind":"otra cosa"}'],
+  ])("rejects a %s file without offering anything", async (_, text) => {
     await saveProject("a", stored());
     const { container } = await openApp();
     const error = vi.spyOn(toast, "error");
