@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyCompilation } from "@/lib/crochet/compilation-result";
 import { defaultProject } from "@/lib/crochet/defaults";
+import { physicalDimensions } from "@/lib/crochet/stitches";
 import type { Project } from "@/lib/crochet/types";
 import { sizeLabel, settingsSize } from "@/lib/crochet/yarn";
 import { stubCanvas } from "../fabric/canvas-stubs";
@@ -26,6 +28,21 @@ const type = (label: string, value: string) => {
   fireEvent.blur(input);
 };
 const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+
+const layer = { id: "l", name: "x", src: "data:image/png;base64,AA==", naturalW: 1, naturalH: 1, x: 0, y: 0, scale: 1, rotation: 0,
+  flipX: false, flipY: false, opacity: 1, crop: { x: 0, y: 0, w: 1, h: 1 }, visible: true };
+/** A project whose pattern matches its photo and settings. */
+function made(): Project {
+  const settings = { ...defaultProject().settings, cols: 10, rows: 10 };
+  const { cols, rows } = physicalDimensions(settings);
+  const unmade: Project = { ...defaultProject(), settings, pattern: null, layers: [layer] };
+  return applyCompilation(unmade, { cells: new Array<number>(cols * rows).fill(0), palette: [[255, 255, 255]] }, cols, rows);
+}
+const AUTO = /se actualiza al entrar en Colores/;
+const ASK = /se queda como está hasta que pulses «Actualizar» en Colores/;
+const NO_PHOTO = /Sin foto, el patrón no se puede recalcular/;
+/** Which of the three messages are under the drawing. */
+const messages = () => [AUTO, ASK, NO_PHOTO].filter((m) => screen.queryByText(m));
 
 describe("SizeStep", () => {
   it("Tamaño muestra la medida final y no pasa de 10.000 puntos", () => {
@@ -58,5 +75,29 @@ describe("SizeStep", () => {
     fireEvent.click(screen.getByRole("button", { name: "Restablecer lectura" }));
     fireEvent.click(screen.getByRole("button", { name: "Restablecer esquina" }));
     expect(current.settings).toMatchObject({ reading: "zigzag", start: "br" });
+  });
+  it("sin retoques avisa de que el dibujo se actualiza al entrar en Colores", () => {
+    render(<Harness initial={made()} />);
+    expect(messages()).toEqual([]);
+    type("Columnas (puntos)", "12");
+    expect(messages()).toEqual([AUTO]);
+  });
+  it("con trabajo propio avisa de que el dibujo se queda hasta pulsar Actualizar", () => {
+    const project = made();
+    render(<Harness initial={{ ...project, pattern: { ...project.pattern!, edited: true } }} />);
+    expect(messages()).toEqual([]);
+    type("Columnas (puntos)", "12");
+    expect(messages()).toEqual([ASK]);
+  });
+  it("con patrón y sin foto visible explica que no se puede recalcular", () => {
+    render(<Harness initial={{ ...made(), layers: [{ ...layer, visible: false }] }} />);
+    expect(messages()).toEqual([NO_PHOTO]);
+    type("Columnas (puntos)", "12");
+    expect(messages()).toEqual([NO_PHOTO]);
+  });
+  it("sin patrón todavía no muestra ningún aviso", () => {
+    render(<Harness initial={{ ...base(), layers: [layer] }} />);
+    type("Columnas (puntos)", "12");
+    expect(messages()).toEqual([]);
   });
 });

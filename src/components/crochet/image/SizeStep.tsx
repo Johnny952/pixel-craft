@@ -47,7 +47,16 @@ export function SizeStep({
   const sample = sampleOf(settings);
   const preset = STITCHES.find((s) => s.id === settings.stitch)!;
   const hasPhoto = layers.some((l) => l.visible);
-  const stale = pattern && recalculation(project).state !== "current";
+  const state = pattern && recalculation(project).state;
+  const status = !pattern
+    ? null
+    : !hasPhoto
+      ? "Sin foto, el patrón no se puede recalcular: se queda como está."
+      : state === "auto"
+        ? "El dibujo se actualiza al entrar en Colores."
+        : state === "ask"
+          ? "Hay trabajo tuyo que proteger: el dibujo se queda como está hasta que pulses «Actualizar» en Colores."
+          : null;
 
   const sizePane = (
     <>
@@ -170,13 +179,7 @@ export function SizeStep({
     <div className={phone ? "photo-step" : "photo-step photo-wide"}>
       <div className="step-drawing">
         <Drawing project={project} />
-        {stale && (
-          <p className="step-note px-3">
-            {hasPhoto
-              ? "El dibujo se actualiza al entrar en Colores."
-              : "Sin foto, el patrón no se puede recalcular: se queda como está."}
-          </p>
-        )}
+        {status && <p className="step-note px-3">{status}</p>}
       </div>
       <StepTabs tabs={TABS} tab={tab} onTab={setTab}>
         {tab === "size" ? sizePane : tab === "stitch" ? stitchPane : readingPane}

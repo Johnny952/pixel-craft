@@ -1189,6 +1189,7 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
   text-align: center;
 }
 .pattern-stage {
+  container-type: size;
   position: relative;
   display: flex;
   flex: 1;
@@ -1209,6 +1210,15 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
 }
 .pattern-stage .view-label {
   display: none;
+}
+/* En un dibujo bajo la columna de botones no cabe: se tumba. */
+@container (max-height: 169px) {
+  .pattern-stage .view-tools {
+    flex-direction: row;
+    right: 4px;
+    gap: 0;
+    padding: 2px;
+  }
 }
 .pattern-stage > [role="alert"] {
   margin: 4px 8px;
