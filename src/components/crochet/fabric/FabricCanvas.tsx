@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { PointerEvent } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
-import { Minus, Plus, Scan } from "lucide-react";
+import { LocateFixed, Minus, Plus, Scan } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ExpandedRound } from "@/lib/crochet/fabric/expand";
 import { finishedSize, layoutFabric, stitchAt } from "@/lib/crochet/fabric/layout";
 import { roundAtoms, type Step } from "@/lib/crochet/fabric/steps";
 import type { Fabric } from "@/lib/crochet/fabric/types";
 import type { Warning } from "@/lib/crochet/fabric/warnings";
+import { useFollowZoom, type Box } from "../useFollow";
 import { canvasScale, paintFabric, paintMarks } from "./paint";
 
 export type Selection = { round: number; position: number };
@@ -50,6 +51,7 @@ export function FabricCanvas({
   selection = null,
   onSelect,
   step,
+  follow = false,
 }: {
   fabric: Fabric;
   expanded: ExpandedRound[];
@@ -58,6 +60,8 @@ export function FabricCanvas({
   onSelect?: (s: Selection | null) => void;
   /** `null`: terminado. `undefined`: no se está tejiendo. */
   step?: Step | null;
+  /** El dibujo se mueve para tener a la vista los puntos de `step`. */
+  follow?: boolean;
 }) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const baseRef = useRef<HTMLCanvasElement>(null);
@@ -100,6 +104,39 @@ export function FabricCanvas({
   );
   const cssHeight = (cssWidth * layout.height) / layout.width;
   const scale = canvasScale(layout, cssWidth, window.devicePixelRatio || 1, detail);
+
+  // La caja de los puntos del paso, en px del contenido sin zoom.
+  let target: Box | null = null;
+  if (follow && step) {
+    const wanted = new Set(step.positions);
+    const unit = cssWidth / layout.width;
+    const points = layout.boxes
+      .filter((b) => b.round === step.round && wanted.has(b.position))
+      .flatMap((b) =>
+        [b.foot, b.head].flatMap(([x, y]) => [
+          [x - b.width / 2, y - b.width / 2] as const,
+          [x + b.width / 2, y + b.width / 2] as const,
+        ]),
+      );
+    if (points.length) {
+      const xs = points.map(([x]) => x);
+      const ys = points.map(([, y]) => y);
+      const [left, top] = [Math.min(...xs), Math.min(...ys)];
+      target = {
+        x: (surface.width - cssWidth) / 2 + left * unit,
+        y: MARGIN + (surface.height - MARGIN - TOOLS - cssHeight) / 2 + top * unit,
+        width: (Math.max(...xs) - left) * unit,
+        height: (Math.max(...ys) - top) * unit,
+      };
+    }
+  }
+  const camera = useFollowZoom({
+    enabled: follow,
+    target,
+    stepKey: step ? `${step.round}:${step.from}` : "",
+    surfaceRef,
+    minScale: 1,
+  });
 
   useEffect(() => {
     const { fabric, warnings, layout } = design;
@@ -172,7 +209,7 @@ export function FabricCanvas({
         initialScale={1}
         minScale={1}
         maxScale={MAX_ZOOM}
-        centerOnInit
+        {...camera.wrapper}
         wheel={{ step: 0.07 }}
         doubleClick={{ disabled: true }}
         // Sin inercia: el dibujo se queda donde lo deja el dedo.
@@ -205,12 +242,27 @@ export function FabricCanvas({
                 size="icon"
                 title="Ver todo"
                 aria-label="Ver todo"
-                onClick={() => resetTransform()}
+                onClick={() => {
+                  camera.moved();
+                  resetTransform();
+                }}
               >
                 <Scan />
               </Button>
               <span className="view-label">{size}</span>
             </div>
+            {camera.lost && (
+              <Button
+                variant="secondary"
+                size="icon"
+                className="absolute right-2 top-2 z-[5] size-11"
+                title="Centrar"
+                aria-label="Centrar"
+                onClick={camera.center}
+              >
+                <LocateFixed />
+              </Button>
+            )}
             <TransformComponent wrapperClass="pattern-transform">
               {/* Tan grande como la superficie: así el tejido queda centrado aunque cambie. */}
               <div
