@@ -46,14 +46,17 @@ export function SizeStep({
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     change((s) => ({ ...s, [key]: value }));
   // Al teclear «120» pasan «1» y «12»: las capas se acomodan desde como estaban al entrar al campo.
-  const typing = useRef<Layer[] | null>(null);
-  /** Lo que cambia el tamaño de la cuadrícula no puede dejar ninguna capa fuera. */
+  const typing = useRef<{ layers: Layer[]; settings: Settings } | null>(null);
+  /** Si cambia el tamaño de la cuadrícula, ninguna capa puede quedar fuera; si no, no se mueven. */
   const reshape = (next: (p: Project) => Settings) => {
-    const from = typing.current;
+    const focused = typing.current;
     update((p) => {
+      const from = focused ?? p;
       const settings = next(p);
+      const before = worldSize(from.settings);
       const world = worldSize(settings);
-      const placed = (from ?? p.layers).map((l) => keepLayerInside(l, world));
+      const same = world.width === before.width && world.height === before.height;
+      const placed = same ? from.layers : from.layers.map((l) => keepLayerInside(l, world));
       return { ...p, settings, layers: placed };
     });
   };
@@ -62,7 +65,7 @@ export function SizeStep({
   const gauge = (value: Partial<Pick<Settings, "gaugeStitches" | "gaugeRows">>) =>
     reshape((p) => ({ ...p.settings, ...value }));
   const whileTyping = {
-    onFocus: () => void (typing.current = layers),
+    onFocus: () => void (typing.current = { layers, settings }),
     onBlur: () => void (typing.current = null),
   };
 

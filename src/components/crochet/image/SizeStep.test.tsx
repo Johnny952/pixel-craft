@@ -373,3 +373,59 @@ describe("SizeStep: las capas al cambiar la cuadrícula", () => {
     expect(current.layers).toEqual(reshaped(from));
   });
 });
+
+describe("SizeStep: la cuadrícula del mismo tamaño no mueve las capas", () => {
+  /** Una capa guardada fuera de la cuadrícula. */
+  const outside = (over: Partial<Project["settings"]> = {}): Project => {
+    const project = base();
+    return {
+      ...project,
+      settings: { ...project.settings, ...over },
+      layers: [{ ...layer, naturalW: 40, naturalH: 40, x: -40, y: -30 }],
+    };
+  };
+
+  it("pasar de C2C a filet", () => {
+    const from = outside({ stitch: "c2c" });
+    render(<Harness initial={from} />);
+    chooseStitch("filet");
+    expect(current.settings.stitch).toBe("filet");
+    expect(current.layers).toEqual(from.layers);
+  });
+
+  it.each([
+    ["Tamaño", "Restablecer columnas", {}],
+    ["Tamaño", "Restablecer filas", {}],
+    ["Puntada", "Restablecer tipo de puntada", {}],
+    ["Puntada", "Restablecer muestra", { stitch: "custom" }],
+  ] as const)("%s: «%s» sin nada que cambiar", (name, button, over) => {
+    const from = outside(over);
+    render(<Harness initial={from} />);
+    tab(name);
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    expect(current.layers).toEqual(from.layers);
+  });
+
+  it.each([
+    ["Tamaño", "Columnas (puntos)", "cols", "12", {}],
+    ["Tamaño", "Filas", "rows", "12", {}],
+    ["Puntada", "Puntos en 10 cm", "gaugeStitches", "4", { stitch: "custom" }],
+    ["Puntada", "Filas en 10 cm", "gaugeRows", "4", { stitch: "custom" }],
+  ] as const)(
+    "%s, %s: teclear otro número y volver al inicial",
+    (name, label, key, other, over) => {
+      const from = outside(over);
+      render(<Harness initial={from} />);
+      tab(name);
+      const input = screen.getByLabelText(label);
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: other } });
+      expect(current.settings[key]).toBe(Number(other));
+      expect(current.layers).not.toEqual(from.layers);
+      fireEvent.change(input, { target: { value: String(from.settings[key]) } });
+      fireEvent.blur(input);
+      expect(current.settings[key]).toBe(from.settings[key]);
+      expect(current.layers).toEqual(from.layers);
+    },
+  );
+});
