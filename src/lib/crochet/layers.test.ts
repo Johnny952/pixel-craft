@@ -2,6 +2,8 @@ import { describe,it,expect } from 'vitest';
 import { defaultProject } from './defaults';
 import { addImage, keepLayerInside, layerProblem } from './layers';
 import { projectSchema } from './project-schema';
+import { adoptPattern } from './recalculation';
+import { oldProject } from '@/test/old-project';
 import type { Layer, Project } from './types';
 
 const layer=(p:Partial<Layer>={}):Layer=>({id:'a',name:'foto.png',src:'data:image/png;base64,AA==',naturalW:10,naturalH:10,x:0,y:0,scale:1,rotation:0,flipX:false,flipY:false,opacity:1,visible:true,crop:{x:0,y:0,w:1,h:1},...p});
@@ -35,6 +37,12 @@ describe('addImage',()=>{
     expect(projectSchema.safeParse(after).success).toBe(true);
   });
   it('recognises the demo after it was saved and loaded',()=>expectSwapped(addImage(projectSchema.parse(JSON.parse(JSON.stringify(demo()))) as Project,photo)));
+  it('recognises the demo saved before patterns had marks, also once adopted',()=>{
+    expectSwapped(addImage(oldProject(),photo));
+    const adopted=adoptPattern(oldProject());
+    expect(adopted.pattern?.paletteEdited).toBe(true);
+    expectSwapped(addImage(adopted,photo));
+  });
   it('replaces the demo after it was only recompiled',()=>expectSwapped(addImage(demo({pattern:{cols:2,rows:1,cells:[0,1]}}),photo)));
   it('does not carry the time spent on the demo to the new project',()=>{
     const after=addImage(demo({workedSeconds:90}),photo);

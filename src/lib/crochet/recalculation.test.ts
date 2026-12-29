@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { oldProject } from '@/test/old-project';
 import { applyCompilation } from './compilation-result';
 import { defaultProject, emptyProject } from './defaults';
 import { adoptPattern, changedText, inputMarks, recalculation } from './recalculation';
@@ -21,7 +22,7 @@ describe('old projects', () => {
     expect(recalculation(withColors(old))).toEqual({ state: 'ask', changed: ['colors'] });
   });
   it('un proyecto viejo cuya medida ya no coincide pregunta', () => {
-    const p = defaultProject(); // has madeFor
+    const p = oldProject(); // has madeFor
     const resized = adoptPattern({ ...p, settings: { ...p.settings, cols: 70 } });
     expect(recalculation(resized)).toEqual({ state: 'ask', changed: ['size'] });
     const other = adoptPattern({ ...p, settings: { ...p.settings, stitch: 'dc' } });
@@ -48,6 +49,7 @@ describe('old projects', () => {
   });
   it('leaves alone a project without a pattern or with its marks', () => {
     const empty = emptyProject(), done = compiled();
+    expect(empty.pattern).toBeNull();
     expect(adoptPattern(empty)).toBe(empty);
     expect(adoptPattern(done)).toBe(done);
     expect(done.pattern?.paletteEdited).toBeUndefined();
@@ -55,6 +57,15 @@ describe('old projects', () => {
 });
 
 describe('recalculation', () => {
+  it('the example is born with its marks, not retouched', () => {
+    const p = defaultProject();
+    expect(p.pattern?.madeWith).toEqual(inputMarks(p));
+    expect(p.pattern?.paletteEdited).toBeUndefined();
+    expect(adoptPattern(p)).toBe(p);
+    expect(recalculation(p)).toEqual({ state: 'current', changed: [] });
+    expect(recalculation(withColors(p))).toEqual({ state: 'auto', changed: ['colors'] });
+    expect(recalculation(layer(p, { x: p.layers[0]!.x + 1 }))).toEqual({ state: 'auto', changed: ['photo'] });
+  });
   it('applyCompilation notes the inputs and clears paletteEdited', () => {
     const p = withColors(adoptPattern(fromVersionOne()));
     const done = compiled(p);

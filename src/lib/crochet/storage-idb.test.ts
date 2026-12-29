@@ -1,7 +1,6 @@
 import { beforeEach,describe,expect,it,vi } from 'vitest';
 import { installFakeIndexedDB } from '@/test/fake-indexeddb';
 import { defaultProject } from './defaults';
-import { adoptPattern } from './recalculation';
 import { deleteProject,discardUnreadable,listProjects,loadProject,openProject,saveProject } from './storage';
 
 let db: ReturnType<typeof installFakeIndexedDB>;
@@ -12,7 +11,7 @@ const names=async()=>(await listProjects()).map(p=>p.name);
 
 describe('browser storage',()=>{
   it('loads back what was saved',async()=>{
-    const p=adoptPattern({...defaultProject(),name:'Manta'});await saveProject('a',p);
+    const p={...defaultProject(),name:'Manta'};await saveProject('a',p);
     expect(await loadProject()).toEqual({id:'a',project:p,unreadable:[]});
   });
   it('is empty on the first visit',async()=>expect(await loadProject()).toEqual({id:null,project:null,unreadable:[]}));

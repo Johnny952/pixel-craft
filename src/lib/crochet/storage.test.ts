@@ -1,5 +1,6 @@
 import { beforeEach,describe,expect,it,vi } from 'vitest';
 import { installFakeIndexedDB } from '@/test/fake-indexeddb';
+import { oldProject } from '@/test/old-project';
 import { defaultProject,emptyProject } from './defaults';
 import { projectSchema } from './project-schema';
 import { recalculation } from './recalculation';
@@ -179,7 +180,7 @@ describe('patterns saved before noting their inputs',()=>{
 
   it('loadProject y openProject devuelven el proyecto ya adoptado, sin cambiar updated',async()=>{
     const now=vi.spyOn(Date,'now').mockReturnValue(1000);
-    await saveProject('a',defaultProject(),true);
+    await saveProject('a',oldProject(),true);
     now.mockReturnValue(9000);
     expect((await loadProject()).project).toMatchObject(marked);
     expect((await openProject('a')).project).toMatchObject(marked);
@@ -187,11 +188,19 @@ describe('patterns saved before noting their inputs',()=>{
     now.mockRestore();
   });
   it('the single project of an earlier version is adopted too',async()=>{
-    db.seed('current',defaultProject());
+    db.seed('current',oldProject());
     expect((await loadProject()).project).toMatchObject(marked);
   });
-  it('a change left unsaved still counts as a change',async()=>{
+  it('the example saved and reopened is not retouched, and a change in it is not lost',async()=>{
     const p=defaultProject();
+    await saveProject('a',p,true);
+    const opened=(await openProject('a')).project!;
+    expect(opened.pattern?.paletteEdited).toBeUndefined();
+    await saveProject('a',{...opened,compile:{...opened.compile,colors:9}});
+    expect(recalculation((await loadProject()).project!)).toEqual({state:'auto',changed:['colors']});
+  });
+  it('a change left unsaved still counts as a change',async()=>{
+    const p=oldProject();
     await saveProject('a',p,true);
     keepUnsaved('a',p,{...p,compile:{...p.compile,colors:9}});
     const opened=(await openProject('a')).project!;

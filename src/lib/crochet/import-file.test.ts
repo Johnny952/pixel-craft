@@ -4,7 +4,7 @@ import { defaultProject } from "./defaults";
 import { circle } from "./fabric/fixtures";
 import { saveFabric } from "./fabric/storage";
 import { readImport } from "./import-file";
-import { adoptPattern } from "./recalculation";
+import { oldProject } from "@/test/old-project";
 import { saveProject } from "./storage";
 
 let db: ReturnType<typeof installFakeIndexedDB>;
@@ -29,13 +29,10 @@ describe("imported files", () => {
   it("are told apart as fabrics or grid projects", async () => {
     expect(await readImport(file(fabric()))).toEqual({ kind: "fabric", fabric: fabric() });
     const project = defaultProject();
-    expect(await readImport(file(project))).toEqual({
-      kind: "project",
-      project: adoptPattern(project),
-    });
+    expect(await readImport(file(project))).toEqual({ kind: "project", project });
   });
   it("come with their pattern already adopted", async () => {
-    const found = await readImport(file(defaultProject()));
+    const found = await readImport(file(oldProject()));
     expect(found).toMatchObject({ project: { pattern: { paletteEdited: true } } });
     expect(found).toHaveProperty("project.pattern.madeWith.photo");
   });
