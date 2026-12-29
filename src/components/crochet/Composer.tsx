@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { Layer, Settings } from "@/lib/crochet/types";
 import { worldSize } from "@/lib/crochet/stitches";
 import { drawLayer, hitLayer, layerSize, loadImage } from "@/lib/crochet/render";
+import { keepLayerInside } from "@/lib/crochet/layers";
 import { PHOTO_TYPES, readPhotos } from "./read-photos";
 import { Section, SliderRow } from "./ui";
 
@@ -108,7 +109,7 @@ export function Composer({ settings, layers, background, onLayers, onAddImage }:
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current; if (!d) return;
     if (d.kind === "pan") setView((v) => ({ ...v, ox: d.ox + e.clientX - d.sx, oy: d.oy + e.clientY - d.sy }));
-    else { const p = toWorld(e); onLayers((ls) => ls.map((l) => (l.id === d.id ? { ...l, x: (d.lx ?? 0) + p.x - d.sx, y: (d.ly ?? 0) + p.y - d.sy } : l))); }
+    else { const p = toWorld(e); onLayers((ls) => ls.map((l) => (l.id === d.id ? keepLayerInside({ ...l, x: (d.lx ?? 0) + p.x - d.sx, y: (d.ly ?? 0) + p.y - d.sy }, world) : l))); }
   };
 
   const addFiles = async (files: FileList | null) => {
@@ -116,7 +117,7 @@ export function Composer({ settings, layers, background, onLayers, onAddImage }:
     await readPhotos(Array.from(files), settings, layers.length, (layer) => { onAddImage(layer); setSelected(layer.id); });
   };
 
-  const patch = (p: Partial<Layer>) => sel && onLayers((ls) => ls.map((l) => (l.id === sel.id ? { ...l, ...p } : l)));
+  const patch = (p: Partial<Layer>) => sel && onLayers((ls) => ls.map((l) => (l.id === sel.id ? keepLayerInside({ ...l, ...p }, world) : l)));
   const move = (dir: 1 | -1) => sel && onLayers((ls) => {
     const i = ls.findIndex((l) => l.id === sel.id), j = i + dir;
     if (j < 0 || j >= ls.length) return ls;

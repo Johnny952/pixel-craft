@@ -1,6 +1,6 @@
 import { describe,it,expect } from 'vitest';
 import { defaultProject } from './defaults';
-import { addImage, layerProblem } from './layers';
+import { addImage, keepLayerInside, layerProblem } from './layers';
 import { projectSchema } from './project-schema';
 import type { Layer, Project } from './types';
 
@@ -57,5 +57,25 @@ describe('addImage',()=>{
   it('does not go over the layer limit',()=>{
     const full=demo({layers:Array.from({length:100},(_,i)=>layer({id:`l${i}`}))});
     expect(addImage(full,photo)).toBe(full);
+  });
+});
+
+describe('keepLayerInside',()=>{
+  const world={width:100,height:60};
+  const at=(p:Partial<Layer>)=>{const {x,y}=keepLayerInside(layer(p),world);return [x,y].map(n=>Math.round(n*1000)/1000);};
+  it('leaves an image that is already inside where it is',()=>{const l=layer({x:20,y:30});expect(keepLayerInside(l,world)).toEqual(l);});
+  it('stops a smaller image at each edge of the grid',()=>{
+    expect(at({x:-500,y:-500})).toEqual([5,5]);
+    expect(at({x:500,y:500})).toEqual([95,55]);
+  });
+  it('never uncovers the grid with a larger image',()=>{
+    expect(at({scale:20,x:-500,y:-500})).toEqual([0,-40]);
+    expect(at({scale:20,x:500,y:500})).toEqual([100,100]);
+  });
+  it('treats each axis on its own',()=>expect(at({naturalW:200,x:500,y:500})).toEqual([100,55]));
+  it('measures the cropped image',()=>expect(at({crop:{x:0,y:0,w:.5,h:1},x:-9,y:-9})).toEqual([2.5,5]));
+  it('measures the rotated image',()=>{
+    expect(at({naturalW:40,rotation:90,x:-9,y:-9})).toEqual([5,20]);
+    expect(at({rotation:45,x:-9,y:-9})).toEqual([7.071,7.071]);
   });
 });

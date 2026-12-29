@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultProject } from "@/lib/crochet/defaults";
 import { MAX_LAYERS } from "@/lib/crochet/project-schema";
 import { addImage } from "@/lib/crochet/layers";
+import { layerSize } from "@/lib/crochet/render";
+import { worldSize } from "@/lib/crochet/stitches";
 import type { Layer, Project } from "@/lib/crochet/types";
 import { Composer } from "./Composer";
 
@@ -74,5 +76,41 @@ describe("Composer image upload", () => {
     upload(container, [file("rota.png", "image/png", "broken")]);
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(project).toEqual(defaultProject());
+  });
+});
+
+describe("Composer keeps images on the grid", () => {
+  const photo = (p: Partial<Layer> = {}): Layer => ({ ...existing(1)[0]!, naturalW: 10, naturalH: 10, ...p });
+  const inside = () => {
+    const { width, height } = worldSize(project.settings);
+    const { w, h } = layerSize(current[0]!);
+    const { x, y } = current[0]!;
+    expect(x).toBeGreaterThanOrEqual(w / 2 - 1e-6); expect(x).toBeLessThanOrEqual(width - w / 2 + 1e-6);
+    expect(y).toBeGreaterThanOrEqual(h / 2 - 1e-6); expect(y).toBeLessThanOrEqual(height - h / 2 + 1e-6);
+  };
+
+  it("stops a dragged image at the edge", () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+    Object.assign(Element.prototype, { setPointerCapture() {} });
+    const world = worldSize(defaultProject().settings);
+    const { container } = render(<Harness initial={[photo({ x: world.width / 2, y: world.height / 2 })]} />);
+    const area = container.querySelector(".touch-none")!;
+    const send = (type: string, x: number, y: number) => fireEvent(area, new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y }));
+    send("pointerdown", 200, 200); // the view starts centred on the grid
+    send("pointermove", 5000, 5000);
+    expect(current[0]!.x).toBeGreaterThan(world.width / 2);
+    inside();
+    send("pointermove", -5000, -5000);
+    expect(current[0]!.x).toBeLessThan(world.width / 2);
+    inside();
+  });
+
+  it("brings an image back when turning it would leave it outside", () => {
+    const { container } = render(<Harness initial={[photo({ naturalW: 40, x: 20, y: 5 })]} />);
+    fireEvent.click(container.querySelector("li button")!);
+    fireEvent.click(container.querySelector('[aria-label="Rotar 90°"]')!);
+    expect(Math.abs(current[0]!.rotation)).toBe(90);
+    expect(current[0]!.y).toBeCloseTo(20);
   });
 });

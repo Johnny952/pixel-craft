@@ -1,6 +1,7 @@
 import { defaultProject, NEW_PROJECT_NAME } from './defaults';
 import { DEMO_LAYER_ID, DEMO_PALETTE, demoLayer } from './demo';
 import { layerSchema, MAX_LAYERS } from './project-schema';
+import { layerSize } from './render';
 import type { Layer, PaletteColor, Project } from './types';
 
 /** Why this layer cannot be added (null if it can): a layer the schema rejects would make the saved project unreadable. */
@@ -31,4 +32,14 @@ function isUntouchedDemo(p: Project): boolean {
 export function addImage(project: Project, layer: Layer): Project {
   if(isUntouchedDemo(project))return {...project,name:project.name===DEMO_NAME?NEW_PROJECT_NAME:project.name,layers:[layer],palette:[],pattern:null,workedSeconds:undefined};
   return project.layers.length>=MAX_LAYERS?project:{...project,layers:[...project.layers,layer]};
+}
+
+/** Same layer, moved just enough: one smaller than the grid stays whole inside it, a larger one never uncovers it. */
+export function keepLayerInside(layer: Layer, world: { width: number; height: number }): Layer {
+  const {w,h}=layerSize(layer),angle=layer.rotation*Math.PI/180,cos=Math.abs(Math.cos(angle)),sin=Math.abs(Math.sin(angle));
+  const keep=(center:number,size:number,total:number)=>{
+    const a=size/2,b=total-size/2;
+    return Math.min(Math.max(center,Math.min(a,b)),Math.max(a,b));
+  };
+  return {...layer,x:keep(layer.x,w*cos+h*sin,world.width),y:keep(layer.y,w*sin+h*cos,world.height)};
 }
