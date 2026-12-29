@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,79 +14,24 @@ import {
 import { Button } from "@/components/ui/button";
 import type { FabricUpdater } from "@/hooks/use-fabric";
 import { STITCH_IDS, STITCHES } from "@/lib/crochet/fabric/catalogue";
-import {
-  addRound,
-  adjustFrom,
-  changeStitch,
-  deleteRound,
-  duplicateRound,
-  flatten,
-  restoreStitch,
-  setMotif,
-  setRepeats,
-  type Edit,
-} from "@/lib/crochet/fabric/edit";
-import { expand } from "@/lib/crochet/fabric/expand";
-import { motifText, rewindProgress } from "@/lib/crochet/fabric/steps";
-import type { Fabric, Round, StitchId } from "@/lib/crochet/fabric/types";
-import {
-  fabricWarnings,
-  localText,
-  warningText,
-  type Warning,
-} from "@/lib/crochet/fabric/warnings";
+import { motifText } from "@/lib/crochet/fabric/steps";
+import type { Fabric, StitchId } from "@/lib/crochet/fabric/types";
+import { localText, warningText } from "@/lib/crochet/fabric/warnings";
 import { Field, NativeSelect, NumberField } from "../ui";
-import { FabricCanvas, type Selection } from "./FabricCanvas";
+import { FabricCanvas } from "./FabricCanvas";
 import { StitchPicker } from "./StitchPicker";
+import { useRoundEditor, type RoundEditor, type Scope } from "./useRoundEditor";
 
-type Scope = "round" | "repeat" | "one";
-/** La vuelta se recuerda por su id: su número cambia al agregar o eliminar otras. */
-type Chosen = { id: string; position: number | null };
-/** Un aviso vale mientras el diseño siga como quedó en `of`. */
-type Notice = { text: string; undo: boolean; of: Fabric };
 type Side = "top" | "bottom";
 
 const MAX_ZONES = 3;
 const STITCH_OPTIONS = STITCH_IDS.map((id) => ({ value: id, label: STITCHES[id].name }));
-
-const loose = (n: number) => (n === 1 ? "1 cambio suelto" : `${n} cambios sueltos`);
-const changeless = (r: Round) => Object.keys(r.changes).length === 0;
-const sameDesign = (a: Fabric, b: Fabric) =>
-  a.rounds === b.rounds &&
-  a.name === b.name &&
-  a.color === b.color &&
-  a.gaugeCm === b.gaugeCm &&
-  a.stitchHeight === b.stitchHeight;
 
 /** Los campos con texto propio tienen su propio deshacer. */
 function editsText(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable || target.tagName === "TEXTAREA") return true;
   return target instanceof HTMLInputElement && !["color", "range", "radio"].includes(target.type);
-}
-
-/** Si hay aviso de ancho y sin los cambios sueltos la vuelta quedaría plana. */
-function onlyLoose(f: Fabric, index: number, warnings: Warning[]): boolean {
-  const round = f.rounds[index]!;
-  if (!warnings.some((w) => w.kind === "width") || changeless(round)) return false;
-  const rounds = f.rounds.slice(0, index + 1);
-  rounds[index] = { ...round, changes: {} };
-  return fabricWarnings({ ...f, rounds })[index]!.length === 0;
-}
-
-/** El cambio suelto que más empuja un aviso de ancho, si sin los cambios no habría aviso. */
-function culprit(f: Fabric, index: number, warnings: Warning[]): number | null {
-  const round = f.rounds[index]!;
-  const width = warnings.find((w) => w.kind === "width");
-  const changes = Object.entries(round.changes);
-  if (!width || changes.length === 0 || warnings.some((w) => w.kind === "zone")) return null;
-  const rounds = f.rounds.slice(0, index + 1);
-  rounds[index] = { ...round, changes: {} };
-  if (fabricWarnings({ ...f, rounds })[index]!.some((w) => w.kind === "width")) return null;
-  const push = ([at, stitch]: [string, StitchId]) =>
-    (STITCHES[stitch].width - STITCHES[round.motif[Number(at) % round.motif.length]!].width) *
-    Math.sign(width.ratio);
-  return Number(changes.reduce((a, b) => (push(b) > push(a) ? b : a))[0]);
 }
 
 export function Designer({
@@ -104,49 +49,24 @@ export function Designer({
   canUndo: boolean;
   canRedo: boolean;
 }) {
-  const [chosen, setChosen] = useState<Chosen | null>(null);
-  const [scope, setScope] = useState<Scope>("one");
-  const [notice, setNotice] = useState<Notice | null>(null);
   const [side, setSide] = useState<Side>("bottom");
   const usedAt = useRef(0);
   const [extra, setExtra] = useState<StitchId>("cadena");
 
-  const { shape, foundation, stitchHeight, rounds } = fabric;
-  const { expanded, warnings } = useMemo(() => {
-    const e = expand(fabric);
-    return { expanded: e, warnings: fabricWarnings(fabric, e) };
-    // El nombre, el color y el progreso no cambian la forma.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shape, foundation, stitchHeight, rounds]);
-
+  const { shape, stitchHeight, rounds } = fabric;
   const circle = shape === "circle";
   const noun = circle ? "vuelta" : "fila";
   const Noun = circle ? "Vuelta" : "Fila";
   // Las dos palabras son femeninas: basta con cambiar una por otra.
   const local = (text: string) => localText(fabric.shape, text);
 
-  // Lo elegido puede haber desaparecido con una edición o al deshacer.
-  const index = chosen ? rounds.findIndex((r) => r.id === chosen.id) : -1;
-  const round = rounds[index];
-  const position =
-    round && chosen?.position != null && chosen.position < round.motif.length * round.repeats
-      ? chosen.position
-      : null;
-  const selection = useMemo<Selection | null>(
-    () => (position === null ? null : { round: index, position }),
-    [index, position],
-  );
-  const shown = notice && sameDesign(notice.of, fabric) ? notice : null;
-
-  const { flat, widest, restorable } = useMemo(() => {
-    if (index < 0) return { flat: null, widest: null, restorable: false };
-    return {
-      flat: flatten(fabric, index),
-      widest: culprit(fabric, index, warnings[index]!),
-      restorable: onlyLoose(fabric, index, warnings[index]!),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, warnings]);
+  const editor = useRoundEditor({
+    fabric,
+    design,
+    undo,
+    onNotice: () => setSide(usedAt.current > window.innerHeight / 2 ? "top" : "bottom"),
+  });
+  const { expanded, warnings, index, round, selection, notice, choose } = editor;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -180,71 +100,18 @@ export function Designer({
     };
   }, []);
 
-  function tell(next: Notice) {
-    setNotice(next);
-    setSide(usedAt.current > window.innerHeight / 2 ? "top" : "bottom");
-  }
-
-  function choose(id: string, at: number | null) {
-    setChosen({ id, position: at });
-    // El mismo toque puede haber aplicado un número a medio escribir: ese aviso nuevo se queda.
-    if (id !== chosen?.id) setNotice((now) => (now === notice ? null : now));
-  }
-
-  /** Lo que dice el aviso si `next` hace retroceder el avance a una vuelta que sigue ahí. */
-  function rewound(next: Fabric): string {
-    const from = fabric.progress;
-    const to = rewindProgress(fabric, next);
-    if (to.round >= next.rounds.length) return "";
-    if (to.round === from.round && to.done === from.done) return "";
-    return `El avance volvió al inicio de la ${noun} ${to.round + 1}`;
-  }
-
-  /** Aplica una edición. Con `ask`, pregunta antes de borrar cambios sueltos; si no, lo cuenta. */
-  function apply(edit: Edit, { ask = false, done = "" } = {}): boolean {
-    if (!edit.ok) {
-      tell({ text: local(edit.reason), undo: false, of: fabric });
-      return false;
-    }
-    if (edit.fabric === fabric) return false;
-    const { erased } = edit;
-    if (ask && erased > 0) {
-      const verb = erased === 1 ? "Se borrará" : "Se borrarán";
-      if (!window.confirm(`${verb} ${loose(erased)}. ¿Continuar?`)) return false;
-    }
-    const lost =
-      !ask && erased > 0 ? `${erased === 1 ? "Se borró" : "Se borraron"} ${loose(erased)}` : "";
-    const text = [done || lost, rewound(edit.fabric)].filter(Boolean).join(". ");
-    design(() => edit.fabric);
-    if (text) tell({ text, undo: true, of: edit.fabric });
-    else setNotice(null);
-    return true;
-  }
-
-  /** Agrega o duplica, y elige la vuelta nueva. */
-  function insert(edit: Edit, at: number) {
-    if (apply(edit) && edit.ok) setChosen({ id: edit.fabric.rounds[at]!.id, position: null });
-  }
-
-  function adjust() {
-    const edit = adjustFrom(fabric, index);
-    if (edit.ok && edit.fabric === fabric)
-      tell({ text: "No hay nada que se pueda ajustar", undo: false, of: fabric });
-    else apply(edit, { ask: true });
-  }
-
   return (
     <div className="fabric-grid">
       <div role="status" className="fabric-status" data-side={side}>
-        {shown && (
+        {notice && (
           <p className="fabric-notice">
-            <span>{shown.text}</span>
-            {shown.undo && (
+            <span>{notice.text}</span>
+            {notice.undo && (
               <Button
                 variant="outline"
                 size="sm"
                 aria-label="Deshacer el último cambio"
-                onClick={undo}
+                onClick={notice.undo}
               >
                 Deshacer
               </Button>
@@ -253,7 +120,7 @@ export function Designer({
               variant="ghost"
               size="icon"
               aria-label="Cerrar el aviso"
-              onClick={() => setNotice(null)}
+              onClick={editor.dismiss}
             >
               <X />
             </Button>
@@ -276,7 +143,7 @@ export function Designer({
           expanded={expanded}
           warnings={warnings}
           selection={selection}
-          onSelect={(s) => (s ? choose(rounds[s.round]!.id, s.position) : setChosen(null))}
+          onSelect={(s) => (s ? choose(s.round, s.position) : choose(-1))}
         />
       </div>
 
@@ -286,17 +153,9 @@ export function Designer({
             <RoundPanel
               // Lo escrito a medias no pasa de una vuelta a otra.
               key={round.id}
-              {...{ fabric, round, index, position, noun, Noun, local, apply }}
-              warnings={warnings[index]!}
-              flat={flat}
-              widest={widest}
-              restorable={restorable}
-              scope={scope}
-              setScope={setScope}
+              {...{ editor, fabric, round, noun, Noun, local }}
               extra={extra}
               setExtra={setExtra}
-              onAdjust={adjust}
-              onDuplicate={() => insert(duplicateRound(fabric, index), index + 1)}
             />
           ) : (
             <p className="fabric-hint">
@@ -314,7 +173,7 @@ export function Designer({
                   <button
                     type="button"
                     aria-current={i === index ? "true" : undefined}
-                    onClick={() => choose(r.id, null)}
+                    onClick={() => choose(i)}
                   >
                     <strong>
                       {Noun} {i + 1}:
@@ -336,11 +195,7 @@ export function Designer({
               );
             })}
           </ol>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => insert(addRound(fabric), rounds.length)}
-          >
+          <Button variant="outline" size="sm" onClick={editor.addRound}>
             <Plus />
             Agregar {noun}
           </Button>
@@ -382,49 +237,29 @@ export function Designer({
 }
 
 function RoundPanel({
+  editor,
   fabric,
   round,
-  index,
-  position,
   noun,
   Noun,
   local,
-  apply,
-  warnings,
-  flat,
-  widest,
-  restorable,
-  scope,
-  setScope,
   extra,
   setExtra,
-  onAdjust,
-  onDuplicate,
 }: {
+  editor: RoundEditor;
   fabric: Fabric;
-  round: Round;
-  index: number;
-  position: number | null;
+  round: NonNullable<RoundEditor["round"]>;
   noun: string;
   Noun: string;
   local(text: string): string;
-  apply(edit: Edit, options?: { ask?: boolean; done?: string }): boolean;
-  warnings: Warning[];
-  flat: Edit | null;
-  widest: number | null;
-  /** Basta con volver a los puntos originales: cambiar las repeticiones borraría lo hecho. */
-  restorable: boolean;
-  scope: Scope;
-  setScope(s: Scope): void;
   extra: StitchId;
   setExtra(s: StitchId): void;
-  onAdjust(): void;
-  onDuplicate(): void;
 }) {
+  const { index, position, scope: reach, widest, restorable } = editor;
+  const warnings = editor.warnings[index]!;
   const { motif, repeats, changes } = round;
   const slot = position === null ? undefined : motif[position % motif.length];
   const stitch = position === null ? undefined : (changes[position] ?? slot);
-  const reach = position === null ? "round" : scope;
   const value =
     reach === "one"
       ? stitch
@@ -443,14 +278,14 @@ function RoundPanel({
   const move = (from: number, to: number) => {
     const next = [...motif];
     next.splice(to, 0, ...next.splice(from, 1));
-    apply(setMotif(fabric, index, next));
+    editor.setMotif(next);
   };
   const restore = (at: number) => (
     <Button
       variant="outline"
       size="sm"
       aria-label={`Volver al punto original (punto ${at + 1})`}
-      onClick={() => apply(restoreStitch(fabric, index, at))}
+      onClick={() => editor.restore(at)}
     >
       Volver al punto original
     </Button>
@@ -462,7 +297,7 @@ function RoundPanel({
         {Noun} {index + 1}
       </h2>
       <p className="fabric-motif">{motifText(motif)}</p>
-      <RepeatsField value={repeats} onCommit={(n) => apply(setRepeats(fabric, index, n))} />
+      <RepeatsField value={repeats} onCommit={editor.setRepeats} />
 
       {lines.map((w) => (
         <div key={w.kind === "zone" ? w.position : w.kind} className="fabric-problem">
@@ -481,16 +316,13 @@ function RoundPanel({
       )}
       {warnings.length === 0 && <p className="fabric-flat">✓ Plana (estimado)</p>}
       <div className="fabric-buttons">
-        {!restorable &&
-          flat?.ok &&
-          flat.fabric !== fabric &&
-          flat.fabric.rounds !== fabric.rounds && (
-            <Button size="sm" onClick={() => apply(flatten(fabric, index), { ask: true })}>
-              Dejar plana
-            </Button>
-          )}
+        {editor.flattenable && (
+          <Button size="sm" onClick={editor.flatten}>
+            Dejar plana
+          </Button>
+        )}
         {!restorable && others.length > 0 && !last && (
-          <Button variant="outline" size="sm" onClick={onAdjust}>
+          <Button variant="outline" size="sm" onClick={editor.adjust}>
             Ajustar desde aquí hacia afuera
           </Button>
         )}
@@ -516,16 +348,13 @@ function RoundPanel({
               name="fabric-scope"
               checked={reach === id}
               disabled={position === null && id !== "round"}
-              onChange={() => setScope(id)}
+              onChange={() => editor.setScope(id)}
             />
             {name}
           </label>
         ))}
       </fieldset>
-      <StitchPicker
-        value={value}
-        onPick={(s) => apply(changeStitch(fabric, index, position ?? 0, s, reach))}
-      />
+      <StitchPicker value={value} onPick={editor.setStitch} />
 
       <div>
         <span className="label-xs">Motivo que se repite</span>
@@ -557,15 +386,7 @@ function RoundPanel({
                   variant="ghost"
                   size="icon"
                   aria-label={`Quitar ${what}`}
-                  onClick={() =>
-                    apply(
-                      setMotif(
-                        fabric,
-                        index,
-                        motif.filter((_, at) => at !== i),
-                      ),
-                    )
-                  }
+                  onClick={() => editor.setMotif(motif.filter((_, at) => at !== i))}
                 >
                   <X />
                 </Button>
@@ -577,11 +398,7 @@ function RoundPanel({
           <Field label="Agregar al motivo">
             <NativeSelect value={extra} onChange={setExtra} options={STITCH_OPTIONS} />
           </Field>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => apply(setMotif(fabric, index, [...motif, extra]))}
-          >
+          <Button variant="outline" size="sm" onClick={() => editor.setMotif([...motif, extra])}>
             <Plus />
             Agregar punto
           </Button>
@@ -589,16 +406,15 @@ function RoundPanel({
       </div>
 
       <div className="fabric-buttons">
-        <Button variant="outline" size="sm" onClick={onDuplicate}>
+        <Button variant="outline" size="sm" onClick={editor.duplicateRound}>
           <Copy />
           Duplicar {noun}
         </Button>
         <Button
           variant="ghost"
           size="sm"
-          onClick={() =>
-            apply(deleteRound(fabric, index), { done: `Se eliminó la ${noun} ${index + 1}` })
-          }
+          // Aquí se queda sin elegir; al deshacer, vuelve elegida.
+          onClick={() => editor.deleteRound({ stay: true })}
         >
           <Trash2 />
           Eliminar {noun}
