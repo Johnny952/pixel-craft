@@ -336,6 +336,8 @@ describe("the measured screens and steps", () => {
       ["color-sheet", "/imagen?paso=colores"],
       ["size-ask", "/imagen?paso=medidas"],
       ["colors-ask", "/imagen?paso=colores"],
+      ["retouch-ask", "/imagen?paso=retoques"],
+      ["image-knit-ask", "/imagen?paso=tejer"],
       ["retouch", "/imagen?paso=retoques"],
       ["image-knit", "/imagen?paso=tejer"],
       ["fabric-start", "/tejidos"],

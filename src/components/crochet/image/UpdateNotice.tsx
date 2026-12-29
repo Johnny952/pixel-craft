@@ -26,7 +26,7 @@ export function UpdateNotice({ compile }: { compile: AutoCompile }) {
   return (
     <div
       role={failed ? "alert" : "status"}
-      className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-foreground ${failed ? "border-destructive" : "border-border"}`}
+      className={`update-notice flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-foreground ${failed ? "border-destructive" : "border-border"}`}
     >
       <p>
         {failed

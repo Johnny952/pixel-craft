@@ -1109,9 +1109,6 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
 }
 
 /* Pasos «Tamaño y puntada» y «Colores». */
-.photo-screen > [role="alert"]:not(.work-alert) {
-  margin: 4px 8px;
-}
 .step-drawing {
   position: relative;
   display: flex;
@@ -1163,16 +1160,18 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
   }
 }
 /* El botón al lado del texto: cada línea que ocupa el aviso se la quita al dibujo. */
-.pattern-stage > [role="alert"] {
+.update-notice {
   flex-wrap: nowrap;
-  margin: 4px 8px;
   padding-block: 4px;
 }
-.pattern-stage > [role="alert"] > button {
+.update-notice > button {
   flex-shrink: 0;
 }
-.pattern-stage > [role="alert"] > p {
+.update-notice > p {
   min-width: 0;
+}
+.pattern-stage > .update-notice {
+  margin: 4px 8px;
 }
 .framed-photo {
   flex: 1;
@@ -1265,7 +1264,7 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
 .knit-canvas {
   position: relative;
 }
-.knit-alerts > [role="alert"]:not(.work-alert) {
+.knit-alerts > .update-notice {
   margin: 8px;
 }
 

@@ -52,4 +52,13 @@ describe("styles.css", () => {
     expect(sizes.length).toBeGreaterThan(0);
     expect(sizes.filter(({ px }) => px < 14)).toEqual([]);
   });
+
+  it("da su sitio al aviso «Actualizar» por su clase, no por su papel", () => {
+    expect(bodies(".update-notice").join(" ")).toContain("flex-wrap: nowrap");
+    expect(bodies(".pattern-stage > .update-notice").join(" ")).toContain("margin: 4px 8px");
+    expect(bodies(".update-notice > button").join(" ")).toContain("flex-shrink: 0");
+    expect(bodies(".update-notice > p").join(" ")).toContain("min-width: 0");
+    expect(bodies(".knit-alerts > .update-notice").join(" ")).toContain("margin: 8px");
+    expect(css).not.toContain('[role="alert"]');
+  });
 });

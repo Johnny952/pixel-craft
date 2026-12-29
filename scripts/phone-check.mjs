@@ -162,6 +162,7 @@ const colors = { path: "/imagen?paso=colores", seedAt: "/imagen", seed: "colors-
 const size = { ...colors, path: "/imagen?paso=medidas" };
 // The same pattern with every input changed and work to protect: the longest notice.
 const ASK = "Cambios por actualizar";
+const asked = { ...colors, seed: "colors-ask.json" };
 // Sent as source: fails if the seed named `name` is not the one open. Opens `tab` under the
 // pattern and, with `sheet`, the first thread's sheet. With the `ASK` seed, its state must show.
 const onStep = (tab, sheet, name = "Treinta y dos colores") => `(async () => {
@@ -189,9 +190,9 @@ const onStep = (tab, sheet, name = "Treinta y dos colores") => `(async () => {
 
 // Sent as source: with the pattern loaded, picks up the brush, so the measured screen is the
 // painting one: the five tools, the 32 threads in their own box and the cleanup apart.
-const onRetouch = `(async () => {
-  if (!document.body.textContent.includes("Treinta y dos colores"))
-    throw new Error("No se cargó «Treinta y dos colores»");
+const onRetouch = (name = "Treinta y dos colores") => `(async () => {
+  if (!document.body.textContent.includes(${JSON.stringify(name)}))
+    throw new Error("No se cargó «" + ${JSON.stringify(name)} + "»");
   if (!document.querySelector(".step-drawing canvas")) throw new Error("No se ve el dibujo");
   const tools = document.querySelectorAll(".retouch-tools button");
   if (tools.length !== 5) throw new Error("Hay " + tools.length + " herramientas, no 5");
@@ -200,6 +201,32 @@ const onRetouch = `(async () => {
   if (tools[1].getAttribute("aria-pressed") !== "true") throw new Error("No se eligió el pincel");
   const yarns = document.querySelectorAll(".retouch-yarns button");
   if (yarns.length !== 32) throw new Error("La paleta tiene " + yarns.length + " colores, no 32");
+})()`;
+
+// Sent as source, after `act`: fails unless the whole «Actualizar» notice is in view, 8 px away from
+// the sides of its box, and its button can be pressed, next to the text.
+const onNotice = (act) => `(async () => {
+  await ${act};
+  const button = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Actualizar");
+  if (!button) throw new Error("No está el aviso de «Actualizar»");
+  const notice = button.parentElement;
+  const text = notice.querySelector("p");
+  if (!/^Cambiaste .+, .+ y .+/.test(text.textContent)) throw new Error("El aviso no es el más largo: " + text.textContent);
+  const box = notice.getBoundingClientRect();
+  if (box.top < 0 || box.left < 0 || box.bottom > innerHeight || box.right > innerWidth)
+    throw new Error("El aviso de «Actualizar» se sale de la pantalla");
+  for (const el of [text, button]) {
+    const r = el.getBoundingClientRect();
+    for (const y of [r.top + 2, r.bottom - 2]) {
+      const top = document.elementFromPoint(r.left + r.width / 2, y);
+      if (!top || !el.contains(top)) throw new Error("El aviso de «Actualizar» no se ve entero");
+    }
+  }
+  const around = notice.parentElement.getBoundingClientRect();
+  const sides = [box.left - around.left, around.right - box.right].map(Math.round);
+  if (sides.some((side) => side < 8)) throw new Error("El aviso de «Actualizar» queda a " + sides.join(" y ") + " px de los lados, no a 8");
+  if (button.getBoundingClientRect().left < text.getBoundingClientRect().right)
+    throw new Error("«Actualizar» no queda al lado del texto");
 })()`;
 
 // Sent as source: opens the «Más» sheet of a design step and, with `part`, the help on it.
@@ -264,9 +291,16 @@ export const STEPS = [
   { name: "colors-image", ...colors, act: onStep("Imagen") },
   { name: "colors-advanced", ...colors, act: onStep("Avanzado") },
   { name: "color-sheet", ...colors, act: onStep("Paleta", true) },
-  { name: "size-ask", ...size, seed: "colors-ask.json", act: onStep("Tamaño", false, ASK) },
-  { name: "colors-ask", ...colors, seed: "colors-ask.json", act: onStep("Cantidad", false, ASK) },
-  { name: "retouch", ...colors, path: "/imagen?paso=retoques", act: onRetouch },
+  { name: "size-ask", ...asked, path: size.path, act: onStep("Tamaño", false, ASK) },
+  { name: "colors-ask", ...asked, act: onNotice(onStep("Cantidad", false, ASK)) },
+  {
+    name: "retouch-ask",
+    ...asked,
+    path: "/imagen?paso=retoques",
+    act: onNotice(onRetouch(ASK)),
+  },
+  { name: "image-knit-ask", ...asked, path: "/imagen?paso=tejer", act: onNotice(act(ASK)) },
+  { name: "retouch", ...colors, path: "/imagen?paso=retoques", act: onRetouch() },
   { name: "image-knit", ...image, act: act("Muestra de medida") },
   {
     name: "fabric-start",

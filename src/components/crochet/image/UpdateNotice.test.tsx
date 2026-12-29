@@ -57,6 +57,14 @@ describe("UpdateNotice", () => {
     expect(confirm).not.toHaveBeenCalled();
     expect(value.run).toHaveBeenCalledTimes(1);
   });
+  it("la hoja de estilos lo reconoce al preguntar y al fallar, no al calcular", () => {
+    const { container, rerender } = render(<UpdateNotice compile={compile({ state: "ask", changed: ["size"] })} />);
+    expect(container.firstElementChild).toHaveClass("update-notice");
+    rerender(<UpdateNotice compile={compile({ state: "error" })} />);
+    expect(container.firstElementChild).toHaveClass("update-notice");
+    rerender(<UpdateNotice compile={compile({ state: "working" })} />);
+    expect(container.firstElementChild).not.toHaveClass("update-notice");
+  });
   it("tras un fallo ofrece Reintentar", () => {
     const value = compile({ state: "error" });
     render(<UpdateNotice compile={value} />);
