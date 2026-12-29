@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, afterAll, beforeAll } from "vitest";
 import { applyCompilation } from "@/lib/crochet/compilation-result";
 import { defaultProject } from "@/lib/crochet/defaults";
@@ -42,9 +42,12 @@ afterEach(() => {
 });
 
 let current: Project;
+/** Cambia el proyecto por fuera del paso. */
+let elsewhere: (fn: (p: Project) => Project) => void;
 function Harness({ initial }: { initial: Project }) {
   const [project, setProject] = useState(initial);
   current = project;
+  elsewhere = (fn) => act(() => setProject(fn));
   return <SizeStep project={project} update={(fn) => setProject((p) => fn(p))} />;
 }
 const base = (): Project => ({ ...defaultProject(), pattern: null });
@@ -72,10 +75,10 @@ const layer = {
   visible: true,
 };
 /** A project whose pattern matches its photo and settings. */
-function made(): Project {
-  const settings = { ...defaultProject().settings, cols: 10, rows: 10 };
+function made(sides = { cols: 10, rows: 10 }, photo = layer): Project {
+  const settings = { ...defaultProject().settings, ...sides };
   const { cols, rows } = physicalDimensions(settings);
-  const unmade: Project = { ...defaultProject(), settings, pattern: null, layers: [layer] };
+  const unmade: Project = { ...defaultProject(), settings, pattern: null, layers: [photo] };
   return applyCompilation(
     unmade,
     { cells: new Array<number>(cols * rows).fill(0), palette: [[255, 255, 255]] },
@@ -304,10 +307,9 @@ describe("SizeStep: las capas al cambiar la cuadrícula", () => {
     type(label, "30");
     expect(current.layers).toEqual(expected(from, { [key]: 30 }));
     expect(current.layers).not.toEqual(from.layers);
-    const narrow = current;
     fireEvent.click(screen.getByRole("button", { name: reset }));
     expect(current.settings[key]).not.toBe(30);
-    expect(current.layers).toEqual(expected(narrow, { [key]: current.settings[key] }));
+    expect(current.layers).toEqual(expected(from, { [key]: current.settings[key] }));
   });
 
   it("los números a medio teclear no arrastran las capas", () => {
@@ -353,7 +355,8 @@ describe("SizeStep: las capas al cambiar la cuadrícula", () => {
 
   it.each([
     ["Puntos en 10 cm", ["", "1", "15"]],
-    ["Filas en 10 cm", ["", "4", "40"]],
+    // El 99 aplasta la cuadrícula más que el 30: partir de él dejaría la capa más arriba.
+    ["Filas en 10 cm", ["", "9", "99", "", "3", "30"]],
   ])("muestra, %s: acomoda desde como estaban antes de teclear", (label, keys) => {
     const from = custom();
     render(<Harness initial={from} />);
@@ -428,4 +431,87 @@ describe("SizeStep: la cuadrícula del mismo tamaño no mueve las capas", () => 
       expect(current.layers).toEqual(from.layers);
     },
   );
+});
+
+describe("SizeStep: probar y volver deja la foto donde estaba", () => {
+  /** 64×64 en punto bajo, con una foto centrada y ajustada, y el patrón al día. */
+  const framed = (naturalW: number, naturalH: number): Project => {
+    const sides = { cols: 64, rows: 64 };
+    const world = worldSize({ ...defaultProject().settings, ...sides });
+    const scale = Math.min(world.width / naturalW, world.height / naturalH);
+    const [x, y] = [world.width / 2, world.height / 2];
+    return made(sides, { ...layer, naturalW, naturalH, scale, x, y });
+  };
+  const COLS = "Columnas (puntos)";
+
+  it.each([
+    [
+      "punto bajo → C2C → punto bajo",
+      [1000, 1000],
+      () => chooseStitch("c2c"),
+      () => chooseStitch("sc"),
+    ],
+    ["filas 64 → 50 → 64", [1200, 900], () => type("Filas", "50"), () => type("Filas", "64")],
+    ["columnas 64 → 50 → 64", [900, 1200], () => type(COLS, "50"), () => type(COLS, "64")],
+  ] as const)("%s", (_, [w, h], there, back) => {
+    const from = framed(w, h);
+    render(<Harness initial={from} />);
+    there();
+    expect(current.layers).not.toEqual(from.layers);
+    expect(messages()).toEqual([AUTO]);
+    back();
+    expect(current.settings).toEqual(from.settings);
+    expect(current.layers).toEqual(from.layers);
+    expect(messages()).toEqual([]);
+  });
+
+  it("también tras varios cambios en pestañas distintas", () => {
+    const from = framed(900, 1200);
+    render(<Harness initial={from} />);
+    type(COLS, "50");
+    chooseStitch("c2c");
+    tab("Tamaño");
+    type("Filas", "20");
+    type(COLS, "64");
+    type("Filas", "64");
+    chooseStitch("sc");
+    expect(current.layers).toEqual(from.layers);
+    expect(messages()).toEqual([]);
+  });
+
+  it("si la foto se mueve por otra vía, no se pierde ese cambio", () => {
+    render(<Harness initial={framed(900, 1200)} />);
+    type(COLS, "50");
+    elsewhere((p) => ({ ...p, layers: p.layers.map((l) => ({ ...l, x: 260, scale: 0.2 })) }));
+    const moved = current.layers;
+    type(COLS, "64");
+    expect(current.layers).toEqual(moved);
+    type(COLS, "10");
+    expect(current.layers).not.toEqual(moved);
+    type(COLS, "64");
+    expect(current.layers).toEqual(expected(moved));
+  });
+
+  it("si entra otro proyecto, parte de sus capas", () => {
+    render(<Harness initial={framed(900, 1200)} />);
+    type(COLS, "50");
+    const other = framed(1000, 1000);
+    elsewhere(() => other);
+    type(COLS, "50");
+    type(COLS, "64");
+    expect(current).toEqual(other);
+  });
+
+  it("si cambia la cuadrícula por otra vía, parte de lo que hay", () => {
+    render(<Harness initial={framed(900, 1200)} />);
+    type(COLS, "50");
+    elsewhere((p) => ({ ...p, settings: { ...p.settings, cols: 60 } }));
+    const found = current.layers;
+    type(COLS, "64");
+    expect(current.layers).toEqual(expected(found));
+  });
+
+  /** `from`, acomodadas a la cuadrícula de ahora. */
+  const expected = (from: Project["layers"]) =>
+    from.map((l) => keepLayerInside(l, worldSize(current.settings)));
 });

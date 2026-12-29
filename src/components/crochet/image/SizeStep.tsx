@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { usePhone } from "@/hooks/use-phone";
 import { defaultProject } from "@/lib/crochet/defaults";
 import { MAX_STITCHES } from "@/lib/crochet/fabric/limits";
@@ -29,6 +29,11 @@ const MAX_SIDE = 400;
 const longest = (side: number, other: number) =>
   Math.max(side, Math.max(1, Math.min(MAX_SIDE, Math.floor(MAX_STITCHES / other))));
 
+type World = ReturnType<typeof worldSize>;
+const sameSize = (a: World, b: World) => a.width === b.width && a.height === b.height;
+/** De dónde salieron unas capas acomodadas, y la cuadrícula en la que se acomodaron. */
+type Start = { layers: Layer[]; world: World; placedIn: World };
+
 /** Paso «Tamaño y puntada». */
 export function SizeStep({
   project,
@@ -45,29 +50,27 @@ export function SizeStep({
     update((p) => ({ ...p, settings: next(p.settings) }));
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     change((s) => ({ ...s, [key]: value }));
-  // Al teclear «120» pasan «1» y «12»: las capas se acomodan desde como estaban al entrar al campo.
-  const typing = useRef<{ layers: Layer[]; settings: Settings } | null>(null);
+  // Cada cambio parte de las capas como estaban al entrar: ni teclear «1», «12», «120» ni probar
+  // otro tamaño las descoloca. Capas que no puso este paso en esta cuadrícula son otra partida.
+  const [starts] = useState(() => new WeakMap<Layer[], Start>());
   /** Si cambia el tamaño de la cuadrícula, ninguna capa puede quedar fuera; si no, no se mueven. */
-  const reshape = (next: (p: Project) => Settings) => {
-    const focused = typing.current;
+  const reshape = (next: (p: Project) => Settings) =>
     update((p) => {
-      const from = focused ?? p;
+      const now = worldSize(p.settings);
+      const known = starts.get(p.layers);
+      const start =
+        known && sameSize(known.placedIn, now) ? known : { layers: p.layers, world: now };
       const settings = next(p);
-      const before = worldSize(from.settings);
       const world = worldSize(settings);
-      const same = world.width === before.width && world.height === before.height;
-      const placed = same ? from.layers : from.layers.map((l) => keepLayerInside(l, world));
+      if (sameSize(world, start.world)) return { ...p, settings, layers: start.layers };
+      const placed = start.layers.map((l) => keepLayerInside(l, world));
+      starts.set(placed, { ...start, placedIn: world });
       return { ...p, settings, layers: placed };
     });
-  };
   const resize = (side: "cols" | "rows", value: number) =>
     reshape((p) => ({ ...p.settings, [side]: value }));
   const gauge = (value: Partial<Pick<Settings, "gaugeStitches" | "gaugeRows">>) =>
     reshape((p) => ({ ...p.settings, ...value }));
-  const whileTyping = {
-    onFocus: () => void (typing.current = { layers, settings }),
-    onBlur: () => void (typing.current = null),
-  };
 
   const { cols, rows } = settings;
   const maxCols = longest(cols, rows);
@@ -93,21 +96,17 @@ export function SizeStep({
         reset="Restablecer columnas"
         onReset={() => resize("cols", Math.min(initial.cols, maxCols))}
       >
-        <div {...whileTyping}>
-          <Field label="Columnas (puntos)">
-            <NumberField value={cols} max={maxCols} onChange={(v) => resize("cols", v)} />
-          </Field>
-        </div>
+        <Field label="Columnas (puntos)">
+          <NumberField value={cols} max={maxCols} onChange={(v) => resize("cols", v)} />
+        </Field>
       </Resettable>
       <Resettable
         reset="Restablecer filas"
         onReset={() => resize("rows", Math.min(initial.rows, maxRows))}
       >
-        <div {...whileTyping}>
-          <Field label="Filas">
-            <NumberField value={rows} max={maxRows} onChange={(v) => resize("rows", v)} />
-          </Field>
-        </div>
+        <Field label="Filas">
+          <NumberField value={rows} max={maxRows} onChange={(v) => resize("rows", v)} />
+        </Field>
       </Resettable>
       <p>
         Medida final: <strong>≈ {sizeLabel(settingsSize(settings))}</strong>
@@ -143,7 +142,7 @@ export function SizeStep({
             gauge({ gaugeStitches: initial.gaugeStitches, gaugeRows: initial.gaugeRows })
           }
         >
-          <div className="photo-grid" {...whileTyping}>
+          <div className="photo-grid">
             <Field label="Puntos en 10 cm">
               <NumberField
                 value={settings.gaugeStitches}
