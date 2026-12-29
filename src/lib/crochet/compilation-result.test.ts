@@ -1,6 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { applyCompilation,compilationLoss,outdatedPattern } from './compilation-result';
 import { defaultProject } from './defaults';
+import { hexToRgb } from './color';
 import { runPipeline } from './pipeline';
 import { projectSchema } from './project-schema';
 import { STITCHES,physicalDimensions } from './stitches';
@@ -98,4 +99,22 @@ describe('pattern compiled for other settings',()=>{
     expect(outdatedPattern(change(old,{stitch:'dc'}))).toBeNull();
     expect(outdatedPattern(change(old,{stitch:'filet'}))).toBe('la puntada o el tamaño');
   });
+});
+
+describe('threads changed by hand',()=>{
+  const req=(p:Project)=>({w:2,h:1,rgba:new Uint8ClampedArray([0,180,70,255,20,60,230,255]),cols:2,rows:1,opts:p.compile,palette:p.palette.map(c=>hexToRgb(c.hex))});
+  const threads=(paletteEdited?:boolean):Project=>({...defaultProject(),palette:[{id:'green',name:'Mi verde',hex:'#00b446'},{id:'blue',name:'Mi azul',hex:'#143ce6'}],pattern:{cols:4,rows:4,cells:Array<number>(16).fill(0),...(paletteEdited?{paletteEdited}:{})}});
+  const compile=(p:Project,used=p.compile)=>applyCompilation(p,runPipeline({...req(p),opts:used},[255,255,255]),2,1,used);
+  it('stay noted when recalculating keeps them, even at another size',()=>{
+    const compiled=compile(threads(true));
+    expect(compiled.palette).toEqual(threads().palette);
+    expect(compiled.pattern?.paletteEdited).toBe(true);
+  });
+  it('are no longer noted once the palette comes new from the photo',()=>{
+    const p=threads(true);
+    expect(compile(p,{...p.compile,autoPalette:true}).pattern?.paletteEdited).toBeUndefined();
+    expect(compile({...p,compile:{...p.compile,autoPalette:true}}).pattern?.paletteEdited).toBeUndefined();
+    expect(compile({...p,palette:[]}).pattern?.paletteEdited).toBeUndefined();
+  });
+  it('are not noted if they were never changed',()=>expect(compile(threads()).pattern).not.toHaveProperty('paletteEdited'));
 });

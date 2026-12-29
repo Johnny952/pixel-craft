@@ -78,6 +78,17 @@ describe("Compiler", () => {
     expect(toast.error).toHaveBeenCalled();
   });
   it.each([
+    ["keeps the note of hand-changed yarns when they are reused, even with another number of colors", false, true],
+    ["drops the note of hand-changed yarns with a new palette from the photo", true, undefined],
+  ])("%s", async (_, autoPalette, noted) => {
+    const base = project();
+    render(<Harness initial={{ ...base, compile: { ...base.compile, colors: 9, autoPalette }, pattern: { ...base.pattern!, paletteEdited: true } }} />);
+    compile();
+    await waitFor(() => expect(worker.posted).toBe(1));
+    finish();
+    expect(current.pattern?.paletteEdited).toBe(noted);
+  });
+  it.each([
     ["renaming", "Nombre del color 2", "Granate", { name: "Granate" }],
     ["recolouring", "Cambiar Rojo", "#800000", { hex: "#800000" }],
   ])("keeps undo and redo after %s a yarn", (_, label, value, expected) => {

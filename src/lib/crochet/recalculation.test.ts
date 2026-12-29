@@ -66,8 +66,9 @@ describe('recalculation', () => {
     expect(recalculation(withColors(p))).toEqual({ state: 'auto', changed: ['colors'] });
     expect(recalculation(layer(p, { x: p.layers[0]!.x + 1 }))).toEqual({ state: 'auto', changed: ['photo'] });
   });
-  it('applyCompilation notes the inputs and clears paletteEdited', () => {
-    const p = withColors(adoptPattern(fromVersionOne()));
+  it('applyCompilation notes the inputs and clears paletteEdited with a new palette', () => {
+    const base = withColors(adoptPattern(fromVersionOne()));
+    const p = { ...base, compile: { ...base.compile, autoPalette: true } };
     const done = compiled(p);
     expect(done.pattern?.madeWith).toEqual(inputMarks(p));
     expect(done.pattern?.paletteEdited).toBeUndefined();

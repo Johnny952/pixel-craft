@@ -223,6 +223,9 @@ export function mapToPalette(img: Img, pal: RGB[], dither: CompileOptions["dithe
 export interface CompileRequest { w: number; h: number; rgba: Uint8ClampedArray; cols: number; rows: number; opts: CompileOptions; palette: RGB[] }
 export interface CompileResult { cells: number[]; palette: RGB[] }
 
+/** Whether these options take a new palette from the photo, instead of the threads there are. */
+export const buildsPalette = (opts: CompileOptions, threads: number) => opts.autoPalette || threads === 0;
+
 export function runPipeline(req: CompileRequest, bg: RGB): CompileResult {
   const { opts } = req;
   let img = fromRGBA(req.w, req.h, req.rgba);
@@ -233,7 +236,7 @@ export function runPipeline(req: CompileRequest, bg: RGB): CompileResult {
   unsharp(img, opts.sharpen);
   posterize(img, opts.posterize);
   img = resample(img, req.cols, req.rows, opts.resample);
-  const palette = opts.autoPalette || req.palette.length === 0 ? buildPalette(img, opts.colors, opts.quantizer) : req.palette;
+  const palette = buildsPalette(opts, req.palette.length) ? buildPalette(img, opts.colors, opts.quantizer) : req.palette;
   const cells = mapToPalette(img, palette, opts.dither, opts.ditherStrength, bg);
   return { cells, palette };
 }

@@ -1,5 +1,5 @@
-import type { CompileResult } from './pipeline';
-import type { PatternShape, Project, Settings } from './types';
+import { buildsPalette, type CompileResult } from './pipeline';
+import type { CompileOptions, PatternShape, Project, Settings } from './types';
 import { rgbToHex } from './color';
 import { physicalDimensions } from './stitches';
 import { inputMarks } from './recalculation';
@@ -16,8 +16,11 @@ export function compilationLoss(project: Project, cols: number, rows: number): s
   return losses.length?losses.join('\n'):null;
 }
 
-/** Cells always reference the exact ordered palette returned by their compilation. */
-export function applyCompilation(project: Project, result: CompileResult, cols: number, rows: number): Project {
+/**
+ * Cells always reference the exact ordered palette returned by their compilation.
+ * `used` are the options it ran with, when they are not the project's own.
+ */
+export function applyCompilation(project: Project, result: CompileResult, cols: number, rows: number, used: CompileOptions = project.compile): Project {
   if(result.cells.length!==cols*rows||!result.palette.length||result.cells.some(i=>!Number.isInteger(i)||i<0||i>=result.palette.length)) {
     throw new Error('El patrón compilado no corresponde a su paleta.');
   }
@@ -29,7 +32,9 @@ export function applyCompilation(project: Project, result: CompileResult, cols: 
   });
   const same=sameSize(project,cols,rows);
   const progress=same?project.progress:{...project.progress,position:0,trail:undefined};
-  return {...project,palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings),madeWith:inputMarks(project)},progress,lineNotes:same?project.lineNotes:undefined};
+  // Threads changed by hand are still the person's while the compilation reuses them.
+  const kept=project.pattern?.paletteEdited&&!buildsPalette(used,project.palette.length);
+  return {...project,palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings),madeWith:inputMarks(project),...(kept?{paletteEdited:true}:{})},progress,lineNotes:same?project.lineNotes:undefined};
 }
 
 /** Everything a compilation depends on; the yarn estimate is not part of it. */

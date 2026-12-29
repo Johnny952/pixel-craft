@@ -105,13 +105,16 @@ export function useAutoCompile({
       if (id !== newest.current) return;
       if (!untouched(latest.current, snapshot)) return discard();
       const { cols, rows } = physicalDimensions(snapshot.settings);
+      const opts = takesNewColors(snapshot)
+        ? { ...snapshot.compile, autoPalette: true }
+        : snapshot.compile;
       w.onmessage = (e: MessageEvent<{ id: number; result?: CompileResult; error?: string }>) => {
         if (e.data.id !== id || id !== newest.current) return;
         if (!e.data.result) return fail();
         if (!untouched(latest.current, snapshot)) return discard();
         let compiled: Project;
         try {
-          compiled = applyCompilation(latest.current, e.data.result, cols, rows);
+          compiled = applyCompilation(latest.current, e.data.result, cols, rows, opts);
         } catch {
           return fail();
         }
@@ -127,9 +130,6 @@ export function useAutoCompile({
         setBusy(false);
       };
       w.onerror = fail;
-      const opts = takesNewColors(snapshot)
-        ? { ...snapshot.compile, autoPalette: true }
-        : snapshot.compile;
       const req = {
         w: image.width,
         h: image.height,

@@ -319,6 +319,24 @@ describe("useAutoCompile", () => {
     hook.change(options({ colors: 4 }));
     expect(hook.compile().loss).toContain("hilos");
   });
+  it("tras recalcular conservando los hilos, sigue avisando que se perderán", async () => {
+    const base = made();
+    const hook = mount({ ...base, pattern: { ...base.pattern!, paletteEdited: true } });
+    hook.change(options({ brightness: 10 }));
+    act(() => hook.compile().run());
+    await tick();
+    worker.reply(1, result(0));
+    expect(hook.project().pattern!.paletteEdited).toBe(true);
+    hook.change(options({ colors: 4 }));
+    await tick(300);
+    expect(hook.compile().state).toBe("ask");
+    expect(hook.compile().loss).toContain("hilos");
+    // With new colors from the photo there is nothing of the person's left.
+    act(() => hook.compile().run());
+    await tick();
+    worker.reply(2, result(1));
+    expect(hook.project().pattern!.paletteEdited).toBeUndefined();
+  });
   it("al salir detiene el worker y los relojes", async () => {
     const hook = mount(made());
     hook.change(options({ brightness: 10 }));
