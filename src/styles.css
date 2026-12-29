@@ -228,20 +228,23 @@
 .work-canvas { grid-area:canvas;min-width:0;min-height:0;overflow:hidden; }
 .work-controls { grid-area:controls;min-width:0;min-height:0; }
 @media(max-height:499px) { .work-shell { grid-template-columns:minmax(0,1fr) minmax(0,320px);grid-template-rows:52px auto minmax(0,1fr);grid-template-areas:"bar bar" "steps steps" "canvas controls"; }.work-controls { overflow-y:auto; } }
-/* Caja de instrucción al tejer: alto fijo (20 + 44 + 100) para que los botones no se muevan. */
+/* Caja de instrucción al tejer: alto fijo (20 + 44 + 100) para que los botones no se muevan.
+   Los altos de línea van en em: crecen si la persona agranda la letra. */
 .knit-box { min-width:0;padding:8px 16px 4px;background:var(--card);border-top:1px solid var(--border); }
-.knit-label { display:flex;justify-content:space-between;gap:12px;height:20px;font-size:15px;line-height:20px;color:var(--muted-foreground);white-space:nowrap; }
-.knit-label > span:first-child { min-width:0;overflow:hidden;text-overflow:ellipsis; }
+/* Si «Desliza para ver más» no cabe junto al rótulo, baja a una línea que no se ve. */
+.knit-label { display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:12px;height:1.3334em;overflow:hidden;font-size:15px;line-height:1.3334em;color:var(--muted-foreground);white-space:nowrap; }
+.knit-label > span:first-child { flex:1 1 0;min-width:8em;overflow:hidden;text-overflow:ellipsis; }
 .knit-more { font-size:14px;font-weight:700;color:var(--primary); }
 .knit-notice-row { height:44px; }
 .knit-notice { display:flex;align-items:center;gap:6px;width:100%;height:44px;font-size:14px;text-align:left; }
 .knit-notice svg { width:16px;height:16px;flex:none; }
 .knit-notice span { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .knit-notice[data-kind="warning"] { color:var(--destructive); }
-/* 100 px: la línea de antes, dos de 25 px y la de después. El hueco vacío cede ante el texto. */
-.knit-text { display:flex;flex-direction:column;height:100px;overflow-y:auto;overflow-wrap:anywhere; }
+/* 100 px: la línea de antes, dos de 25 px y la de después. El hueco vacío cede ante el texto.
+   Con la letra agrandada crece hasta un quinto de la pantalla; el dibujo cede el sitio. */
+.knit-text { display:flex;flex-direction:column;height:max(100px, min(6.25em, 21vh));overflow-y:auto;overflow-wrap:anywhere; }
 .knit-notice:focus-visible,.knit-text:focus-visible { outline:2px solid var(--ring);outline-offset:-2px; }
-.knit-side { flex:none;font-size:14px;line-height:20px;color:var(--muted-foreground); }
+.knit-side { flex:none;font-size:14px;line-height:1.4286em;color:var(--muted-foreground); }
 .knit-side:empty { flex:0 1 20px; }
 .knit-instruction { flex:1 0 auto;font-family:var(--font-display);font-weight:600;line-height:1.2; }
 .knit-color { display:inline-flex;align-items:center;gap:6px;margin-right:14px;max-width:100%; }

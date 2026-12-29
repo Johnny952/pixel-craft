@@ -133,8 +133,8 @@ const openSaved = (count) => `(async () => {
 /**
  * What to measure. `seed` names one or more files in scripts/phone-seeds that are imported first,
  * `times` times over, on `seedAt` when `path` has nowhere to import; `act` is JavaScript run in the
- * page before measuring (throwing is a problem). With `large`, the text is then doubled and only
- * two things count: «Siguiente» can be seen whole and the page does not scroll.
+ * page before measuring (throwing is a problem). With `large`, the text is then doubled and what
+ * counts is that the page does not scroll and what `enlarge` asks.
  *
  * @type {{ name: string, path: string, seedAt?: string, seed?: string | string[], times?: number, act?: string, large?: boolean }[]}
  */
@@ -289,31 +289,89 @@ const TIMEOUT = 15_000;
 /**
  * Runs inside the page, sent as source: doubles every text, as the phone's text size does (the
  * sizes are in px, so the browser's own setting would not reach them), and fails unless
- * «Siguiente» can still be seen whole.
+ * «Siguiente», «Anterior» and the drawing's buttons can still be seen whole and, when knitting, no lines of the box are
+ * on top of each other, the number of the row can be read and a whole line of the current
+ * instruction is in view.
  */
 export async function enlarge() {
   const all = [...document.querySelectorAll("body *")];
   const sizes = all.map((el) => parseFloat(getComputedStyle(el).fontSize));
   all.forEach((el, i) => el.style?.setProperty("font-size", `${sizes[i] * 2}px`, "important"));
   await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 300)));
-  const next = [...document.querySelectorAll("button")].find((b) =>
-    b.textContent.trim().endsWith("Siguiente"),
-  );
-  if (!next) throw new Error("No hay botón «Siguiente»");
-  const r = next.getBoundingClientRect();
-  const corners = [
-    [r.left + 6, r.top + 6],
-    [r.right - 6, r.top + 6],
-    [r.left + 6, r.bottom - 6],
-    [r.right - 6, r.bottom - 6],
-  ];
-  const seen =
+  const found = [];
+  // Seen: inside the screen and nothing on top of, or cutting, any of its corners.
+  const seen = (el, r, inset) =>
     r.top >= 0 &&
     r.left >= 0 &&
     r.bottom <= innerHeight + 0.5 &&
     r.right <= innerWidth + 0.5 &&
-    corners.every(([x, y]) => next.contains(document.elementFromPoint(x, y)));
-  if (!seen) throw new Error("Con la letra al 200 % «Siguiente» no se ve entero");
+    [r.left + inset, r.right - inset].every((x) =>
+      [r.top + inset, r.bottom - inset].every((y) => el.contains(document.elementFromPoint(x, y))),
+    );
+  const buttons = [...document.querySelectorAll("button")];
+  const next = buttons.find((b) => b.textContent.trim().endsWith("Siguiente"));
+  if (!next) throw new Error("No hay botón «Siguiente»");
+  const previous = buttons.find((b) => b.textContent.trim().endsWith("Anterior"));
+  for (const [name, button] of [
+    ["Siguiente", next],
+    ["Anterior", previous],
+  ]) {
+    if (!button) continue;
+    // A disabled button ignores the pointer, and so would not be found under it.
+    button.style.pointerEvents = "auto";
+    if (!seen(button, button.getBoundingClientRect(), 6))
+      found.push(`«${name}» no se ve entero`);
+  }
+
+  const onDrawing = [...document.querySelectorAll(".work-canvas button")];
+  if (onDrawing.some((b) => !b.disabled && !seen(b, b.getBoundingClientRect(), 6)))
+    found.push("los botones del dibujo no se ven enteros");
+
+  const instruction = document.querySelector(".knit-instruction");
+  if (instruction) {
+    const crowded = [...document.querySelectorAll(".knit-box, .knit-box *")].find(
+      (el) =>
+        [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim()) &&
+        parseFloat(getComputedStyle(el).lineHeight) < parseFloat(getComputedStyle(el).fontSize),
+    );
+    if (crowded)
+      found.push(`las líneas se montan en «${crowded.textContent.trim().slice(0, 30)}»`);
+
+    const texts = (root) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      return nodes;
+    };
+    const rects = (node, from = 0, to = node.textContent.length) => {
+      const range = document.createRange();
+      range.setStart(node, from);
+      range.setEnd(node, to);
+      return [...range.getClientRects()].filter((r) => r.width && r.height);
+    };
+
+    const label = document.querySelector(".knit-label > span");
+    const node = label && texts(label)[0];
+    const number = node && /\d+/.exec(node.textContent);
+    if (number) {
+      const [r] = rects(node, number.index, number.index + number[0].length);
+      if (!r || !seen(label, r, 2)) found.push("no se lee el número de la vuelta");
+    }
+
+    // The words of one line share their middle, whatever their size or family.
+    const lines = [];
+    for (const text of texts(instruction))
+      for (const r of rects(text)) {
+        const middle = (r.top + r.bottom) / 2;
+        const line = lines.find((l) => middle > l.top && middle < l.bottom);
+        if (line) line.rects.push(r);
+        else lines.push({ top: r.top, bottom: r.bottom, rects: [r] });
+      }
+    // Four pixels in: a font's box is a little taller than its line.
+    if (!lines.some((l) => l.rects.every((r) => seen(instruction, r, 4))))
+      found.push("no se ve entera ni una línea de la instrucción");
+  }
+  if (found.length) throw new Error(`Con la letra al 200 % ${found.join("; ")}`);
 }
 
 /** What is wrong with one measured screen, in words. */

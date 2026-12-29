@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { collect, problems, SCREENS, STEPS } from "./phone-check.mjs";
+import { collect, enlarge, problems, SCREENS, STEPS } from "./phone-check.mjs";
 
 const clean = {
   page: { width: 360, height: 640, scrollWidth: 360, scrollHeight: 640 },
@@ -143,6 +143,85 @@ describe("collect", () => {
     expect(measured('<textarea data-box="0 0 100 30" style="font-size:16px"></textarea>')).toEqual([
       "«textarea» mide 100×30",
     ]);
+  });
+});
+
+// jsdom has no layout: every box is 0 0 100 20, moved by its `data-top`, and `covered` says
+// which of them something else is on top of.
+describe("enlarge", () => {
+  let covered;
+  const rect = (el) => {
+    const top = Number(el.closest("[data-top]")?.dataset.top ?? 0);
+    return { top, bottom: top + 20, left: 0, right: 100, width: 100, height: 20 };
+  };
+  beforeEach(() => {
+    covered = () => false;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function () {
+      return rect(this);
+    });
+    Range.prototype.getClientRects = function () {
+      return [rect(this.startContainer.parentElement)];
+    };
+    document.elementFromPoint = (x, y) =>
+      [...document.querySelectorAll("body *")].findLast(
+        (el) => !covered(el) && rect(el).top <= y && y <= rect(el).bottom,
+      ) ?? null;
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete Range.prototype.getClientRects;
+    delete document.elementFromPoint;
+    document.body.innerHTML = "";
+  });
+
+  const knitting = ({ side = "20px", before = 60 } = {}) => {
+    document.body.innerHTML = `
+      <div class="knit-box">
+        <p class="knit-label" data-top="0"><span>Vuelta 2 de 11</span></p>
+        <p class="knit-side" data-top="${before}" style="line-height:${side}">tres cadenas</p>
+        <div class="knit-instruction" data-top="100"><span>alto</span></div>
+      </div>
+      <button data-top="200">Anterior</button><button data-top="300">Siguiente</button>`;
+    for (const el of document.querySelectorAll("body *")) el.style.fontSize = "14px";
+  };
+  const hide = (selector) => (el) => !!el.closest(selector);
+
+  it("accepts a box that can be read with the text at 200 %", async () => {
+    knitting({ side: "40px" });
+    await expect(enlarge()).resolves.toBeUndefined();
+  });
+
+  it("fails on lines on top of each other", async () => {
+    knitting();
+    await expect(enlarge()).rejects.toThrow("las líneas se montan en «tres cadenas»");
+  });
+
+  it("fails when the number of the row or every line of the instruction is hidden", async () => {
+    knitting({ side: "40px" });
+    const label = hide(".knit-label");
+    const current = hide(".knit-instruction");
+    covered = (el) => label(el) || current(el);
+    await expect(enlarge()).rejects.toThrow(
+      "no se lee el número de la vuelta; no se ve entera ni una línea de la instrucción",
+    );
+  });
+
+  it("fails when a button of the drawing is not whole", async () => {
+    knitting({ side: "40px" });
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div class="work-canvas"><button data-top="400">+</button></div>',
+    );
+    covered = hide(".work-canvas");
+    await expect(enlarge()).rejects.toThrow("los botones del dibujo no se ven enteros");
+  });
+
+  it("fails when an advance button is not whole", async () => {
+    knitting({ side: "40px" });
+    covered = hide("button");
+    await expect(enlarge()).rejects.toThrow(
+      "«Siguiente» no se ve entero; «Anterior» no se ve entero",
+    );
   });
 });
 

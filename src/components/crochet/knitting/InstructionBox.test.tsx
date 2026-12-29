@@ -146,6 +146,23 @@ describe("InstructionBox", () => {
     expect(scroller().scrollTop).toBe(0);
   });
 
+  it.each([
+    ["la letra agrandada", "30px", 120],
+    ["la letra normal", "15px", 0],
+  ])("con %s, si se desplaza empieza en la altura %s", (_, fontSize, top) => {
+    textHeight = () => 500;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return { top: this.hasAttribute("aria-live") ? 120 : 0 } as DOMRect;
+    });
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = `.knit-label { font-size: ${fontSize} }`;
+    render(box(view()));
+    expect(scroller().scrollTop).toBe(top);
+    style.remove();
+  });
+
   it("no vuelve arriba si el mismo paso llega en otro objeto", () => {
     textHeight = () => 500;
     const { rerender } = render(box(view()));

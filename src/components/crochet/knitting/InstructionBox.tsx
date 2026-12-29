@@ -4,6 +4,8 @@ import type { KnittingView } from "@/lib/crochet/knitting";
 
 const LARGEST = 25;
 const SMALLEST = 18;
+/** La letra del rótulo tal como está diseñada; si es mayor, la persona agrandó el texto. */
+const LABEL = 15;
 
 /** La letra más grande con la que cabe; si ni la menor cabe, se desplaza. */
 export function fitText(fits: (px: number) => boolean): { px: number; scroll: boolean } {
@@ -15,6 +17,7 @@ export function fitText(fits: (px: number) => boolean): { px: number; scroll: bo
 export function InstructionBox({ view, onNotice }: { view: KnittingView; onNotice(): void }) {
   const { label, before, instruction, after, notice } = view;
   const area = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLParagraphElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState(false);
   // Por contenido: quien la usa arma otro `view` en cada render, aunque el paso sea el mismo.
@@ -29,12 +32,18 @@ export function InstructionBox({ view, onNotice }: { view: KnittingView; onNotic
         return box.scrollHeight <= box.clientHeight;
       });
       box.scrollTop = top;
+      // Con la letra agrandada no cabe lo de antes y la instrucción: se empieza por ella.
+      if (found.scroll && !top && parseFloat(getComputedStyle(title.current!).fontSize) > LABEL)
+        box.scrollTop =
+          text.current!.getBoundingClientRect().top - box.getBoundingClientRect().top;
       setScroll(found.scroll);
     };
     box.scrollTop = 0;
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(box);
+    // Agrandar la letra cambia el alto del rótulo aunque la caja quede igual.
+    observer.observe(title.current!);
     // La tipografía web llega después y cambia el texto sin cambiar la caja.
     document.fonts?.addEventListener("loadingdone", fit);
     return () => {
@@ -46,7 +55,7 @@ export function InstructionBox({ view, onNotice }: { view: KnittingView; onNotic
   const Icon = notice?.kind === "warning" ? TriangleAlert : StickyNote;
   return (
     <div className="knit-box">
-      <p className="knit-label">
+      <p ref={title} className="knit-label">
         <span>{label}</span>
         {scroll && <span className="knit-more">Desliza para ver más</span>}
       </p>
