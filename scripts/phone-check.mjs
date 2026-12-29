@@ -159,11 +159,17 @@ const onPhoto = (name, tab) => `(async () => {
 
 const colors = { path: "/imagen?paso=colores", seedAt: "/imagen", seed: "colors-32.json" };
 const size = { ...colors, path: "/imagen?paso=medidas" };
-// Sent as source: fails if the 32-color seed is not the one open. Opens `tab` under the
-// pattern and, with `sheet`, the first thread's sheet.
-const onStep = (tab, sheet) => `(async () => {
-  if (!document.body.textContent.includes("Treinta y dos colores"))
-    throw new Error("No se cargó «Treinta y dos colores»");
+// The same pattern with every input changed and work to protect: the longest notice.
+const ASK = "Cambios por actualizar";
+// Sent as source: fails if the seed named `name` is not the one open. Opens `tab` under the
+// pattern and, with `sheet`, the first thread's sheet. With the `ASK` seed, its state must show.
+const onStep = (tab, sheet, name = "Treinta y dos colores") => `(async () => {
+  if (!document.body.textContent.includes(${JSON.stringify(name)}))
+    throw new Error("No se cargó «" + ${JSON.stringify(name)} + "»");
+  if (${name === ASK}) {
+    const said = document.querySelector(".step-drawing").textContent;
+    if (!said.includes("Actualizar")) throw new Error("No se ve el aviso de «Actualizar»");
+  }
   if (!document.querySelector(".step-drawing canvas")) throw new Error("No se ve el dibujo");
   const wait = () => new Promise((done) => setTimeout(done, 300));
   const tab = ${JSON.stringify(tab)};
@@ -217,6 +223,8 @@ export const STEPS = [
   { name: "colors-image", ...colors, act: onStep("Imagen") },
   { name: "colors-advanced", ...colors, act: onStep("Avanzado") },
   { name: "color-sheet", ...colors, act: onStep("Paleta", true) },
+  { name: "size-ask", ...size, seed: "colors-ask.json", act: onStep("Tamaño", false, ASK) },
+  { name: "colors-ask", ...colors, seed: "colors-ask.json", act: onStep("Cantidad", false, ASK) },
   { name: "image-knit", ...image, act: act("Muestra de medida") },
   {
     name: "fabric-start",

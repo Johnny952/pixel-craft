@@ -30,18 +30,21 @@ export function Drawing({ project, children }: { project: Project; children?: Re
   const { pattern, palette, settings } = project;
   return (
     <div className="pattern-stage">
-      {pattern ? (
-        <PatternCanvas
-          pattern={pattern}
-          palette={palette}
-          ratio={physicalRatio(settings)}
-          start={settings.start}
-          showGrid
-          fit
-        />
-      ) : (
-        <Framed project={project} />
-      )}
+      {/* Apart from the notice, so the view buttons answer to the height left to them. */}
+      <div className="pattern-area">
+        {pattern ? (
+          <PatternCanvas
+            pattern={pattern}
+            palette={palette}
+            ratio={physicalRatio(settings)}
+            start={settings.start}
+            showGrid
+            fit
+          />
+        ) : (
+          <Framed project={project} />
+        )}
+      </div>
       {children}
     </div>
   );

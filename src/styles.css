@@ -1189,7 +1189,6 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
   text-align: center;
 }
 .pattern-stage {
-  container-type: size;
   position: relative;
   display: flex;
   flex: 1;
@@ -1197,7 +1196,15 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
   min-height: 0;
   overflow: hidden;
 }
-.pattern-stage > .pattern-surface {
+.pattern-area {
+  container-type: size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.pattern-area > .pattern-surface {
   flex: 1;
   height: auto;
   min-height: 0;
@@ -1220,8 +1227,17 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
     padding: 2px;
   }
 }
+/* El botón al lado del texto: cada línea que ocupa el aviso se la quita al dibujo. */
 .pattern-stage > [role="alert"] {
+  flex-wrap: nowrap;
   margin: 4px 8px;
+  padding-block: 4px;
+}
+.pattern-stage > [role="alert"] > button {
+  flex-shrink: 0;
+}
+.pattern-stage > [role="alert"] > p {
+  min-width: 0;
 }
 .framed-photo {
   flex: 1;
