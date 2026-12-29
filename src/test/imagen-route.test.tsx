@@ -83,14 +83,15 @@ describe("/imagen", () => {
     project.compile = { ...project.compile, colors: 9 };
     vi.spyOn(window, "confirm").mockReturnValue(true);
     await openAt("retoques", project);
-    fireEvent.click(await screen.findByRole("button", { name: "Compilar patrón" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Actualizar" }));
     await waitFor(() => expect(posted()).toHaveLength(1));
     expect(workers).toHaveLength(1);
     // With 9 colors asked for, the shared compile derives a new palette.
     expect(posted()[0]!.req.opts.autoPalette).toBe(true);
   });
-  it("el panel de paleta de Retoques también protege la paleta", async () => {
-    await openAt("retoques", made());
+  it("cambiar la paleta en Colores la protege", async () => {
+    await openAt("colores", made());
+    fireEvent.click(await screen.findByRole("tab", { name: "Paleta" }));
     fireEvent.click(await screen.findByRole("button", { name: /Añadir color/ }));
     const { loadProject } = await import("@/lib/crochet/storage");
     await waitFor(async () => {
@@ -100,7 +101,7 @@ describe("/imagen", () => {
   });
   it("con patrón y sin foto, Colores, Retoques y Tejer siguen abiertos y no ofrecen recalcular", async () => {
     await openAt("retoques", { ...made(), layers: [] });
-    expect(screen.queryByRole("button", { name: "Compilar patrón" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Actualizar" })).toBeNull();
     goTo(/Colores/);
     await screen.findByRole("tab", { name: "Paleta" });
     expect(screen.queryByRole("slider")).toBeNull();

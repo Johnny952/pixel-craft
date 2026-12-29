@@ -142,6 +142,19 @@ export function floodFill(p: Pattern, start: number, color: number): number[] {
   return cells;
 }
 
+/** The cells a finger crosses going from one point to another, both measured in cells. */
+export function lineCells({ cols, rows }: Pick<Pattern, "cols" | "rows">, from: { x: number; y: number }, to: { x: number; y: number }): number[] {
+  // Half a cell at a time, so a fast stroke leaves no gaps.
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) * 2));
+  const cells = new Set<number>();
+  for (let i = 0; i <= steps; i++) {
+    const x = Math.floor(from.x + ((to.x - from.x) * i) / steps);
+    const y = Math.floor(from.y + ((to.y - from.y) * i) / steps);
+    if (x >= 0 && x < cols && y >= 0 && y < rows) cells.add(y * cols + x);
+  }
+  return [...cells];
+}
+
 /** Remove palette index `idx`, remapping its cells to `into` (index in the old palette), and shifting higher indices. */
 export function removeColor(cells: number[], idx: number, into: number): number[] {
   return cells.map((c) => {

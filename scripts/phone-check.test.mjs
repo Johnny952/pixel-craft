@@ -177,6 +177,7 @@ describe("the measured screens and steps", () => {
       ["color-sheet", "/imagen?paso=colores", false],
       ["size-ask", "/imagen?paso=medidas", false],
       ["colors-ask", "/imagen?paso=colores", false],
+      ["retouch", "/imagen?paso=retoques", false],
       ["image-knit", "/imagen?paso=tejer", false],
       ["fabric-start", "/tejidos", false],
       ["fabric-rounds-stitch", "/tejidos?paso=vueltas", false],

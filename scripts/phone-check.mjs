@@ -186,6 +186,21 @@ const onStep = (tab, sheet, name = "Treinta y dos colores") => `(async () => {
   if (!document.querySelector(".color-sheet")) throw new Error("No se abrió la hoja del color");
 })()`;
 
+// Sent as source: with the pattern loaded, picks up the brush, so the measured screen is the
+// painting one: the five tools, the 32 threads in their own box and the cleanup apart.
+const onRetouch = `(async () => {
+  if (!document.body.textContent.includes("Treinta y dos colores"))
+    throw new Error("No se cargó «Treinta y dos colores»");
+  if (!document.querySelector(".step-drawing canvas")) throw new Error("No se ve el dibujo");
+  const tools = document.querySelectorAll(".retouch-tools button");
+  if (tools.length !== 5) throw new Error("Hay " + tools.length + " herramientas, no 5");
+  tools[1].click();
+  await new Promise((done) => setTimeout(done, 300));
+  if (tools[1].getAttribute("aria-pressed") !== "true") throw new Error("No se eligió el pincel");
+  const yarns = document.querySelectorAll(".retouch-yarns button");
+  if (yarns.length !== 32) throw new Error("La paleta tiene " + yarns.length + " colores, no 32");
+})()`;
+
 export const STEPS = [
   {
     name: "menu",
@@ -225,6 +240,7 @@ export const STEPS = [
   { name: "color-sheet", ...colors, act: onStep("Paleta", true) },
   { name: "size-ask", ...size, seed: "colors-ask.json", act: onStep("Tamaño", false, ASK) },
   { name: "colors-ask", ...colors, seed: "colors-ask.json", act: onStep("Cantidad", false, ASK) },
+  { name: "retouch", ...colors, path: "/imagen?paso=retoques", act: onRetouch },
   { name: "image-knit", ...image, act: act("Muestra de medida") },
   {
     name: "fabric-start",

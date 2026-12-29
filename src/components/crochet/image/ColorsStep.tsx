@@ -35,10 +35,13 @@ const ADJUSTMENTS = [
 export function ColorsStep({
   project,
   update,
+  record,
   compile,
 }: {
   project: Project;
   update: (fn: (p: Project) => Project) => void;
+  /** For palette changes, which Retoques can undo. */
+  record: (fn: (p: Project) => Project) => void;
   compile: AutoCompile;
 }) {
   const phone = usePhone();
@@ -118,7 +121,7 @@ export function ColorsStep({
         variant="outline"
         className="min-h-11 shrink-0"
         disabled={palette.length >= 32}
-        onClick={() => update(addYarn)}
+        onClick={() => record(addYarn)}
       >
         <Plus />
         Añadir color
@@ -219,6 +222,7 @@ export function ColorsStep({
           project={project}
           index={index}
           update={update}
+          record={record}
           onClose={() => sheet.close()}
         />
       )}

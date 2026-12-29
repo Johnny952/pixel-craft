@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Merge, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { changeYarn, editPalette, removeFromPalette } from "@/lib/crochet/palette";
@@ -13,11 +13,14 @@ export function ColorSheet({
   project,
   index,
   update,
+  record,
   onClose,
 }: {
   project: Project;
   index: number;
   update: (fn: (p: Project) => Project) => void;
+  /** Like `update`, leaving a step to undo. */
+  record: (fn: (p: Project) => Project) => void;
   onClose(): void;
 }) {
   // By id, not index: indices shift every time a color is removed.
@@ -25,10 +28,16 @@ export function ColorSheet({
   const yarn = project.palette[index]!;
   const others = project.palette.filter((c) => c.id !== yarn.id);
   const into = others.find((c) => c.id === destination) ?? others[0];
-  const change = (patch: Partial<Project["palette"][number]>) =>
-    update((p) => changeYarn(p, index, patch));
+  // Typing a name or dragging through colors is one change to undo, not one per keystroke.
+  const recorded = useRef("");
+  const change = (patch: Partial<Project["palette"][number]>) => {
+    const field = Object.keys(patch).join();
+    const apply = recorded.current === field ? update : record;
+    recorded.current = field;
+    apply((p) => changeYarn(p, index, patch));
+  };
   const remove = (target?: number) => {
-    update((p) => editPalette(p, (q) => removeFromPalette(q, index, target)));
+    record((p) => editPalette(p, (q) => removeFromPalette(q, index, target)));
     onClose();
   };
   return (

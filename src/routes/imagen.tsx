@@ -26,6 +26,8 @@ import { useSheet } from '@/components/crochet/shell/useSheet';
 import { PhotoStep } from '@/components/crochet/image/PhotoStep';
 import { SizeStep } from '@/components/crochet/image/SizeStep';
 import { ColorsStep } from '@/components/crochet/image/ColorsStep';
+import { RetouchStep } from '@/components/crochet/image/RetouchStep';
+import { useRetouch } from '@/components/crochet/image/useRetouch';
 import { UpdateNotice } from '@/components/crochet/image/UpdateNotice';
 import { useAutoCompile } from '@/components/crochet/image/useAutoCompile';
 import { useTheme } from '@/components/crochet/shell/useTheme';
@@ -56,8 +58,11 @@ function Index(){
   const input=useRef<HTMLInputElement>(null);
   const more=useSheet('mas');
   const switching=useRef(false);
+  // El deshacer de los retoques vive en la ruta: sobrevive al cambiar de paso.
+  const retouch=useRetouch({project,update});
+  useEffect(()=>{retouch.clear();},[id,retouch.clear]);
   // Un solo cálculo para toda la ruta: cada paso muestra su aviso.
-  const compile=useAutoCompile({project,update,active:loaded&&!choosing&&(step==='colores'||step==='retoques'||step==='tejer'),onReplaced:()=>{}});
+  const compile=useAutoCompile({project,update,active:loaded&&!choosing&&(step==='colores'||step==='retoques'||step==='tejer'),onReplaced:retouch.clear});
   // The links to the fabrics and the back button also save first.
   const {leave}=useWorkGuard({name:project.name,flush});
   const newProject=()=>leave(async()=>{
@@ -103,13 +108,14 @@ function Index(){
   // Los demás pasos no tienen de qué partir hasta que haya una foto a la vista o un patrón.
   const bare=!project.layers.some(l=>l.visible)&&!project.pattern;
   // Estos pasos ocupan la pantalla entera: el dibujo arriba y sus ajustes abajo.
-  const full=loaded&&!choosing&&(step==='foto'||step==='medidas'||step==='colores');
+  const full=loaded&&!choosing&&(step==='foto'||step==='medidas'||step==='colores'||step==='retoques');
   return <WorkShell name={choosing?'Punto a Punto':project.name} status={saved}
     onBack={toMenu}
     steps={choosing?undefined:IMAGE_STEPS.map(s=>({id:s,label:STEP_LABELS[s],...(bare&&s!=='foto'&&{disabled:'Primero elige una foto.'})}))} step={step} onStep={setStep} stepsLabel="Fases del proyecto"
     {...(full&&{onMore:more.show})}
+    {...(full&&step==='retoques'&&{undo:{run:retouch.undo,can:retouch.canUndo},redo:{run:retouch.redo,can:retouch.canRedo}})}
     controls={null}
-    canvas={full?<div className="photo-screen" key={`${id}-${dark?'dark':'light'}`}>{alerts}{step==='foto'?<PhotoStep project={project} update={update}/>:step==='medidas'?<SizeStep project={project} update={update}/>:<ColorsStep project={project} update={update} compile={compile}/>}</div>:<ScrollBox view={`${id}:${choosing?'choosing':step}`}>
+    canvas={full?<div className="photo-screen" key={`${id}-${dark?'dark':'light'}`}>{alerts}{step==='foto'?<PhotoStep project={project} update={update}/>:step==='medidas'?<SizeStep project={project} update={update}/>:step==='colores'?<ColorsStep project={project} update={update} record={retouch.record} compile={compile}/>:<RetouchStep project={project} retouch={retouch}><UpdateNotice compile={compile}/></RetouchStep>}</div>:<ScrollBox view={`${id}:${choosing?'choosing':step}`}>
     <div className="app-header"><Link to="/" className="brand"><span className="brand-symbol"><Flower2 strokeWidth={1.4}/></span><span>Punto a Punto<small>TU TALLER DE CROCHET</small></span></Link><div className="header-actions"><Button asChild variant="ghost" size="sm"><Link to="/tejidos">Tejidos</Link></Button><span className="local-tag"><ShieldCheck/>Solo en tu dispositivo</span><Button variant="ghost" size="icon" title={dark?'Modo claro':'Modo oscuro'} aria-label={dark?'Modo claro':'Modo oscuro'} onClick={toggle}>{dark?<Sun/>:<Moon/>}</Button><Button variant="ghost" size="icon" title="Ayuda" aria-label="Ayuda" onClick={()=>setHelp(true)}><CircleHelp/></Button></div></div>
     <div className="project-bar">{!choosing&&<div className="project-title"><span className="label-xs">MI PROYECTO</span><input aria-label="Nombre del proyecto" maxLength={MAX_NAME} value={project.name} onChange={e=>update(p=>({...p,name:e.target.value}))}/><span className="save-status">{saved==='saved'?<Check/>:<span className="save-dot"/>}{saveLabels[saved]}</span></div>}<div className="project-actions"><Button variant="ghost" size="sm" disabled={!loaded} onClick={()=>void newProject()}><Plus/>Nuevo</Button><Button variant="outline" size="sm" disabled={!loaded} onClick={()=>setLibrary(true)}><Library/><span>Mis proyectos</span></Button><Button variant="outline" size="sm" disabled={!loaded} onClick={()=>input.current?.click()}><FolderOpen/><span>Importar</span></Button>{!choosing&&<><Button variant="outline" size="sm" onClick={()=>exportProject(project)}><Download/><span>Exportar proyecto</span></Button><ExportPdfButton project={project}/><ExportPngButton project={project}/></>}</div></div>
     {alerts}

@@ -34,10 +34,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// La barra del proyecto, con el nombre a la vista, está en «retoques».
 async function openApp(url = "/imagen?paso=retoques") {
   const { router, ...view } = renderApp(url);
-  await screen.findByText("Mis proyectos");
+  // La primera visita tiene la barra con «Mis proyectos»; un paso abierto, el botón «Más».
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: "Más" }) ?? screen.queryByText("Mis proyectos"),
+    ).toBeTruthy(),
+  );
   await waitFor(() => expect(screen.queryByText("Abriendo tu taller…")).toBeNull());
   return { ...view, router };
 }
@@ -45,15 +49,38 @@ async function openExample() {
   const view = await openApp();
   fireEvent.click(screen.getByRole("button", { name: "Probar con el ejemplo" }));
   await screen.findByRole("button", { name: "Más" });
-  await act(() => view.router.navigate({ to: "/imagen", search: { paso: "retoques" } }));
   return view;
 }
-/** En «Foto» el nombre está en la hoja «Más». */
-async function nameInMore() {
+/** El nombre y las acciones del proyecto están en la hoja «Más». */
+async function openMore() {
   fireEvent.click(await screen.findByRole("button", { name: "Más" }));
-  return screen.findByLabelText<HTMLInputElement>("Nombre del proyecto");
+  return screen.findByRole("dialog", { name: "Más" });
 }
+async function closeMore() {
+  fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+}
+/** Abre la hoja, que queda abierta, y da su campo de nombre. */
+async function nameInMore() {
+  await openMore();
+  return screen.getByLabelText<HTMLInputElement>("Nombre del proyecto");
+}
+async function rename(value: string) {
+  fireEvent.change(await nameInMore(), { target: { value } });
+  await closeMore();
+}
+async function shownName() {
+  const { value } = await nameInMore();
+  await closeMore();
+  return value;
+}
+/** El campo de la hoja ya abierta. */
 const name = () => screen.getByLabelText<HTMLInputElement>("Nombre del proyecto");
+/** En la primera visita «Mis proyectos» está en la barra; con un proyecto abierto, en «Más». */
+async function openProjects() {
+  if (screen.queryByRole("button", { name: "Más" })) await openMore();
+  fireEvent.click(screen.getByRole("button", { name: "Mis proyectos" }));
+}
 const stored = () => ({ ...defaultProject(), name: "Mi manta", layers: [] });
 const names = async () => (await listProjects()).map((p) => p.name).sort();
 
@@ -73,37 +100,39 @@ describe("project page", () => {
   it("a new project keeps the current one, with its last changes", async () => {
     await saveProject("a", stored());
     await openApp();
-    fireEvent.change(name(), { target: { value: "Manta azul" } });
-    fireEvent.click(screen.getByText("Nuevo"));
-    fireEvent.click(screen.getByText("Nuevo")); // a double click adds only one
+    fireEvent.change(await nameInMore(), { target: { value: "Manta azul" } });
+    const create = screen.getByRole("button", { name: "Nuevo" });
+    fireEvent.click(create);
+    fireEvent.click(create); // a double click adds only one
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect((await nameInMore()).value).toBe(NEW_PROJECT_NAME);
     expect(await names()).toEqual(["Manta azul", NEW_PROJECT_NAME].sort());
   });
   it("warns before leaving a project that could not be saved", async () => {
     await openExample();
-    fireEvent.change(name(), { target: { value: "Bufanda" } });
+    fireEvent.change(await nameInMore(), { target: { value: "Bufanda" } });
     db.fail.commit = true;
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    fireEvent.click(screen.getByText("Nuevo"));
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo" }));
     await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("«Bufanda»")));
     await act(async () => {});
-    expect(name().value).toBe("Bufanda");
+    expect(await shownName()).toBe("Bufanda");
   });
   it("lists the saved projects and opens another one", async () => {
     await saveProject("a", stored());
     await saveProject("b", { ...stored(), name: "Gorro" });
     await openApp();
-    fireEvent.click(screen.getByText("Mis proyectos"));
+    await openProjects();
     expect(await screen.findByText("Abierto")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Abrir Gorro" }));
-    await waitFor(() => expect(name().value).toBe("Gorro"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await shownName()).toBe("Gorro");
   });
   it("deletes a project only after confirming, and never the open one", async () => {
     await saveProject("a", stored());
     await saveProject("b", { ...stored(), name: "Gorro" });
     await openApp();
-    fireEvent.click(screen.getByText("Mis proyectos"));
+    await openProjects();
     const remove = await screen.findByRole("button", { name: "Eliminar Gorro" });
     expect(screen.queryByRole("button", { name: "Eliminar Mi manta" })).toBeNull();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
@@ -117,12 +146,12 @@ describe("project page", () => {
   });
   it("tells an empty list from one that could not be read", async () => {
     await openApp();
-    fireEvent.click(screen.getByText("Mis proyectos"));
+    await openProjects();
     expect(await screen.findByText(/Todavía no hay proyectos guardados/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     db.fail.open = true;
-    fireEvent.click(screen.getByText("Mis proyectos"));
+    await openProjects();
     expect(await screen.findByText(/No pudimos leer tus proyectos/)).toBeTruthy();
   });
   it("offers the unreadable project instead of hiding it", async () => {
@@ -141,18 +170,21 @@ describe("project page", () => {
   it("says so when the browser does not let it save", async () => {
     db.fail.open = true;
     await openExample();
-    expect(screen.getByText("Sin guardar")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Sin guardar" })).toBeTruthy();
     expect(screen.getByRole("alert")).toHaveTextContent("Exporta");
   });
   it("says so when a save fails", async () => {
     await openExample();
     db.fail.commit = true;
-    fireEvent.change(name(), { target: { value: "Bufanda" } });
-    expect(await screen.findByText("No se pudo guardar", {}, { timeout: 2000 })).toBeTruthy();
+    fireEvent.change(await nameInMore(), { target: { value: "Bufanda" } });
+    await closeMore(); // la hoja abierta tapa la barra
+    expect(
+      await screen.findByRole("img", { name: "No se pudo guardar" }, { timeout: 2000 }),
+    ).toBeTruthy();
   });
   it("limits the project name to what can be saved", async () => {
     await openExample();
-    expect(name()).toHaveAttribute("maxlength", "200");
+    expect(await nameInMore()).toHaveAttribute("maxlength", "200");
   });
 });
 
@@ -226,7 +258,7 @@ describe("first visit", () => {
     await saveProject("a", stored());
     await openApp();
     expect(choice()).toBeNull();
-    expect(name().value).toBe("Mi manta");
+    expect(await shownName()).toBe("Mi manta");
   });
   it("asks before showing any phase", async () => {
     await openApp("/imagen?paso=tejer");
@@ -240,7 +272,7 @@ describe("first visit", () => {
     cleanup();
     await openApp();
     expect(choice()).toBeNull();
-    expect(name().value).toBe(defaultProject().name);
+    expect(await shownName()).toBe(defaultProject().name);
   });
   it("starts an own project with the chosen photos", async () => {
     await openApp("/imagen?paso=colores");
@@ -303,6 +335,14 @@ describe("the way to the fabrics", () => {
     await openApp();
     expect(screen.getByRole("link", { name: "Tejidos" })).toHaveAttribute("href", "/tejidos");
   });
+  it("los ofrece también desde «Más»", async () => {
+    await saveProject("a", stored());
+    const { router } = await openApp();
+    await openMore();
+    fireEvent.click(screen.getByRole("button", { name: "Tejidos" }));
+    await screen.findByRole("heading", { name: "Empieza un tejido" });
+    expect(router.state.location.pathname).toBe("/tejidos");
+  });
   it("offers them as the third way to start", async () => {
     const { router } = await openApp();
     const options = screen.getAllByRole("heading", { level: 2 });
@@ -315,24 +355,25 @@ describe("the way to the fabrics", () => {
   it("saves the change that was waiting when the link is followed", async () => {
     await saveProject("a", stored());
     await openApp();
-    fireEvent.change(name(), { target: { value: "Manta azul" } });
-    fireEvent.click(screen.getByRole("link", { name: "Tejidos" }));
+    fireEvent.change(await nameInMore(), { target: { value: "Manta azul" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tejidos" }));
     await screen.findByRole("heading", { name: "Empieza un tejido" });
     expect(await names()).toEqual(["Manta azul"]);
   });
   it("keeps a change made after leaving was accepted", async () => {
     await saveProject("a", stored());
     const { unmount } = await openApp();
-    fireEvent.change(name(), { target: { value: "Manta azul" } });
+    fireEvent.change(await nameInMore(), { target: { value: "Manta azul" } });
     unmount();
     await openApp();
-    await waitFor(() => expect(name().value).toBe("Manta azul"));
+    await waitFor(async () => expect((await listProjects())[0]?.name).toBe("Manta azul"));
+    expect(await shownName()).toBe("Manta azul");
     await waitFor(async () => expect(await names()).toEqual(["Manta azul"]));
   });
   it("keeps that change also when the browser has no room for the emergency copy", async () => {
     await saveProject("a", stored());
     const { unmount } = await openApp();
-    fireEvent.change(name(), { target: { value: "Manta azul" } });
+    fireEvent.change(await nameInMore(), { target: { value: "Manta azul" } });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError");
     });
@@ -342,14 +383,14 @@ describe("the way to the fabrics", () => {
   it("asks before leaving through the link with changes that cannot be saved", async () => {
     await saveProject("a", stored());
     const { router } = await openApp();
-    fireEvent.change(name(), { target: { value: "Bufanda" } });
+    fireEvent.change(await nameInMore(), { target: { value: "Bufanda" } });
     db.fail.commit = true;
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    fireEvent.click(screen.getByRole("link", { name: "Tejidos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tejidos" }));
     await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("«Bufanda»")));
     await act(async () => {});
     expect(router.state.location.pathname).toBe("/imagen");
-    expect(name().value).toBe("Bufanda");
+    expect(await shownName()).toBe("Bufanda");
   });
   it("importar abre el modo del archivo", async () => {
     await saveProject("a", stored());
@@ -357,7 +398,7 @@ describe("the way to the fabrics", () => {
     await saveFabric("old", doily("Tapete"), true);
     fabricUnsaved.keep("old", doily("Tapete"), doily("Tapete azul"));
     const { container, router } = await openApp();
-    fireEvent.change(name(), { target: { value: "Manta azul" } });
+    await rename("Manta azul");
     choose(container, JSON.stringify(doily()));
     await openedFabric("Mantel");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -376,15 +417,16 @@ describe("the way to the fabrics", () => {
   it("no cambia de modo si no puede guardar lo abierto", async () => {
     await saveProject("a", stored());
     const { container, router } = await openApp();
-    fireEvent.change(name(), { target: { value: "Bufanda" } });
+    fireEvent.change(await nameInMore(), { target: { value: "Bufanda" } });
     db.fail.commit = true;
+    await closeMore();
     const error = vi.spyOn(toast, "error");
     const confirm = vi.spyOn(window, "confirm");
     choose(container, JSON.stringify(doily()));
     await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
     expect(confirm).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe("/imagen");
-    expect(name().value).toBe("Bufanda");
+    expect(await shownName()).toBe("Bufanda");
     db.fail.commit = false;
     expect((await loadFabric()).fabric).toBeNull();
     choose(container, JSON.stringify(doily()));
@@ -394,8 +436,9 @@ describe("the way to the fabrics", () => {
   it("el botón de volver guarda antes de ir al menú", async () => {
     await saveProject("a", stored());
     const { router } = await openApp();
-    fireEvent.change(name(), { target: { value: "Manta azul" } });
+    fireEvent.change(await nameInMore(), { target: { value: "Manta azul" } });
     db.fail.commit = true;
+    await closeMore();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     fireEvent.click(screen.getByRole("button", { name: "Volver al menú" }));
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { drawLayer } from "@/lib/crochet/render";
 import { physicalRatio, worldSize } from "@/lib/crochet/stitches";
 import type { Project } from "@/lib/crochet/types";
-import { PatternCanvas } from "../PatternCanvas";
+import { PatternCanvas, type Touch } from "../PatternCanvas";
 
 /** The photo as framed, while there is no pattern to show. */
 function Framed({ project }: { project: Project }) {
@@ -26,7 +26,15 @@ function Framed({ project }: { project: Project }) {
 }
 
 /** The drawing a step is adjusting; what floats over it goes in as children. */
-export function Drawing({ project, children }: { project: Project; children?: ReactNode }) {
+export function Drawing({
+  project,
+  touch,
+  children,
+}: {
+  project: Project;
+  touch?: Touch | undefined;
+  children?: ReactNode;
+}) {
   const { pattern, palette, settings } = project;
   return (
     <div className="pattern-stage">
@@ -40,6 +48,7 @@ export function Drawing({ project, children }: { project: Project; children?: Re
             start={settings.start}
             showGrid
             fit
+            touch={touch}
           />
         ) : (
           <Framed project={project} />

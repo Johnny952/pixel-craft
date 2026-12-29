@@ -1333,3 +1333,43 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
 .knit-alerts > [role="alert"]:not(.work-alert) {
   margin: 8px;
 }
+
+/* Paso «Retoques». */
+.pattern-transform.painting {
+  touch-action: none;
+}
+.retouch-tools {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+}
+.retouch-yarns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 8px;
+}
+.retouch-yarns > button {
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.retouch-yarns > button[aria-pressed="true"] {
+  outline: 3px solid var(--primary);
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 7px var(--card);
+}
+.retouch-clean {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 6px 12px 8px;
+}
+.retouch-clean > label {
+  min-width: 0;
+  flex: 1;
+}
+.retouch-clean select {
+  min-height: 44px;
+  font-size: 16px;
+}

@@ -42,7 +42,7 @@ function Harness({ initial }: { initial: Project }) {
   const [project, setProject] = useState(initial);
   current = project;
   const compile = useAutoCompile({ project, update: (fn) => setProject((p) => fn(p)), active: true, onReplaced: () => {} });
-  return <ColorsStep project={project} update={(fn) => setProject((p) => fn(p))} compile={compile} />;
+  return <ColorsStep project={project} update={(fn) => setProject((p) => fn(p))} record={(fn) => setProject((p) => fn(p))} compile={compile} />;
 }
 const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(1000); });
 async function mount(initial: Project) {
