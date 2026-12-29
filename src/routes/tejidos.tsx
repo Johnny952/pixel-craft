@@ -1,26 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
-import {
-  Check,
-  CircleHelp,
-  Download,
-  Flower2,
-  FolderOpen,
-  Library,
-  Moon,
-  Plus,
-  ShieldCheck,
-  Sun,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { CircleHelp, Download, Moon, Sun } from "lucide-react";
 import { toast } from "sonner";
-import { Designer } from "@/components/crochet/fabric/Designer";
-import { FabricsDialog } from "@/components/crochet/fabric/FabricsDialog";
+import { MeasureStep } from "@/components/crochet/fabric/MeasureStep";
 import { RoundsStep } from "@/components/crochet/fabric/RoundsStep";
 import { StartStep } from "@/components/crochet/fabric/StartStep";
 import { useRoundEditor } from "@/components/crochet/fabric/useRoundEditor";
 import { useUndoKeys } from "@/components/crochet/fabric/useUndoKeys";
 import { KnittingScreen } from "@/components/crochet/knitting/KnittingScreen";
-import { storeImport } from "@/components/crochet/menu/open-work";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -30,18 +17,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useFabric } from "@/hooks/use-fabric";
-import { ScrollBox } from "@/components/crochet/shell/ScrollBox";
+import { Sheet } from "@/components/crochet/shell/Sheet";
 import { WorkShell } from "@/components/crochet/shell/WorkShell";
+import { useSheet } from "@/components/crochet/shell/useSheet";
 import { useTheme } from "@/components/crochet/shell/useTheme";
 import { useWorkGuard } from "@/components/crochet/shell/useWorkGuard";
-import type { SaveStatus } from "@/hooks/use-project";
+import { expand } from "@/lib/crochet/fabric/expand";
 import {
   downloadUnreadableFabrics,
   exportFabric,
   rememberStep,
 } from "@/lib/crochet/fabric/storage";
 import type { Fabric } from "@/lib/crochet/fabric/types";
-import { readImport } from "@/lib/crochet/import-file";
 import { MAX_NAME } from "@/lib/crochet/project-schema";
 import { fabricStep, oldFabricLink, type FabricStep } from "@/lib/crochet/routes";
 
@@ -83,14 +70,6 @@ export const Route = createFileRoute("/tejidos")({
   component: FabricStudio,
 });
 
-const saveLabels: Record<SaveStatus, string> = {
-  idle: "Local",
-  saving: "Guardando…",
-  saved: "Guardado",
-  error: "No se pudo guardar",
-  blocked: "Sin guardar",
-};
-
 const STEPS: { id: FabricStep; label: string }[] = [
   { id: "inicio", label: "Inicio" },
   { id: "vueltas", label: "Vueltas" },
@@ -98,16 +77,24 @@ const STEPS: { id: FabricStep; label: string }[] = [
   { id: "tejer", label: "Tejer" },
 ];
 
+const noKeys = () => {};
+
 /** El editor de vueltas solo vive mientras su paso está a la vista. */
 function Rounds({
   fabric,
   design,
   undo,
-  redo,
-}: Pick<ReturnType<typeof useFabric>, "design" | "undo" | "redo"> & { fabric: Fabric }) {
+}: Pick<ReturnType<typeof useFabric>, "design" | "undo"> & { fabric: Fabric }) {
   const editor = useRoundEditor({ fabric, design, undo });
-  useUndoKeys(undo, redo);
   return <RoundsStep editor={editor} fabric={fabric} />;
+}
+
+function Measure({
+  fabric,
+  design,
+}: Pick<ReturnType<typeof useFabric>, "design"> & { fabric: Fabric }) {
+  const expanded = useMemo(() => expand(fabric), [fabric]);
+  return <MeasureStep fabric={fabric} expanded={expanded} design={design} />;
 }
 
 function FabricStudio() {
@@ -115,16 +102,19 @@ function FabricStudio() {
   const { id, fabric, loaded, saved, unreadable, design, flush } = studio;
   const { paso, nuevo: starting = false } = Route.useSearch();
   const navigate = useNavigate({ from: "/tejidos" });
-  const [listing, setListing] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [help, setHelp] = useState(false);
+  const sheet = useSheet("mas");
   const { dark, toggle: toggleTheme } = useTheme();
-  const file = useRef<HTMLInputElement>(null);
-  const switching = useRef(false);
   const current = loaded && !starting ? fabric : null;
 
   // Sin un tejido abierto, o mientras se empieza otro, solo existe «Inicio».
   const step: FabricStep = current ? (paso ?? "vueltas") : "inicio";
   const show = (next: FabricStep) => void navigate({ search: { paso: next }, replace: true });
+
+  // Detrás del formulario de uno nuevo no se deshace: cambiaría el anterior sin que se vea.
+  const undoable = !!current && !creating && step !== "tejer";
+  useUndoKeys(undoable ? studio.undo : noKeys, undoable ? studio.redo : noKeys);
 
   // Mientras se elige la base, el paso no es del tejido guardado.
   const hasFabric = !!fabric;
@@ -146,48 +136,6 @@ function FabricStudio() {
   async function create(f: Fabric) {
     if (!(await studio.create(f))) throw new Error("not saved");
     show("vueltas");
-  }
-
-  async function openFabric(target: string) {
-    if (!(await studio.open(target))) return false;
-    show("vueltas");
-    return true;
-  }
-
-  async function importFile(chosen: File) {
-    let imported: Awaited<ReturnType<typeof readImport>>;
-    try {
-      imported = await readImport(chosen);
-    } catch {
-      toast.error("El archivo no es un tejido válido.");
-      return;
-    }
-    if (imported.kind === "project") {
-      await openOtherMode(imported);
-      return;
-    }
-    const { fabric: next } = imported;
-    await leave(
-      () => create(next),
-      "No se pudo guardar el tejido importado. Sigues en el anterior.",
-    );
-  }
-
-  // Un patrón se abre en su modo, una vez guardado lo que hay aquí.
-  async function openOtherMode(found: Awaited<ReturnType<typeof readImport>>) {
-    if (switching.current) return;
-    switching.current = true;
-    try {
-      if (fabric && !(await flush())) {
-        toast.error(`No se pudo guardar «${fabric.name}». El patrón no se abrió.`);
-        return;
-      }
-      await navigate(await storeImport(found));
-    } catch {
-      toast.error("No se pudo guardar el patrón. Inténtalo de nuevo.");
-    } finally {
-      switching.current = false;
-    }
   }
 
   async function discard() {
@@ -251,110 +199,61 @@ function FabricStudio() {
       />
     );
 
-  const bar = {
-    steps: STEPS.map((s) => ({
-      ...s,
-      ...(!current && s.id !== "inicio" && { disabled: "Primero crea tu tejido." }),
-    })),
-    step,
-    onStep: (next: string) => show(fabricStep(next)),
-    stepsLabel: "Etapas del tejido",
-  };
-
-  if (step !== "medida" || !current)
-    return (
-      <WorkShell
-        name={fabric?.name ?? "Punto a Punto"}
-        status={saved}
-        onBack={toMenu}
-        {...bar}
-        undo={{ run: studio.undo, can: studio.canUndo }}
-        controls={null}
-        canvas={
-          <div className="knit-canvas">
-            <div className="knit-alerts">{alerts}</div>
-            <div className="knit-drawing" key={id}>
-              {!loaded ? (
-                <div className="loading-project">Abriendo tu taller…</div>
-              ) : step === "vueltas" && current ? (
-                <Rounds fabric={current} design={design} undo={studio.undo} redo={studio.redo} />
-              ) : (
-                <div className="start-step">
-                  {starting && fabric && (
-                    <button type="button" className="start-back" onClick={() => show("vueltas")}>
-                      Volver al diseño
-                    </button>
-                  )}
-                  <StartStep
-                    fabric={current}
-                    onCreate={(f) =>
-                      void leave(
-                        () => create(f),
-                        "No se pudo guardar el tejido nuevo. Inténtalo de nuevo.",
-                      )
-                    }
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        }
-      />
-    );
-
   return (
     <WorkShell
-      name={current.name}
+      name={fabric?.name ?? "Punto a Punto"}
       status={saved}
       onBack={toMenu}
-      {...bar}
+      steps={STEPS.map((s) => ({
+        ...s,
+        ...(!current && s.id !== "inicio" && { disabled: "Primero crea tu tejido." }),
+      }))}
+      step={step}
+      onStep={(next) => show(fabricStep(next))}
+      stepsLabel="Etapas del tejido"
+      {...(undoable && { undo: { run: studio.undo, can: studio.canUndo } })}
+      {...(current && { onMore: sheet.show })}
       controls={null}
       canvas={
-        <ScrollBox view={`${id}:medida`}>
-          <div className="app-header">
-            <Link to="/" className="brand">
-              <span className="brand-symbol">
-                <Flower2 strokeWidth={1.4} />
-              </span>
-              <span>
-                Punto a Punto
-                <small>TU TALLER DE CROCHET</small>
-              </span>
-            </Link>
-            <div className="header-actions">
-              <Button asChild variant="ghost" size="sm">
-                <Link to="/imagen">Patrones</Link>
-              </Button>
-              <span className="local-tag">
-                <ShieldCheck />
-                Solo en tu dispositivo
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                title={dark ? "Modo claro" : "Modo oscuro"}
-                aria-label={dark ? "Modo claro" : "Modo oscuro"}
-                onClick={toggleTheme}
-              >
-                {dark ? <Sun /> : <Moon />}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                title="Ayuda"
-                aria-label="Ayuda"
-                onClick={() => setHelp(true)}
-              >
-                <CircleHelp />
-              </Button>
-            </div>
+        <div className="knit-canvas">
+          <div className="knit-alerts">{alerts}</div>
+          <div className="knit-drawing" key={id}>
+            {!loaded ? (
+              <div className="loading-project">Abriendo tu taller…</div>
+            ) : step === "vueltas" && current ? (
+              <Rounds fabric={current} design={design} undo={studio.undo} />
+            ) : step === "medida" && current ? (
+              <Measure fabric={current} design={design} />
+            ) : (
+              <div className="start-step">
+                {starting && fabric && (
+                  <button type="button" className="start-back" onClick={() => show("vueltas")}>
+                    Volver al diseño
+                  </button>
+                )}
+                <StartStep
+                  fabric={current}
+                  onCreating={setCreating}
+                  onCreate={(f) =>
+                    leave(
+                      () => create(f),
+                      "No se pudo guardar el tejido nuevo. Inténtalo de nuevo.",
+                    )
+                  }
+                />
+              </div>
+            )}
           </div>
-
-          <div className="project-bar">
-            <div className="project-title">
-              <span className="label-xs">MI TEJIDO</span>
+        </div>
+      }
+    >
+      {current && (
+        <Sheet title="Más" open={sheet.open} onClose={() => sheet.close()}>
+          <div className="knit-sheet">
+            <label>
+              Nombre del tejido
               <input
-                aria-label="Nombre del tejido"
+                className="field"
                 maxLength={MAX_NAME}
                 value={current.name}
                 onChange={(e) => {
@@ -362,87 +261,24 @@ function FabricStudio() {
                   design((f) => ({ ...f, name }));
                 }}
               />
-              <span className="save-status">
-                {saved === "saved" ? <Check /> : <span className="save-dot" />}
-                {saveLabels[saved]}
-              </span>
-            </div>
-            <div className="project-actions">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  void leave(
-                    () => navigate({ search: { paso: "inicio", nuevo: true }, replace: true }),
-                    "No se pudo empezar otro tejido.",
-                  )
-                }
-              >
-                <Plus />
-                Nuevo
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setListing(true)}>
-                <Library />
-                Mis tejidos
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => file.current?.click()}>
-                <FolderOpen />
-                Importar
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => exportFabric(current)}>
-                <Download />
-                Exportar
-              </Button>
-              <input
-                ref={file}
-                type="file"
-                hidden
-                accept=".json,application/json"
-                onChange={(e) => {
-                  const chosen = e.target.files?.[0];
-                  if (chosen) void importFile(chosen);
-                  e.target.value = "";
-                }}
-              />
-            </div>
+            </label>
+            <Button variant="outline" onClick={() => exportFabric(current)}>
+              <Download />
+              Exportar
+            </Button>
+            <Button variant="outline" onClick={toggleTheme}>
+              {dark ? <Sun /> : <Moon />}
+              {dark ? "Modo claro" : "Modo oscuro"}
+            </Button>
+            <Button variant="outline" onClick={() => sheet.close(() => setHelp(true))}>
+              <CircleHelp />
+              Ayuda
+            </Button>
           </div>
-
-          {alerts}
-          <p className="step-hint">Vueltas y puntos</p>
-
-          <main className="studio-main" key={id}>
-            <Designer
-              fabric={current}
-              design={design}
-              undo={studio.undo}
-              redo={studio.redo}
-              canUndo={studio.canUndo}
-              canRedo={studio.canRedo}
-            />
-          </main>
-
-          <footer className="app-footer">
-            <span>
-              <ShieldCheck />
-              Tus tejidos y tu progreso se quedan contigo.
-            </span>
-            <span>
-              Hecho para crear, punto a punto.
-              <Flower2 />
-            </span>
-          </footer>
-        </ScrollBox>
-      }
-    >
-      <FabricsDialog
-        open={listing}
-        onOpenChange={setListing}
-        currentId={fabric ? id : ""}
-        flush={flush}
-        onOpenFabric={openFabric}
-      />
+        </Sheet>
+      )}
       <Dialog open={help} onOpenChange={setHelp}>
-        <DialogContent>
+        <DialogContent className="help-dialog">
           <DialogHeader>
             <DialogTitle>Cómo diseñar un tejido</DialogTitle>
             <DialogDescription>De la primera vuelta al borde.</DialogDescription>

@@ -3,23 +3,23 @@ import { motifText } from "@/lib/crochet/fabric/steps";
 import { localText, warningText } from "@/lib/crochet/fabric/warnings";
 import type { RoundEditor } from "./useRoundEditor";
 
-/** Todas las vueltas y lo que se puede hacer con la elegida; cualquier toque cierra la hoja. */
+/** Todas las vueltas y lo que se puede hacer con la elegida; en una hoja, cualquier toque la cierra. */
 export function RoundList({ editor, onClose }: { editor: RoundEditor; onClose(): void }) {
   const { shape, rounds, warnings, index } = editor;
   const noun = shape === "circle" ? "Vuelta" : "Fila";
   const current = useRef<HTMLButtonElement>(null);
-  /** Las acciones van sobre la vuelta elegida: al abrir tiene que estar a la vista. */
+  /** Las acciones van sobre la vuelta elegida: tiene que estar a la vista. */
   // Con llaves: scrollIntoView devuelve una promesa y React la tomaría por la limpieza.
   useEffect(() => {
     current.current?.scrollIntoView?.({ block: "nearest" });
-  }, []);
+  }, [index]);
   const run = (action: () => void) => () => {
     action();
     onClose();
   };
   return (
     <div className="round-list">
-      <ol>
+      <ol aria-label={`${noun}s`}>
         {rounds.map((r, i) => {
           const first = warnings[i]?.[0];
           return (

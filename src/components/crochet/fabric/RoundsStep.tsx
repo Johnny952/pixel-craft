@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Sheet } from "@/components/crochet/shell/Sheet";
 import { useSheet } from "@/components/crochet/shell/useSheet";
+import { usePhone } from "@/hooks/use-phone";
 import { STITCHES } from "@/lib/crochet/fabric/catalogue";
 import type { Fabric, Round, StitchId } from "@/lib/crochet/fabric/types";
 import { localText, warningText } from "@/lib/crochet/fabric/warnings";
@@ -17,7 +18,13 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
-/** El paso «Vueltas»: el dibujo arriba y, debajo, los controles de la vuelta elegida. */
+/** Avisos de zona que se escriben enteros en el escritorio; el resto se cuenta. */
+const MAX_ZONES = 3;
+
+/**
+ * El paso «Vueltas»: el dibujo y los controles de la vuelta elegida. En el celular van debajo,
+ * repartidos en pestañas; en el escritorio, en el panel lateral y todos a la vista.
+ */
 export function RoundsStep({
   editor,
   fabric,
@@ -30,6 +37,7 @@ export function RoundsStep({
   const { index, round, choose } = editor;
   const [tab, setTab] = useState<Tab>("stitch");
   const sheet = useSheet("vueltas");
+  const phone = usePhone();
   const last = fabric.rounds.length - 1;
 
   // Aquí siempre hay una vuelta elegida: sin ella no hay qué editar.
@@ -37,18 +45,55 @@ export function RoundsStep({
     if (index < 0) choose(last);
   }, [index, last, choose]);
 
+  const canvas = (
+    <div className="rounds-canvas">
+      <FabricCanvas
+        fabric={fabric}
+        expanded={editor.expanded}
+        warnings={editor.warnings}
+        selection={editor.selection}
+        follow={follow ?? false}
+        onSelect={(s) => (s ? choose(s.round, s.position) : choose(index))}
+      />
+    </div>
+  );
+
+  if (!phone)
+    return (
+      <div className="rounds-step rounds-wide">
+        {canvas}
+        <aside className="rounds-panel rounds-aside" aria-label="Cambiar la vuelta">
+          <div className="rounds-scrollable">
+            {round && (
+              <>
+                <RoundTitle editor={editor} />
+                <section aria-label={`Lista de ${editor.shape === "circle" ? "vueltas" : "filas"}`}>
+                  <RoundList editor={editor} onClose={() => {}} />
+                </section>
+                <section aria-label="Punto">
+                  <h3>Punto</h3>
+                  <StitchPane editor={editor} round={round} />
+                </section>
+                {/* Lo escrito o elegido a medias no pasa de una vuelta a otra. */}
+                <section aria-label="Motivo">
+                  <h3>Motivo</h3>
+                  <MotifPane key={round.id} editor={editor} round={round} />
+                </section>
+                <section aria-label="Repeticiones">
+                  <h3>Repeticiones</h3>
+                  <RepeatsPane key={round.id} editor={editor} round={round} />
+                </section>
+              </>
+            )}
+          </div>
+          <Notice editor={editor} />
+        </aside>
+      </div>
+    );
+
   return (
     <div className="rounds-step">
-      <div className="rounds-canvas">
-        <FabricCanvas
-          fabric={fabric}
-          expanded={editor.expanded}
-          warnings={editor.warnings}
-          selection={editor.selection}
-          follow={follow ?? false}
-          onSelect={(s) => (s ? choose(s.round, s.position) : choose(index))}
-        />
-      </div>
+      {canvas}
       <div className="rounds-panel">
         {round && (
           <>
@@ -69,7 +114,14 @@ export function RoundsStep({
             <div className="rounds-pane" role="tabpanel">
               {tab === "stitch" && <StitchPane editor={editor} round={round} />}
               {tab === "motif" && <MotifPane key={round.id} editor={editor} round={round} />}
-              {tab === "repeats" && <RepeatsPane key={round.id} editor={editor} round={round} />}
+              {tab === "repeats" && (
+                <>
+                  <RepeatsPane key={round.id} editor={editor} round={round} />
+                  <div className="rounds-row">
+                    <FlatButton editor={editor} />
+                  </div>
+                </>
+              )}
             </div>
           </>
         )}
@@ -82,10 +134,12 @@ export function RoundsStep({
   );
 }
 
-function RoundTitle({ editor, onOpen }: { editor: RoundEditor; onOpen(): void }) {
+/** Con `onOpen`, el nombre abre la lista y el aviso se resume; sin él, la lista ya está a la vista. */
+function RoundTitle({ editor, onOpen }: { editor: RoundEditor; onOpen?: () => void }) {
   const { shape, index, rounds, warnings } = editor;
   const noun = shape === "circle" ? "Vuelta" : "Fila";
-  const [first, ...more] = warnings[index] ?? [];
+  const all = warnings[index] ?? [];
+  const name = `${noun} ${index + 1} de ${rounds.length}`;
   return (
     <div className="rounds-title">
       <button
@@ -98,16 +152,22 @@ function RoundTitle({ editor, onOpen }: { editor: RoundEditor; onOpen(): void })
         ‹
       </button>
       <div>
-        <button type="button" onClick={onOpen}>
-          {noun} {index + 1} de {rounds.length}
-        </button>
-        {first ? (
+        {onOpen ? (
+          <button type="button" onClick={onOpen}>
+            {name}
+          </button>
+        ) : (
+          <h2>{name}</h2>
+        )}
+        {all.length === 0 ? (
+          <small>✓ Plana (estimado)</small>
+        ) : onOpen ? (
           <small className="bad">
-            {localText(shape, warningText(first))}
-            {more.length > 0 && ` y ${more.length} más`}
+            {localText(shape, warningText(all[0]!))}
+            {all.length > 1 && ` y ${all.length - 1} más`}
           </small>
         ) : (
-          <small>✓ Plana (estimado)</small>
+          <WarningLines editor={editor} />
         )}
       </div>
       <button
@@ -120,6 +180,27 @@ function RoundTitle({ editor, onOpen }: { editor: RoundEditor; onOpen(): void })
         ›
       </button>
     </div>
+  );
+}
+
+function WarningLines({ editor }: { editor: RoundEditor }) {
+  const { shape, index, warnings } = editor;
+  const all = warnings[index] ?? [];
+  const zones = all.filter((w) => w.kind === "zone");
+  const hidden = zones.length - MAX_ZONES;
+  return (
+    <>
+      {[...all.filter((w) => w.kind !== "zone"), ...zones.slice(0, MAX_ZONES)].map((w, i) => (
+        <small key={i} className="bad">
+          {localText(shape, warningText(w))}
+        </small>
+      ))}
+      {hidden > 0 && (
+        <small className="bad">
+          {localText(shape, `Y ${hidden} ${hidden === 1 ? "aviso" : "avisos"} más en esta vuelta.`)}
+        </small>
+      )}
+    </>
   );
 }
 
@@ -259,39 +340,34 @@ function RepeatsPane({ editor, round }: { editor: RoundEditor; round: Round }) {
   }
 
   return (
-    <>
-      <div className="rounds-row rounds-repeats">
-        <button
-          type="button"
-          aria-label="Quitar una repetición"
-          disabled={value <= 1}
-          onClick={() => editor.setRepeats(value - 1)}
-        >
-          −
-        </button>
-        <input
-          aria-label="Repeticiones"
-          inputMode="numeric"
-          value={draft ?? value}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-            if (e.key === "Escape") setDraft(null);
-          }}
-        />
-        <button
-          type="button"
-          aria-label="Agregar una repetición"
-          onClick={() => editor.setRepeats(value + 1)}
-        >
-          +
-        </button>
-      </div>
-      <div className="rounds-row">
-        <FlatButton editor={editor} />
-      </div>
-    </>
+    <div className="rounds-row rounds-repeats">
+      <button
+        type="button"
+        aria-label="Quitar una repetición"
+        disabled={value <= 1}
+        onClick={() => editor.setRepeats(value - 1)}
+      >
+        −
+      </button>
+      <input
+        aria-label="Repeticiones"
+        inputMode="numeric"
+        value={draft ?? value}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+          if (e.key === "Escape") setDraft(null);
+        }}
+      />
+      <button
+        type="button"
+        aria-label="Agregar una repetición"
+        onClick={() => editor.setRepeats(value + 1)}
+      >
+        +
+      </button>
+    </div>
   );
 }
 

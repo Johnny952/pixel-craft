@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { STITCHES } from "@/lib/crochet/fabric/catalogue";
 import type { Fabric } from "@/lib/crochet/fabric/types";
 import { NewFabric } from "./NewFabric";
@@ -7,11 +7,20 @@ import { NewFabric } from "./NewFabric";
 export function StartStep({
   fabric,
   onCreate,
+  onCreating,
 }: {
   fabric: Fabric | null;
-  onCreate(f: Fabric): void;
+  onCreate(f: Fabric): Promise<void> | void;
+  /** Avisa mientras el formulario de otro tejido tapa el que está abierto. */
+  onCreating?(creating: boolean): void;
 }) {
   const [creating, setCreating] = useState(false);
+  useEffect(() => {
+    onCreating?.(creating);
+    return () => {
+      onCreating?.(false);
+    };
+  }, [creating, onCreating]);
   if (!fabric) return <NewFabric onCreate={onCreate} />;
   if (creating)
     return (

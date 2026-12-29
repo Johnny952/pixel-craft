@@ -100,48 +100,29 @@ describe("desplazamiento al cambiar de paso o de trabajo en /imagen", () => {
 });
 
 describe("desplazamiento al cambiar de paso o de trabajo en /tejidos", () => {
-  const nameField = () => screen.findByRole("textbox", { name: "Nombre del tejido" });
+  // Abrir otro tejido o empezar uno pasa por el menú, que desmonta la pantalla entera.
+  const panel = (container: HTMLElement) => container.querySelector(".rounds-scrollable")!;
   async function existing() {
     await storage.saveFabric("a", { ...sampleDoily(), name: "Mantel" }, true);
-    const view = await open("/tejidos?paso=medida");
-    await nameField();
+    const view = await open("/tejidos?paso=vueltas");
+    await screen.findByRole("heading", { name: /^Vuelta \d+ de \d+$/ });
+    panel(view.container).scrollTop = 200;
+    expect(panel(view.container).scrollTop).toBe(200);
     return view;
   }
 
   it("vuelve arriba al cambiar de etapa", async () => {
     const { container } = await existing();
-    scrollDown(container);
-    step(/Tejer/);
-    await waitFor(() => expect(box(container).scrollTop).toBe(0));
-  });
-
-  it("vuelve arriba al empezar uno nuevo", async () => {
-    const { container } = await existing();
-    scrollDown(container);
-    await act(async () => click("Nuevo"));
-    await screen.findByRole("heading", { name: "Empieza un tejido" });
-    expect(box(container).scrollTop).toBe(0);
-  });
-
-  it("vuelve arriba al abrir otro tejido", async () => {
-    await storage.saveFabric("b", { ...sampleDoily(), name: "Posavasos" }, true);
-    const { container } = await existing();
-    const other =
-      ((await nameField()) as HTMLInputElement).value === "Mantel" ? "Posavasos" : "Mantel";
-    scrollDown(container);
-    click("Mis tejidos");
-    fireEvent.click(await screen.findByRole("button", { name: `Abrir ${other}` }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    // Abrir un tejido lleva a sus vueltas: la barra dice cuál es.
-    await waitFor(() => expect(within(screen.getByRole("banner")).getByText(other)).toBeVisible());
-    expect(box(container).scrollTop).toBe(0);
+    step(/Color y medida/);
+    await screen.findByLabelText("Color");
+    step(/Vueltas/);
+    await screen.findByRole("heading", { name: /^Vuelta \d+ de \d+$/ });
+    expect(panel(container).scrollTop).toBe(0);
   });
 
   it("no se mueve al editar el mismo tejido", async () => {
     const { container } = await existing();
-    scrollDown(container);
-    fireEvent.change(await nameField(), { target: { value: "Otro" } });
-    await waitFor(async () => expect(await nameField()).toHaveValue("Otro"));
-    expect(box(container).scrollTop).toBe(200);
+    click("Agregar");
+    expect(panel(container).scrollTop).toBe(200);
   });
 });

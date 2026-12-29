@@ -169,6 +169,7 @@ describe("the measured screens and steps", () => {
       ["fabric-rounds-motif", "/tejidos?paso=vueltas", false],
       ["fabric-rounds-repeats", "/tejidos?paso=vueltas", false],
       ["fabric-round-list", "/tejidos?paso=vueltas", false],
+      ["fabric-measure", "/tejidos?paso=medida", false],
       ["fabric-knit", "/tejidos?paso=tejer", false],
       ["knit-image", "/imagen?paso=tejer", false],
       ["knit-fabric", "/tejidos?paso=tejer", false],

@@ -99,6 +99,12 @@ const onListClosed = (total) => `(async () => {
   await closed(document.querySelector('[role="dialog"] [aria-label="Cerrar"]'));
 })()`;
 
+// Sent as source: fails if the seed named `name` is not the one open on «Color y medida».
+const onMeasure = (name) => `(() => {
+  if (!document.body.textContent.includes(${JSON.stringify(name)}) || !document.querySelector('[aria-label="Medida final"]'))
+    throw new Error("No se cargó «" + ${JSON.stringify(name)} + "»");
+})()`;
+
 // Sent as source: fails unless «Crear tejido» can be seen whole without scrolling (toasts pass).
 const onStart = `(() => {
   const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Crear tejido");
@@ -169,6 +175,12 @@ export const STEPS = [
     seed: "knit-fabric-60.json",
     act: onRounds("Tapete de sesenta", 60),
     after: onListClosed(60),
+  },
+  {
+    name: "fabric-measure",
+    ...editing,
+    path: "/tejidos?paso=medida",
+    act: onMeasure("Tapete de medida"),
   },
   { name: "fabric-knit", ...fabric, act: act("Tapete de medida") },
   // En una foto no hay avisos, solo notas.
