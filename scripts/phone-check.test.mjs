@@ -156,13 +156,15 @@ describe("the measured screens and steps", () => {
     ]);
   });
 
-  it("starts with the five current screens, not yet required to pass", () => {
-    expect(STEPS.map((step) => [step.path, step.pending])).toEqual([
-      ["/", true],
-      ["/?phase=1", true],
-      ["/?phase=2", true],
-      ["/tejidos", true],
-      ["/tejidos?etapa=1", true],
+  it("requires the two Tejer screens to pass and walks each work", () => {
+    expect(STEPS.map((step) => [step.name, step.path, !!step.pending])).toEqual([
+      ["home", "/", true],
+      ["image-compile", "/?phase=1", true],
+      ["image-knit", "/?phase=2", false],
+      ["fabric", "/tejidos", true],
+      ["fabric-knit", "/tejidos?etapa=1", false],
+      ["knit-image", "/?phase=2", false],
+      ["knit-fabric", "/tejidos?etapa=1", false],
     ]);
   });
 });

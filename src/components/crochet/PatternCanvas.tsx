@@ -48,7 +48,7 @@ export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,complete
   return <div className="pattern-surface" ref={surface}>
     <TransformWrapper initialScale={0.72} minScale={0.15} maxScale={12} {...camera.wrapper} wheel={{step:0.07}} panning={{disabled:!!onCell,velocityDisabled:follow}} doubleClick={{disabled:true}}>
       {({zoomIn,zoomOut,centerView})=><>
-        <div className="view-tools"><Button variant="secondary" size="icon" title="Alejar" aria-label="Alejar" onClick={()=>zoomOut()}><Minus/></Button><span className="view-label">Vista del patrón</span><Button variant="secondary" size="icon" title="Acercar" aria-label="Acercar" onClick={()=>zoomIn()}><Plus/></Button><Button variant="secondary" size="icon" title="Centrar patrón" aria-label="Centrar patrón" onClick={()=>{camera.moved();centerView(0.72);}}><Scan/></Button></div>
+        <div className="view-tools"><Button variant="secondary" size="icon" title="Alejar" aria-label="Alejar" onClick={()=>zoomOut()}><Minus/></Button><span className="view-label">Vista del patrón</span><Button variant="secondary" size="icon" title="Acercar" aria-label="Acercar" onClick={()=>zoomIn()}><Plus/></Button><Button variant="secondary" size="icon" title="Centrar patrón" aria-label="Centrar patrón" onClick={()=>{camera.moved();centerView(0.72,follow?0:undefined);}}><Scan/></Button></div>
         {camera.lost&&<Button variant="secondary" size="icon" className="absolute right-2 top-8 z-[5] size-11" title="Centrar" aria-label="Centrar" onClick={camera.center}><LocateFixed/></Button>}
         <TransformComponent wrapperClass="pattern-transform" contentClass="pattern-content">
           <canvas ref={ref} aria-label="Cuadrícula del patrón" className={onCell?'pattern-board editing':'pattern-board'}

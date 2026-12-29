@@ -244,7 +244,7 @@ export function FabricCanvas({
                 aria-label="Ver todo"
                 onClick={() => {
                   camera.moved();
-                  resetTransform();
+                  resetTransform(follow ? 0 : undefined);
                 }}
               >
                 <Scan />

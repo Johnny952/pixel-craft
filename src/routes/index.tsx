@@ -15,7 +15,7 @@ import { MAX_NAME } from '@/lib/crochet/project-schema';
 import { SetupPanel } from '@/components/crochet/SetupPanel';
 import { Composer } from '@/components/crochet/Composer';
 import { Compiler } from '@/components/crochet/Compiler';
-import { Tracker } from '@/components/crochet/Tracker';
+import { KnittingScreen } from '@/components/crochet/knitting/KnittingScreen';
 import { ExportPdfButton } from '@/components/crochet/ExportPdfButton';
 import { ExportPngButton } from '@/components/crochet/ExportPngButton';
 import { ProjectsDialog } from '@/components/crochet/ProjectsDialog';
@@ -79,6 +79,9 @@ function Index(){
     if(!window.confirm('¿Descartar el proyecto que no se pudo leer? Se borrará de este navegador y no se podrá recuperar.'))return;
     try{await discardUnreadable();}catch{toast.error('No se pudo descartar. Inténtalo de nuevo.');}
   };
+  if(loaded&&!choosing&&stage===2)return <KnittingScreen key={`${id}-${dark?'dark':'light'}`} source={{kind:'image',project,update}} name={project.name} status={saved}
+    onBack={()=>void navigate({to:'/',search:{}})} onDesign={()=>setStage(0)}
+    notice={<OutdatedNotice project={project} onCompile={()=>setStage(1)}/>}/>;
   return <WorkShell name={choosing?'Punto a Punto':project.name} status={saved}
     onBack={()=>void navigate({to:'/',search:{}})}
     steps={choosing?undefined:stages.map((s,i)=>({id:String(i),label:s.label}))} step={String(stage)} onStep={id=>setStage(Number(id))} stepsLabel="Fases del proyecto"
@@ -90,8 +93,7 @@ function Index(){
     {saved==='blocked'&&<div className="work-alert" role="alert"><p><strong>Tus cambios no se están guardando.</strong> No pudimos abrir el almacenamiento de este navegador. Exporta el proyecto antes de cerrar y recarga la página para volver a intentarlo.</p></div>}
     {!choosing&&<p className="step-hint">{stages[stage]!.detail}</p>}
     {loaded&&!choosing&&stage===1&&<OutdatedNotice project={project}/>}
-    {loaded&&!choosing&&stage===2&&<OutdatedNotice project={project} onCompile={()=>setStage(1)}/>}
-    <main className="studio-main" key={`${id}-${dark?'dark':'light'}`}>{!loaded?<div className="loading-project">Abriendo tu taller…</div>:choosing?<Welcome onPhotos={startPhotos} onExample={startExample} onFabric={()=>void navigate({to:'/tejidos'})}/>:stage===0?<div className="design-layout"><aside className="studio-sidebar design-settings"><SetupPanel settings={project.settings} onChange={s=>update(p=>({...p,settings:s}))}/><div className="design-note"><Flower2/><strong>Cada punto, una posibilidad.</strong><span>{project.settings.cols} × {project.settings.rows} · {project.settings.cols*project.settings.rows} puntos</span></div><Button className="w-full" onClick={()=>setStage(1)}><WandSparkles/>Continuar a compilar<ChevronRight/></Button></aside><Composer settings={project.settings} layers={project.layers} background={project.compile.background} onLayers={fn=>update(p=>({...p,layers:fn(p.layers)}))} onAddImage={layer=>update(p=>addImage(p,layer))}/></div>:stage===1?<Compiler project={project} update={update}/>:<Tracker project={project} update={update}/>}</main>
+    <main className="studio-main" key={`${id}-${dark?'dark':'light'}`}>{!loaded?<div className="loading-project">Abriendo tu taller…</div>:choosing?<Welcome onPhotos={startPhotos} onExample={startExample} onFabric={()=>void navigate({to:'/tejidos'})}/>:stage===0?<div className="design-layout"><aside className="studio-sidebar design-settings"><SetupPanel settings={project.settings} onChange={s=>update(p=>({...p,settings:s}))}/><div className="design-note"><Flower2/><strong>Cada punto, una posibilidad.</strong><span>{project.settings.cols} × {project.settings.rows} · {project.settings.cols*project.settings.rows} puntos</span></div><Button className="w-full" onClick={()=>setStage(1)}><WandSparkles/>Continuar a compilar<ChevronRight/></Button></aside><Composer settings={project.settings} layers={project.layers} background={project.compile.background} onLayers={fn=>update(p=>({...p,layers:fn(p.layers)}))} onAddImage={layer=>update(p=>addImage(p,layer))}/></div>:<Compiler project={project} update={update}/>}</main>
     <footer className="app-footer"><span><ShieldCheck/>Tus imágenes y tu progreso se quedan contigo.</span><span>Una imagen. Muchos puntos. Algo tuyo.</span><span>Hecho para crear, punto a punto.<Flower2/></span></footer>
     </ScrollBox>}>
     <WrongSection kind="fabric" open={foreign!==null} onAccept={openInFabrics} onClose={()=>setForeign(null)}/>

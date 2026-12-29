@@ -91,10 +91,10 @@ describe("/tejidos", () => {
   it("goes from one stage to the other through the address", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
     const { router } = await open("/tejidos?etapa=1");
-    await nameField();
-    expect(screen.getByRole("button", { name: /Tejer/ })).toHaveAttribute("aria-current", "step");
-    expect(screen.getByRole("button", { name: /^Siguiente/ })).toBeInTheDocument();
-    click(/Diseñar/);
+    expect(await screen.findByRole("button", { name: /^Siguiente/ })).toBeInTheDocument();
+    // Tejer no tiene fila de pasos: se vuelve con «Volver a cambiar el diseño».
+    expect(screen.queryByRole("button", { name: /Tejer/ })).not.toBeInTheDocument();
+    click("Diseñar");
     expect(await screen.findByRole("list", { name: "Vueltas" })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ etapa: 0 });
   });
@@ -249,26 +249,39 @@ function marksCalls() {
 }
 
 describe("the colours of the marks", () => {
-  it.each([
-    ["Diseñar", "/tejidos", ["--ring"]],
-    ["Tejer", "/tejidos?etapa=1", ["--primary", "--canvas"]],
-  ])("follow the theme in «%s»", async (_, url, tokens) => {
+  it("follow the theme in «Diseñar»", async () => {
     stubTokens();
     await storage.saveFabric("a", sampleDoily(), true);
-    await open(url);
+    await open();
     await screen.findByRole("img");
-    // Algo resaltado: un punto elegido en el diseño, el primer paso al tejer.
-    if (url === "/tejidos") tap(6, 8);
-    else click(/^Siguiente/);
+    // Algo resaltado: un punto elegido en el diseño.
+    tap(6, 8);
     for (const theme of ["light", "dark", "light"]) {
       if (theme === "dark") click("Modo oscuro");
       else if (document.documentElement.classList.contains("dark")) click("Modo claro");
       await waitFor(() => {
         const styles = marksCalls().map((call) => call.style);
-        for (const token of tokens) expect(styles).toContain(theme + token);
+        expect(styles).toContain(theme + "--ring");
       });
       painted();
     }
+  });
+
+  // Tejer no tiene botón de tema: llega elegido y el dibujo tiene que respetarlo.
+  it("use the stored theme in «Tejer»", async () => {
+    stubTokens();
+    localStorage.setItem("punto-theme", "dark");
+    await storage.saveFabric("a", sampleDoily(), true);
+    await open("/tejidos?etapa=1");
+    await screen.findByRole("img");
+    click(/^Siguiente/);
+    await waitFor(() => {
+      const styles = marksCalls().map((call) => call.style);
+      expect(styles).toContain("dark--primary");
+      expect(styles).toContain("dark--canvas");
+    });
+    localStorage.removeItem("punto-theme");
+    document.documentElement.classList.remove("dark");
   });
 });
 

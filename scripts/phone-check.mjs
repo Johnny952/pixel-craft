@@ -15,18 +15,64 @@ export const SCREENS = [
 ];
 
 /**
- * What to measure. `seed` names a file in scripts/phone-seeds that is imported first, `act` is
- * JavaScript run in the page before measuring (throwing is a problem) and `pending` reports
- * without failing.
+ * Runs inside the page, sent as source: fails if the seed named `name` did not load. With `walk`,
+ * knits the whole work checking that «Siguiente» never moves, and goes back to the longest step.
+ */
+export async function knit(name, walk) {
+  if (!document.body.textContent.includes(name)) throw new Error(`No se cargó «${name}»`);
+  const button = (text) =>
+    [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === text);
+  const next = button("Siguiente");
+  if (!next) throw new Error("No hay botón «Siguiente»");
+  if (!walk) return;
+  const painted = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50)));
+  const place = () => JSON.stringify(next.getBoundingClientRect());
+  const start = place();
+  let steps = 0;
+  let longest = -1;
+  let length = 0;
+  let noticed = false;
+  let scrolled = false;
+  for (;;) {
+    const size = document.querySelector(".knit-instruction").textContent.length;
+    if (size > length) [longest, length] = [steps, size];
+    noticed ||= !!document.querySelector(".knit-notice");
+    scrolled ||= !!document.querySelector(".knit-more");
+    if (next.disabled) break;
+    if (steps > 50) throw new Error("El tejido no termina");
+    next.click();
+    steps++;
+    await painted();
+    if (place() !== start) throw new Error(`«Siguiente» se movió en el paso ${steps}`);
+  }
+  if (!noticed) throw new Error("Ningún paso mostró una nota o un aviso");
+  if (!scrolled) throw new Error("Ninguna instrucción fue tan larga como para desplazarse");
+  for (; steps > longest; steps--) {
+    button("Anterior").click();
+    await painted();
+    if (place() !== start) throw new Error(`«Siguiente» se movió al volver al paso ${steps - 1}`);
+  }
+}
+
+const act = (name, walk) => `(${knit})(${JSON.stringify(name)}, ${walk})`;
+const image = { path: "/?phase=2", seedAt: "/", seed: "knit-image.json" };
+const fabric = { path: "/tejidos?etapa=1", seedAt: "/tejidos", seed: "knit-fabric.json" };
+
+/**
+ * What to measure. `seed` names a file in scripts/phone-seeds that is imported first, on `seedAt`
+ * when `path` has nowhere to import, `act` is JavaScript run in the page before measuring
+ * (throwing is a problem) and `pending` reports without failing.
  *
- * @type {{ name: string, path: string, seed?: string, act?: string, pending?: boolean }[]}
+ * @type {{ name: string, path: string, seedAt?: string, seed?: string, act?: string, pending?: boolean }[]}
  */
 export const STEPS = [
   { name: "home", path: "/", pending: true },
   { name: "image-compile", path: "/?phase=1", pending: true },
-  { name: "image-knit", path: "/?phase=2", pending: true },
+  { name: "image-knit", ...image, act: act("Muestra de medida", false) },
   { name: "fabric", path: "/tejidos", pending: true },
-  { name: "fabric-knit", path: "/tejidos?etapa=1", pending: true },
+  { name: "fabric-knit", ...fabric, act: act("Tapete de medida", false) },
+  { name: "knit-image", ...image, act: act("Muestra de medida", true) },
+  { name: "knit-fabric", ...fabric, act: act("Tapete de medida", true) },
 ];
 
 const CHROME = "/usr/bin/google-chrome";
@@ -374,10 +420,10 @@ async function measureOne(chrome, url, step, [width, height], shots) {
       return result.value;
     };
     const settle = () => evaluate(`(${settled})()`);
-    const open = async () => {
+    const open = async (at = step.path) => {
       const loaded = chrome.event("Page.loadEventFired", sessionId);
-      const { errorText } = await send("Page.navigate", { url: new URL(step.path, url).href });
-      if (errorText) throw new Error(`No se pudo abrir ${step.path}: ${errorText}`);
+      const { errorText } = await send("Page.navigate", { url: new URL(at, url).href });
+      if (errorText) throw new Error(`No se pudo abrir ${at}: ${errorText}`);
       await loaded;
       await settle();
     };
@@ -390,7 +436,7 @@ async function measureOne(chrome, url, step, [width, height], shots) {
       mobile: true,
     });
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-    await open();
+    await open(step.seedAt);
 
     if (step.seed) {
       const { root } = await send("DOM.getDocument");
@@ -398,7 +444,7 @@ async function measureOne(chrome, url, step, [width, height], shots) {
         nodeId: root.nodeId,
         selector: 'input[type="file"][accept*="json"]',
       });
-      if (!nodeId) throw new Error(`${step.path} no tiene dónde importar ${step.seed}`);
+      if (!nodeId) throw new Error(`${step.seedAt ?? step.path} no tiene dónde importar ${step.seed}`);
       await send("DOM.setFileInputFiles", { nodeId, files: [path.resolve(SEEDS, step.seed)] });
       await settle();
       await open();

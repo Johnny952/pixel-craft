@@ -14,9 +14,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Designer } from "@/components/crochet/fabric/Designer";
-import { Knitter } from "@/components/crochet/fabric/Knitter";
 import { FabricsDialog } from "@/components/crochet/fabric/FabricsDialog";
 import { NewFabric } from "@/components/crochet/fabric/NewFabric";
+import { KnittingScreen } from "@/components/crochet/knitting/KnittingScreen";
 import { WrongSection } from "@/components/crochet/WrongSection";
 import { Button } from "@/components/ui/button";
 import {
@@ -156,6 +156,18 @@ function FabricStudio() {
       toast.error("No se pudo descartar. Inténtalo de nuevo.");
     }
   }
+
+  if (current && stage === 1)
+    return (
+      <KnittingScreen
+        key={`${id}-${dark ? "dark" : "light"}`}
+        source={{ kind: "fabric", fabric: current, track: studio.track }}
+        name={current.name}
+        status={saved}
+        onBack={() => void navigate({ to: "/" })}
+        onDesign={() => go(0)}
+      />
+    );
 
   return (
     <WorkShell
@@ -332,7 +344,7 @@ function FabricStudio() {
                   }
                 />
               </>
-            ) : stage === 0 ? (
+            ) : (
               <Designer
                 fabric={current}
                 design={design}
@@ -341,8 +353,6 @@ function FabricStudio() {
                 canUndo={studio.canUndo}
                 canRedo={studio.canRedo}
               />
-            ) : (
-              <Knitter fabric={current} track={studio.track} />
             )}
           </main>
 
