@@ -415,6 +415,7 @@
   .view-tools button { width:44px;height:44px; }
   .view-tools { bottom:8px; }
   .knit-alerts button { min-width:44px;min-height:44px; }
+  .photo-screen > .work-alert button { min-width:44px;min-height:44px;font-size:14px; }
   .view-label { display:none; }
   .pattern-ruler { font-size:14px; }
   .pattern-ruler span { padding:2px; }
@@ -936,6 +937,7 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
 }
 .photo-screen > .work-alert {
   margin: 4px 8px;
+  padding: 8px 12px;
   max-height: 30%;
   overflow-y: auto;
   font-size: 14px;

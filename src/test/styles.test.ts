@@ -61,4 +61,13 @@ describe("styles.css", () => {
     expect(bodies(".knit-alerts > .update-notice").join(" ")).toContain("margin: 8px");
     expect(css).not.toContain('[role="alert"]');
   });
+
+  it("en celular deja pulsar los botones del aviso de proyecto ilegible en /imagen", () => {
+    const rule = /\.photo-screen > \.work-alert button \{([^}]*)\}/.exec(
+      phoneBlocks.join("\n"),
+    )?.[1];
+    expect(rule).toContain("min-width:44px");
+    expect(rule).toContain("min-height:44px");
+    expect(rule).toContain("font-size:14px");
+  });
 });
