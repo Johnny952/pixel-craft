@@ -1,11 +1,10 @@
 import { describe,it,expect } from 'vitest';
-import { applyCompilation,compilationLoss,outdatedPattern } from './compilation-result';
+import { applyCompilation,compilationLoss } from './compilation-result';
 import { defaultProject } from './defaults';
 import { hexToRgb } from './color';
 import { runPipeline } from './pipeline';
 import { projectSchema } from './project-schema';
-import { STITCHES,physicalDimensions } from './stitches';
-import type { Project,Settings } from './types';
+import type { Project } from './types';
 
 describe('palette consistency',()=>{
   it('automatic palette generation defaults to off',()=>expect(defaultProject().compile.autoPalette).toBe(false));
@@ -64,40 +63,6 @@ describe('work already done on the pattern',()=>{
   it('remembers manual edits across save and load',()=>{
     const p=working();expect(projectSchema.parse({...p,pattern:{...p.pattern,edited:true}}).pattern?.edited).toBe(true);
     expect(projectSchema.safeParse(p).success).toBe(true);
-  });
-});
-
-describe('pattern compiled for other settings',()=>{
-  const compile=(p:Project,cols:number,rows:number)=>applyCompilation(p,{cells:Array<number>(cols*rows).fill(0),palette:[[0,0,0]]},cols,rows);
-  const compiled=(settings:Partial<Settings>={})=>{const p=defaultProject();const s={...p.settings,cols:2,rows:2,...settings};const d=physicalDimensions(s);return compile({...p,settings:s},d.cols,d.rows);};
-  const change=(p:Project,settings:Partial<Settings>):Project=>({...p,settings:{...p.settings,...settings}});
-  it('is up to date right after compiling, for every stitch',()=>{
-    for(const {id} of STITCHES)expect(outdatedPattern(compiled({stitch:id}))).toBeNull();
-  });
-  it('tells when the stitch changed, even if the size in stitches is the same',()=>expect(outdatedPattern(change(compiled(),{stitch:'dc'}))).toBe('la puntada'));
-  it('tells when the size changed',()=>expect(outdatedPattern(change(compiled(),{cols:3}))).toBe('el tamaño'));
-  it('names both when stitch and size changed',()=>expect(outdatedPattern(change(compiled(),{stitch:'dc',rows:3}))).toBe('la puntada y el tamaño'));
-  it('the gauge only matters with the custom stitch',()=>{
-    expect(outdatedPattern(change(compiled({stitch:'custom'}),{gaugeRows:33}))).toBe('el calibre');
-    expect(outdatedPattern(change(compiled(),{gaugeRows:33}))).toBeNull();
-  });
-  it('the working order does not make it outdated',()=>expect(outdatedPattern(change(compiled(),{reading:'diagonal',start:'tl'}))).toBeNull());
-  it('going back to the compiled settings or compiling again clears it',()=>{
-    const p=change(compiled(),{stitch:'dc'});
-    expect(outdatedPattern(change(p,{stitch:'sc'}))).toBeNull();
-    expect(outdatedPattern(compile(p,2,2))).toBeNull();
-  });
-  it('nothing to tell without a pattern',()=>expect(outdatedPattern({...change(compiled(),{stitch:'dc'}),pattern:null})).toBeNull());
-  it('covers the sample project',()=>{
-    expect(outdatedPattern(defaultProject())).toBeNull();
-    expect(outdatedPattern(change(defaultProject(),{stitch:'dc'}))).toBe('la puntada');
-  });
-  it('survives save and load',()=>expect(outdatedPattern(projectSchema.parse(change(compiled(),{stitch:'dc'})) as Project)).toBe('la puntada'));
-  it('older projects without the record load and are judged by their size only',()=>{
-    const p=compiled();const old=projectSchema.parse({...p,pattern:{cols:2,rows:2,cells:[0,0,0,0]}}) as Project;
-    expect(outdatedPattern(old)).toBeNull();
-    expect(outdatedPattern(change(old,{stitch:'dc'}))).toBeNull();
-    expect(outdatedPattern(change(old,{stitch:'filet'}))).toBe('la puntada o el tamaño');
   });
 });
 

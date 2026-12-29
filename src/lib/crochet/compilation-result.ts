@@ -1,7 +1,6 @@
 import { buildsPalette, type CompileResult } from './pipeline';
 import type { CompileOptions, PatternShape, Project, Settings } from './types';
 import { rgbToHex } from './color';
-import { physicalDimensions } from './stitches';
 import { inputMarks, settingsAfterCompile } from './recalculation';
 
 const sameSize=(p:Project,cols:number,rows:number)=>p.pattern?.cols===cols&&p.pattern.rows===rows;
@@ -37,26 +36,6 @@ export function applyCompilation(project: Project, result: CompileResult, cols: 
   return {...project,settings:settingsAfterCompile(project),palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings),madeWith:inputMarks(project),...(kept?{paletteEdited:true}:{})},progress,lineNotes:same?project.lineNotes:undefined};
 }
 
-/** Everything a compilation depends on; the yarn estimate is not part of it. */
-export function compilationInputs(p:Project) {
-  return JSON.stringify([{...p.settings,yarn:undefined},p.layers,p.compile,p.palette]);
-}
-
 export function patternShape({stitch,cols,rows,gaugeStitches,gaugeRows}: Settings): PatternShape {
   return {stitch,cols,rows,gaugeStitches,gaugeRows};
-}
-
-/** What changed in the settings since the pattern was compiled, worded for the user, or null if it still matches. */
-export function outdatedPattern({pattern,settings}: Project): string | null {
-  if(!pattern)return null;
-  const made=pattern.madeFor;
-  if(!made){
-    const size=physicalDimensions(settings);
-    return size.cols===pattern.cols&&size.rows===pattern.rows?null:'la puntada o el tamaño';
-  }
-  const changes:string[]=[];
-  if(made.stitch!==settings.stitch)changes.push('la puntada');
-  else if(made.stitch==='custom'&&(made.gaugeStitches!==settings.gaugeStitches||made.gaugeRows!==settings.gaugeRows))changes.push('el calibre');
-  if(made.cols!==settings.cols||made.rows!==settings.rows)changes.push('el tamaño');
-  return changes.length?changes.join(' y '):null;
 }

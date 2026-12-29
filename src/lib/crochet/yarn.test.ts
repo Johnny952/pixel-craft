@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { compilationInputs } from "./compilation-result";
 import { defaultProject } from "./defaults";
 import { projectSchema } from "./project-schema";
 import type { Project, Settings, StitchId } from "./types";
@@ -81,6 +80,4 @@ describe("saved yarn settings", () => {
   });
   it("reject impossible numbers", () =>
     expect(projectSchema.safeParse({ ...p, settings: { ...p.settings, yarn: { ballMetres: 0 } } }).success).toBe(false));
-  it("do not make a running compilation stale", () =>
-    expect(compilationInputs({ ...p, settings: { ...p.settings, yarn: { ballMetres: 210 } } })).toBe(compilationInputs(p)));
 });

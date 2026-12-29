@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { usePhone } from "@/hooks/use-phone";
 import { defaultProject } from "@/lib/crochet/defaults";
+import { MAX_STITCHES } from "@/lib/crochet/fabric/limits";
 import { keepLayerInside } from "@/lib/crochet/layers";
 import { defaultReading, recalculation, withStitch } from "@/lib/crochet/recalculation";
 import { cellRatio, passesPerRow, STITCHES, worldSize } from "@/lib/crochet/stitches";
@@ -24,7 +25,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "reading", label: "Lectura" },
 ];
 const MAX_SIDE = 400;
-const MAX_STITCHES = 10_000;
 /** The longest a side can be beside the other; never below what it already is. */
 const longest = (side: number, other: number) =>
   Math.max(side, Math.max(1, Math.min(MAX_SIDE, Math.floor(MAX_STITCHES / other))));

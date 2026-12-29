@@ -225,6 +225,86 @@ describe("enlarge", () => {
   });
 });
 
+// Al 200 % y en las hojas: cada control se lleva a la vista antes de medirlo. Here each box
+// moves up by the scrollTop of the elements around it, as scrolling them would.
+describe("collect, reaching every control", () => {
+  let covered;
+  const rect = (el) => {
+    let [x, y, width, height] = (el.dataset.box ?? "0 0 0 0").split(" ").map(Number);
+    for (let p = el.parentElement; p; p = p.parentElement) y -= p.scrollTop;
+    return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height };
+  };
+  beforeEach(() => {
+    covered = () => false;
+    Element.prototype.checkVisibility = () => true;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function () {
+      return rect(this);
+    });
+    document.elementFromPoint = (x, y) =>
+      [...document.querySelectorAll("body *")].findLast((el) => {
+        const r = rect(el);
+        return !covered(el) && r.left <= x && x <= r.right && r.top <= y && y <= r.bottom;
+      }) ?? null;
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete Element.prototype.checkVisibility;
+    delete document.elementFromPoint;
+    document.body.innerHTML = "";
+  });
+
+  const button = (name, at) => `<button data-box="${at}">${name}</button>`;
+  const frame = (overflow, content, at = "0 0 360 100") =>
+    `<div class="frame" data-box="${at}" style="overflow-x:${overflow};overflow-y:${overflow}">${content}</div>`;
+  const measured = (html) => {
+    document.body.innerHTML = html;
+    for (const el of document.querySelectorAll(".frame"))
+      Object.defineProperty(el, "scrollTop", { value: 0, writable: true });
+    return problems({ ...collect(true), page: clean.page });
+  };
+
+  it("measures a control that scrolling its box brings into view", () => {
+    const list = frame("auto", button("Abajo", "0 700 100 20"));
+    expect(measured(list)).toEqual(["«Abajo» mide 100×20"]);
+    expect(document.querySelector(".frame").scrollTop).toBe(0);
+  });
+
+  it("accepts controls that are all whole once reached", () => {
+    const list = button("Arriba", "0 0 100 44") + button("Abajo", "0 700 100 44");
+    expect(measured(frame("auto", list))).toEqual([]);
+  });
+
+  it("names a control that no scrolling brings whole into view", () => {
+    const tall = frame("auto", button("Alto", "0 0 100 200"));
+    expect(measured(tall)).toEqual(["«Alto» no se puede medir"]);
+    const hidden = frame("hidden", button("Fuera", "0 200 100 44"));
+    expect(measured(hidden)).toContain("«Fuera» no se puede medir");
+    expect(measured(button("Lejos", "0 900 100 44"))).toContain("«Lejos» no se puede medir");
+  });
+
+  it("names a control with something on top of it", () => {
+    covered = (el) => el.tagName === "BUTTON";
+    const under = `<div data-box="0 0 100 44">${button("Debajo", "0 0 100 44")}</div>`;
+    expect(measured(under)).toEqual(["«Debajo» no se puede medir"]);
+  });
+
+  it("names a control squeezed to nothing, not one kept for screen readers", () => {
+    expect(measured(button("Aplastado", "0 0 100 0"))).toEqual(["«Aplastado» no se puede medir"]);
+    expect(measured(button("Lector", "0 0 1 1"))).toEqual([]);
+    expect(measured('<input aria-hidden="true" data-box="0 0 0 0">')).toEqual([]);
+  });
+
+  it("finds overlaps among controls that are only seen after scrolling", () => {
+    const pair = button("A", "0 700 100 44") + button("B", "60 700 100 44");
+    expect(measured(frame("auto", pair))).toEqual(["«A» y «B» se superponen"]);
+  });
+
+  it("measures the text that is scrolled out of view", () => {
+    const text = '<p data-box="0 700 100 12" style="font-size:10px">letra</p>';
+    expect(measured(frame("auto", text))).toEqual(["«letra» tiene texto de 10 px"]);
+  });
+});
+
 describe("the measured screens and steps", () => {
   it("uses the phone sizes", () => {
     expect(SCREENS).toEqual([
@@ -269,11 +349,25 @@ describe("the measured screens and steps", () => {
       ["knit-fabric", "/tejidos?paso=tejer"],
       ["knit-image-large", "/imagen?paso=tejer"],
       ["knit-fabric-large", "/tejidos?paso=tejer"],
+      ["sheet-image", "/imagen?paso=colores"],
+      ["sheet-fabric", "/tejidos?paso=vueltas"],
+      ["help-image-photo", "/imagen?paso=colores"],
+      ["help-image-colors", "/imagen?paso=colores"],
+      ["help-image-knit", "/imagen?paso=colores"],
+      ["help-image-save", "/imagen?paso=colores"],
+      ["help-fabric-start", "/tejidos?paso=vueltas"],
+      ["help-fabric-adjust", "/tejidos?paso=vueltas"],
     ]);
     expect(STEPS.filter((step) => step.large).map((step) => step.name)).toEqual([
       "knit-image-large",
       "knit-fabric-large",
     ]);
+  });
+
+  it("reaches every control in the design sheets and the help", () => {
+    const reached = STEPS.filter((step) => step.reach).map((step) => step.name);
+    expect(reached).toEqual(STEPS.map((s) => s.name).filter((n) => /^(sheet|help)-/.test(n)));
+    expect(reached).toHaveLength(8);
   });
 
   it("fills the saved list with twelve works of both modes", () => {

@@ -202,6 +202,32 @@ const onRetouch = `(async () => {
   if (yarns.length !== 32) throw new Error("La paleta tiene " + yarns.length + " colores, no 32");
 })()`;
 
+// Sent as source: opens the «Más» sheet of a design step and, with `part`, the help on it.
+const onSheet = (part) => `(async () => {
+  // Long enough for the sheet or the dialog to finish coming in.
+  const wait = () => new Promise((done) => setTimeout(done, 700));
+  const more = document.querySelector('[aria-label="Más"]');
+  if (!more) throw new Error("No hay botón «Más»");
+  more.click();
+  await wait();
+  const help = [...document.querySelectorAll('[role="dialog"] button')].find(
+    (b) => b.textContent.trim() === "Ayuda",
+  );
+  if (!help) throw new Error("No se abrió la hoja «Más»");
+  const part = ${JSON.stringify(part ?? null)};
+  if (!part) return;
+  help.click();
+  await wait();
+  const tab = [...document.querySelectorAll(".help-parts button")].find(
+    (b) => b.textContent.trim() === part,
+  );
+  if (!tab) throw new Error("No se abrió la ayuda con «" + part + "»");
+  tab.click();
+  await wait();
+  if (tab.getAttribute("aria-pressed") !== "true")
+    throw new Error("No se eligió «" + part + "» en la ayuda");
+})()`;
+
 export const STEPS = [
   {
     name: "menu",
@@ -279,6 +305,29 @@ export const STEPS = [
     act: act("Tapete de medida", ["note", "warning"]),
     large: true,
   },
+  // La hoja ⋯ y la ayuda de diseñar, que se desplazan por dentro.
+  { name: "sheet-image", ...colors, act: onSheet(), reach: true },
+  { name: "sheet-fabric", ...editing, act: onSheet(), reach: true },
+  ...[
+    ["photo", "Foto y tamaño"],
+    ["colors", "Colores"],
+    ["knit", "Tejer"],
+    ["save", "Guardar"],
+  ].map(([name, part]) => ({
+    name: `help-image-${name}`,
+    ...colors,
+    act: onSheet(part),
+    reach: true,
+  })),
+  ...[
+    ["start", "Empezar"],
+    ["adjust", "Ajustar"],
+  ].map(([name, part]) => ({
+    name: `help-fabric-${name}`,
+    ...editing,
+    act: onSheet(part),
+    reach: true,
+  })),
 ];
 
 const CHROME = "/usr/bin/google-chrome";
@@ -382,9 +431,24 @@ export function problems(report) {
     found.push(`La página se desplaza: ${scrollHeight} de ${height} px de alto`);
   if (scrollWidth > width)
     found.push(`La página se desplaza: ${scrollWidth} de ${width} px de ancho`);
+  found.push(...targetProblems(report.targets, report.page));
+  // What the boxes showed with each control scrolled into them; the same fault is said once.
+  for (const view of report.views ?? [])
+    found.push(...targetProblems(view, report.page).filter((p) => !found.includes(p)));
+  for (const name of report.unreached ?? []) found.push(`«${name}» no se puede medir`);
+  for (const t of report.texts)
+    if (t.size < 14) found.push(`«${t.name}» tiene texto de ${t.size} px`);
+  for (const f of report.fields)
+    if (f.size < 16) found.push(`El campo «${f.name}» tiene texto de ${f.size} px`);
+  return found;
+}
+
+/** What is wrong with the targets as they are on screen at one moment. */
+function targetProblems(targets, { width, height }) {
+  const found = [];
   // A target is its control and each of its labels; a flat box is one with no labels.
   const parts = (t) => t.rects ?? [t];
-  for (const t of report.targets) {
+  for (const t of targets) {
     if (!fits(parts(t))) {
       const [main] = [...parts(t)].sort((a, b) => b.width * b.height - a.width * a.height);
       found.push(`«${t.name}» mide ${main.width}×${main.height}`);
@@ -399,15 +463,11 @@ export function problems(report) {
     parts(t)
       .map((r) => (r.shown === undefined ? r : r.shown))
       .filter(Boolean);
-  report.targets.forEach((a, i) => {
-    for (const b of report.targets.slice(i + 1))
+  targets.forEach((a, i) => {
+    for (const b of targets.slice(i + 1))
       if (reached(a).some((one) => reached(b).some((other) => overlap(one, other))))
         found.push(`«${a.name}» y «${b.name}» se superponen`);
   });
-  for (const t of report.texts)
-    if (t.size < 14) found.push(`«${t.name}» tiene texto de ${t.size} px`);
-  for (const f of report.fields)
-    if (f.size < 16) found.push(`El campo «${f.name}» tiene texto de ${f.size} px`);
   return found;
 }
 
@@ -438,8 +498,12 @@ function overlap(a, b) {
   );
 }
 
-/** Runs inside the page: it is sent as source, so it cannot use anything from this file. */
-export function collect() {
+/**
+ * Runs inside the page: it is sent as source, so it cannot use anything from this file.
+ * With `reach`, every control is also scrolled into view inside its boxes and measured there,
+ * one that cannot be brought whole into view is named, and scrolled out text counts too.
+ */
+export function collect(reach) {
   const round = (n) => Math.round(n * 10) / 10;
   const label = (el) =>
     (
@@ -516,25 +580,95 @@ export function collect() {
   }
   const blocked = (el) => behind.some((b) => b.contains(el));
 
-  const targets = [];
   const selector =
     "button, a[href], input, select, textarea, [role=button], [role=tab], [role=slider]";
-  for (const el of document.querySelectorAll(selector)) {
-    if (blocked(el)) continue;
-    const parts = [el, ...(el.labels ?? [])].filter(visible).map((e) => {
-      const box = e.getBoundingClientRect();
-      return { box, ...through(e, box) };
-    });
-    if (!parts.some((part) => part.seen)) continue;
-    targets.push({
-      name: label(el),
-      rects: parts.map(({ box, seen, shown }) => ({
-        ...rect(box),
-        seen: rect(seen),
-        shown: rect(shown),
-      })),
-      cut: parts.some((part) => part.cut),
-    });
+  const controls = [...document.querySelectorAll(selector)].filter((el) => !blocked(el));
+  const partsOf = (el) => [el, ...(el.labels ?? [])];
+  const onScreen = () => {
+    const targets = [];
+    for (const el of controls) {
+      const parts = partsOf(el)
+        .filter(visible)
+        .map((e) => {
+          const box = e.getBoundingClientRect();
+          return { box, ...through(e, box) };
+        });
+      if (!parts.some((part) => part.seen)) continue;
+      targets.push({
+        name: label(el),
+        rects: parts.map(({ box, seen, shown }) => ({
+          ...rect(box),
+          seen: rect(seen),
+          shown: rect(shown),
+        })),
+        cut: parts.some((part) => part.cut),
+      });
+    }
+    return targets;
+  };
+  const targets = onScreen();
+
+  // Scrolls the boxes that scroll, never the page, until `el` is in the middle of them.
+  const bring = (el) => {
+    const moved = [];
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const style = getComputedStyle(p);
+      for (const [overflow, scroll, start, end] of [
+        [style.overflowX, "scrollLeft", "left", "right"],
+        [style.overflowY, "scrollTop", "top", "bottom"],
+      ]) {
+        if (!/auto|scroll/.test(overflow)) continue;
+        const r = el.getBoundingClientRect();
+        const clip = p.getBoundingClientRect();
+        if (r[start] >= clip[start] && r[end] <= clip[end]) continue;
+        moved.push([p, scroll, p[scroll]]);
+        p[scroll] += (r[start] + r[end] - clip[start] - clip[end]) / 2;
+      }
+    }
+    return moved;
+  };
+  // Whole inside the screen, with nothing cutting it or on top of its middle.
+  const whole = (el) => {
+    const box = el.getBoundingClientRect();
+    const { shown } = through(el, box);
+    const inScreen =
+      box.left >= -0.5 &&
+      box.top >= -0.5 &&
+      box.right <= innerWidth + 0.5 &&
+      box.bottom <= innerHeight + 0.5;
+    if (!shown || !inScreen) return false;
+    if (["left", "top", "right", "bottom"].some((side) => Math.abs(shown[side] - box[side]) > 0.5))
+      return false;
+    // A disabled control ignores the pointer, and so would not be found under it.
+    const before = el.style.pointerEvents;
+    el.style.pointerEvents = "auto";
+    const under = document.elementFromPoint(
+      (box.left + box.right) / 2,
+      (box.top + box.bottom) / 2,
+    );
+    el.style.pointerEvents = before;
+    return el.contains(under);
+  };
+  const views = [];
+  const unreached = [];
+  for (const el of reach ? controls : []) {
+    // Decoration and what the page does not show are not controls anyone has to reach.
+    if (el.closest('[aria-hidden="true"]') || !el.checkVisibility({ visibilityProperty: true }))
+      continue;
+    const parts = partsOf(el).filter(visible);
+    // 1×1 is the screen-reader-only pattern; any other control without a size is squeezed.
+    const forReaders = () => {
+      const r = el.getBoundingClientRect();
+      return r.width === 1 && r.height === 1;
+    };
+    let reached = parts.length > 0 || forReaders();
+    for (const part of parts) {
+      const moved = bring(part);
+      if (moved.length) views.push(onScreen());
+      reached = whole(part) && reached;
+      for (const [p, scroll, was] of moved.reverse()) p[scroll] = was;
+    }
+    if (!reached) unreached.push(label(el));
   }
 
   const texts = [];
@@ -543,7 +677,7 @@ export function collect() {
     const text = node.textContent.replace(/\s+/g, " ").trim();
     const el = node.parentElement;
     if (!text || el.closest("script, style, noscript, option") || !visible(el)) continue;
-    if (blocked(el) || !through(el, el.getBoundingClientRect()).seen) continue;
+    if (blocked(el) || (!reach && !through(el, el.getBoundingClientRect()).seen)) continue;
     // SVG text is drawn at the scale of its viewBox.
     const scale = el instanceof SVGElement ? (el.getScreenCTM?.()?.a ?? 1) : 1;
     texts.push({
@@ -558,7 +692,8 @@ export function collect() {
     .map((el) => ({ name: label(el), size: round(parseFloat(getComputedStyle(el).fontSize)) }));
 
   const root = document.documentElement;
-  return { scrollWidth: root.scrollWidth, scrollHeight: root.scrollHeight, targets, texts, fields };
+  const { scrollWidth, scrollHeight } = root;
+  return { scrollWidth, scrollHeight, targets, views, unreached, texts, fields };
 }
 
 /** Runs inside the page: resolves once it has loaded its data and stopped changing. */
@@ -765,8 +900,10 @@ async function measureOne(chrome, url, step, [width, height], shots) {
         found.push(error.message.split("\n")[0]);
       }
     }
-    const { scrollWidth, scrollHeight, ...report } = await evaluate(`(${collect})()`);
-    const audited = step.large ? { targets: [], texts: [], fields: [] } : report;
+    // At 200 % the controls are still measured, scrolled into view; the text sizes are not.
+    const reach = !!(step.reach || step.large);
+    const { scrollWidth, scrollHeight, ...report } = await evaluate(`(${collect})(${reach})`);
+    const audited = step.large ? { ...report, texts: [], fields: [] } : report;
     found.push(...problems({ page: { width, height, scrollWidth, scrollHeight }, ...audited }));
 
     if (shots) {
