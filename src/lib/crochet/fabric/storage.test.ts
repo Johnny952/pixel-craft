@@ -354,6 +354,40 @@ describe("fabric summaries", () => {
     expect(await listFabrics()).toEqual(items);
     expect((await loadFabric()).id).toBe("v");
   });
+
+  const old = { id: "v", name: "Viejo", shape: "rectangle", rounds: 2, updated: 7, step: "tejer" };
+  const other = { ...old, id: "b", updated: 9 };
+  const seedOld = () => {
+    db.seed("tejidos:library", { active: "v", items: [other, old] });
+    db.seed("tejido:v", at(rows(), 1, 0));
+  };
+  const items = () => (db.read("tejidos:library") as { items: unknown[] }).items;
+
+  it.each([
+    ["openFabric", () => openFabric("v")],
+    ["loadFabric", () => loadFabric()],
+  ])("%s completa un resumen de antes sin cambiar fecha, paso ni orden", async (_, open) => {
+    seedOld();
+    expect(await open()).not.toBeNull();
+    expect(items()).toStrictEqual([
+      other,
+      { ...old, percent: 50, started: true, thumb: "data:dibujo" },
+    ]);
+    const written = db.read("tejidos:library");
+    await open();
+    expect(db.read("tejidos:library")).toBe(written);
+  });
+  it("un dibujo que falla no impide abrir ni reescribe cada vez", async () => {
+    seedOld();
+    draw.mockImplementation(() => {
+      throw new Error("sin dibujo");
+    });
+    expect(await openFabric("v")).not.toBeNull();
+    expect(items()[1]).toStrictEqual({ ...old, percent: 50, started: true });
+    const written = db.read("tejidos:library");
+    expect((await loadFabric()).fabric).not.toBeNull();
+    expect(db.read("tejidos:library")).toBe(written);
+  });
 });
 
 describe("fabric thumbnail", () => {

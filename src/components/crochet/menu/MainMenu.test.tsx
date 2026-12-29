@@ -91,6 +91,52 @@ describe("menu", () => {
     expect(await names()).toEqual([NEW_PROJECT_NAME]);
   });
 
+  const tapAndReturn = async (router: Parameters<typeof at>[0]) => {
+    press(/Desde una imagen/);
+    await at(router, "/imagen");
+    await screen.findByDisplayValue(NEW_PROJECT_NAME);
+    press("Volver al menú");
+    await screen.findByRole("button", { name: /Mis guardados/ });
+  };
+
+  it("ir a Desde una imagen y volver deja en la tarjeta el trabajo anterior", async () => {
+    await saveProject("a", stored("Gorro"), true);
+    const { router } = await openMenu();
+    await tapAndReturn(router);
+    expect(screen.getByRole("button", { name: /Seguir tejiendo/ }).textContent).toContain("Gorro");
+    const sheet = await openSaved();
+    expect(sheet.getByRole("button", { name: `Abrir ${NEW_PROJECT_NAME}` })).toBeTruthy();
+  });
+
+  it("sin nada guardado, ir y volver mantiene el ejemplo", async () => {
+    const { router } = await openMenu();
+    await tapAndReturn(router);
+    expect(screen.getByRole("button", { name: /Probar con el ejemplo/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Seguir tejiendo/ })).toBeNull();
+  });
+
+  it("reutiliza el proyecto vacío aunque entretanto se abra otro", async () => {
+    await saveProject("a", stored("Gorro"), true);
+    const { router } = await openMenu();
+    await tapAndReturn(router);
+    press(/Seguir tejiendo/);
+    await at(router, "/imagen");
+    await screen.findByDisplayValue("Gorro");
+    press("Volver al menú");
+    await screen.findByRole("button", { name: /Mis guardados/ });
+    await tapAndReturn(router);
+    expect(await names()).toEqual(["Gorro", NEW_PROJECT_NAME].sort());
+  });
+
+  it("un proyecto con solo el nombre cambiado es un trabajo y no se reutiliza", async () => {
+    await saveProject("a", { ...emptyProject(), name: "Bufanda" }, true);
+    const { router } = await openMenu();
+    expect(screen.getByRole("button", { name: /Seguir tejiendo/ }).textContent).toContain("Bufanda");
+    await tapAndReturn(router);
+    expect(await names()).toEqual(["Bufanda", NEW_PROJECT_NAME].sort());
+    expect(screen.getByRole("button", { name: /Seguir tejiendo/ }).textContent).toContain("Bufanda");
+  });
+
   it("Punto por punto no crea nada hasta tocar Crear", async () => {
     await saveFabric("f", sampleDoily(), true);
     const before = await listFabrics();

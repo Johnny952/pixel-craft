@@ -2,7 +2,14 @@ import { emptyProject, uid } from "@/lib/crochet/defaults";
 import { fabricStarted, openFabric, saveFabric } from "@/lib/crochet/fabric/storage";
 import type { Imported } from "@/lib/crochet/import-file";
 import { workLink } from "@/lib/crochet/routes";
-import { loadProject, openProject, projectStarted, saveProject } from "@/lib/crochet/storage";
+import {
+  isUntouched,
+  listProjects,
+  loadProject,
+  openProject,
+  projectStarted,
+  saveProject,
+} from "@/lib/crochet/storage";
 import type { Work } from "@/lib/crochet/works";
 import { keepPaletteChoice } from "@/hooks/use-project";
 
@@ -46,20 +53,12 @@ export async function storeImport(found: Imported): Promise<WorkLink> {
   });
 }
 
-/** Compares saved data, whatever the order of the keys. */
-function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...keys].every((key) =>
-    same((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
-  );
-}
-
-/** A new project for a photo: the open one if nothing was done to it, else another one. */
+/** A new project for a photo: one that nothing was done to, the open one first, else another one. */
 export async function startFromImage(): Promise<void> {
   const { project } = await loadProject();
-  if (project && same(project, emptyProject())) return;
-  await saveProject(uid(), emptyProject(), true);
+  if (project && isUntouched(project)) return;
+  const spare = (await listProjects()).find((item) => item.untouched);
+  const reused = spare && (await openProject(spare.id)).project;
+  if (!reused || !isUntouched(reused)) await saveProject(uid(), emptyProject(), true);
   keepPaletteChoice();
 }

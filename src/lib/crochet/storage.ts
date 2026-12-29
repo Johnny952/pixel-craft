@@ -1,6 +1,6 @@
 import type { Project } from "./types";
 import { read, readwrite } from "./db";
-import { uid } from "./defaults";
+import { emptyProject, uid } from "./defaults";
 import { imageKnitting } from "./knitting";
 import { projectSchema } from "./project-schema";
 import { createDrawings, projectThumb } from "./thumbnail";
@@ -15,6 +15,8 @@ export interface ProjectSummary {
   id: string; name: string; cols: number; rows: number; updated: number;
   // Missing in libraries saved by earlier versions.
   percent?: number; started?: boolean; step?: string; thumb?: string;
+  /** A new project nothing was done to, so there is no work to go on with yet. */
+  untouched?: boolean;
 }
 
 /** What is saved, without the projects themselves: they carry their images and are heavy to read. */
@@ -40,14 +42,31 @@ const drawings = createDrawings();
 
 export const projectStarted = (p: Project) => !!p.pattern && p.progress.position > 0;
 
+/** Compares saved data, whatever the order of the keys. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) =>
+    same((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
+  );
+}
+
+/** Still exactly a new project: changing anything, even only its name, makes it a work. */
+export const isUntouched = (p: Project) => same(p, emptyProject());
+
 function summarize(id: string, p: Project, previous?: ProjectSummary): ProjectSummary {
-  const thumb = drawings.of(id, [p.pattern, p.palette], () => projectThumb(p), previous?.thumb);
+  let thumb = previous?.thumb;
+  try {
+    thumb = drawings.of(id, [p.pattern, p.palette], () => projectThumb(p), thumb);
+  } catch { /* a drawing is never worth losing a save or keeping a work closed */ }
   return {
     id, name: p.name, cols: p.settings.cols, rows: p.settings.rows, updated: Date.now(),
     started: projectStarted(p),
     ...(p.pattern && { percent: imageKnitting(p).percent }),
     ...(previous?.step !== undefined && { step: previous.step }),
     ...(thumb && { thumb }),
+    ...(isUntouched(p) && { untouched: true }),
   };
 }
 
@@ -121,6 +140,31 @@ async function restoreUnsaved(id: string, stored: Project): Promise<Project> {
   return restored;
 }
 
+/**
+ * Fills in what a summary written by an earlier version lacks. It is not a change to the work, so its
+ * date, its step and its place stay. Nothing is written if there is nothing new to say.
+ */
+async function completeSummary(id: string) {
+  await readwrite((store) => readLibrary(store, (library) => {
+    const old = library.items.find((item) => item.id === id);
+    if (!old || (old.started !== undefined && old.thumb !== undefined)) return;
+    read(store, projectKey(id), (stored) => {
+      const parsed = projectSchema.safeParse(stored);
+      if (!parsed.success) return;
+      const { thumb, percent, started, untouched } = summarize(id, parsed.data, old);
+      const found = {
+        ...(thumb !== undefined && { thumb }),
+        ...(percent !== undefined && { percent }),
+        ...(started !== undefined && { started }),
+        ...(untouched && { untouched }),
+      };
+      const completed = { ...old, ...found };
+      if (same(completed, old)) return;
+      store.put({ ...library, items: library.items.map((item) => (item === old ? completed : item)) }, LIBRARY);
+    });
+  }));
+}
+
 async function openStored(pick: (store: IDBObjectStore, library: Library, work: StoredWork) => void): Promise<StoredWork> {
   const work: StoredWork = { id: null, project: null, unreadable: [] };
   await readwrite((store) =>
@@ -129,7 +173,10 @@ async function openStored(pick: (store: IDBObjectStore, library: Library, work: 
       readLibrary(store, (library) => pick(store, library, work));
     }),
   );
-  if (work.id && work.project) work.project = await restoreUnsaved(work.id, work.project);
+  if (work.id && work.project) {
+    work.project = await restoreUnsaved(work.id, work.project);
+    await completeSummary(work.id).catch(() => {}); // the work opens with or without it
+  }
   return work;
 }
 

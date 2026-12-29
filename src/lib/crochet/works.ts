@@ -10,12 +10,14 @@ export type Work = {
   started?: boolean;
   step?: string;
   thumb?: string;
+  /** A new project nothing was done to: listed, but not a work to go on with. */
+  untouched?: boolean;
 };
 
 /** The fields both summaries share. A damaged entry makes it throw, so its whole list counts as unreadable. */
 function toWork(
   mode: Work["mode"],
-  { id, name, updated, percent, started, step, thumb }: Omit<Work, "mode">,
+  { id, name, updated, percent, started, step, thumb, untouched }: Omit<Work, "mode">,
 ): Work {
   return {
     mode,
@@ -26,6 +28,7 @@ function toWork(
     ...(started !== undefined && { started }),
     ...(step !== undefined && { step }),
     ...(thumb !== undefined && { thumb }),
+    ...(untouched && { untouched }),
   };
 }
 
@@ -53,7 +56,8 @@ export async function listWorks(): Promise<{
 /** The work changed last, to go on knitting it. */
 export function continueWork(works: Work[]): Work | null {
   return works.reduce<Work | null>(
-    (latest, work) => (latest && latest.updated >= work.updated ? latest : work),
+    (latest, work) =>
+      work.untouched || (latest && latest.updated >= work.updated) ? latest : work,
     null,
   );
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeIndexedDB } from "@/test/fake-indexeddb";
-import { defaultProject } from "./defaults";
+import { defaultProject, emptyProject } from "./defaults";
 import { circle } from "./fabric/fixtures";
 import { saveFabric } from "./fabric/storage";
 import { rememberStep, saveProject } from "./storage";
@@ -108,5 +108,20 @@ describe("continueWork", () => {
   });
   it("sin guardados es null", () => {
     expect(continueWork([])).toBeNull();
+  });
+});
+
+describe("continueWork", () => {
+  it("deja fuera un proyecto nuevo sin tocar, pero lo lista", async () => {
+    await saveAt(1000, () => saveProject("a", project("Manta")));
+    await saveAt(2000, () => saveProject("b", emptyProject()));
+    const { works } = await listWorks();
+    expect(works).toHaveLength(2);
+    expect(continueWork(works)?.id).toBe("a");
+    expect(continueWork(works.filter((work) => work.id === "b"))).toBeNull();
+  });
+  it("cuenta como trabajo el que solo cambió de nombre", async () => {
+    await saveAt(1000, () => saveProject("a", { ...emptyProject(), name: "Bufanda" }));
+    expect(continueWork((await listWorks()).works)?.name).toBe("Bufanda");
   });
 });

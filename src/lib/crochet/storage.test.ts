@@ -1,8 +1,8 @@
 import { beforeEach,describe,expect,it,vi } from 'vitest';
 import { installFakeIndexedDB } from '@/test/fake-indexeddb';
-import { defaultProject } from './defaults';
+import { defaultProject,emptyProject } from './defaults';
 import { projectSchema } from './project-schema';
-import { deleteProject,listProjects,rememberStep,saveProject } from './storage';
+import { deleteProject,listProjects,loadProject,openProject,rememberStep,saveProject } from './storage';
 import { projectThumb } from './thumbnail';
 import type { Project } from './types';
 
@@ -104,6 +104,42 @@ describe('project summaries',()=>{
     expect(await listProjects()).toEqual(items);
     await rememberStep('v','Fila 1');
     expect(await listProjects()).toEqual([{...items[0],step:'Fila 1'}]);
+  });
+  it.each([['openProject',openProject],['loadProject',()=>loadProject()]] as const)(
+    '%s completa un resumen de antes sin cambiar fecha, paso ni orden',async(_,open)=>{
+    const items=[{id:'b',name:'Otra',cols:2,rows:2,updated:9},{id:'v',name:'Vieja',cols:2,rows:2,updated:7,step:'Fila 1'}];
+    db.seed('library',{active:'v',items});db.seed('project:v',project(2));
+    expect((await open('v')).project).not.toBeNull();
+    expect((db.read('library') as {items:unknown[]}).items).toStrictEqual([
+      items[0],{...items[1],percent:50,started:true,thumb:'data:dibujo'}]);
+    const written=db.read('library');
+    await open('v');
+    expect(db.read('library')).toBe(written);
+  });
+  it('un dibujo que falla no impide abrir ni reescribe cada vez',async()=>{
+    db.seed('library',{active:'v',items:[{id:'v',name:'Vieja',cols:2,rows:2,updated:7}]});db.seed('project:v',project(1));
+    draw.mockImplementation(()=>{throw new Error('sin dibujo');});
+    expect((await openProject('v')).project).not.toBeNull();
+    expect(await first()).toMatchObject({percent:25,started:true,updated:7});
+    const written=db.read('library');
+    expect((await loadProject()).project).not.toBeNull();
+    expect(db.read('library')).toBe(written);
+  });
+  it('sin nada que dibujar se completa una sola vez',async()=>{
+    db.seed('library',{active:'v',items:[{id:'v',name:'Vieja',cols:2,rows:2,updated:7}]});db.seed('project:v',emptyProject());
+    draw.mockReturnValue(undefined);
+    await openProject('v');
+    expect(await first()).toMatchObject({started:false,untouched:true,updated:7});
+    const written=db.read('library');
+    await openProject('v');await loadProject();
+    expect(db.read('library')).toBe(written);
+  });
+  it('marca solo el proyecto nuevo sin tocar',async()=>{
+    draw.mockReturnValue(undefined);
+    await saveProject('a',emptyProject());
+    expect(await first()).toMatchObject({untouched:true});
+    await saveProject('a',{...emptyProject(),name:'Bufanda'});
+    expect(await first()).not.toHaveProperty('untouched');
   });
 });
 

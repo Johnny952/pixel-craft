@@ -76,7 +76,12 @@ function summarize(id: string, f: Fabric, previous?: FabricSummary): FabricSumma
     stitches,
     stitches.map(() => []),
   );
-  const thumb = drawings.of(id, [f.color, ...stitchesOf(f)], () => fabricThumb(f), previous?.thumb);
+  let thumb = previous?.thumb;
+  try {
+    thumb = drawings.of(id, [f.color, ...stitchesOf(f)], () => fabricThumb(f), thumb);
+  } catch {
+    // A drawing is never worth losing a save or keeping a work closed.
+  }
   return {
     id,
     name: f.name,
@@ -152,6 +157,29 @@ async function restoreUnsaved(id: string, stored: Fabric): Promise<Fabric> {
   return restored;
 }
 
+/**
+ * Fills in what a summary written by an earlier version lacks. It is not a change to the work, so its
+ * date, its step and its place stay. Nothing is written if there is nothing new to say.
+ */
+async function completeSummary(id: string): Promise<void> {
+  await readwrite((store) =>
+    readLibrary(store, (library) => {
+      const old = library.items.find((item) => item.id === id);
+      if (!old || (old.started !== undefined && old.thumb !== undefined)) return;
+      read(store, fabricKey(id), (stored) => {
+        const parsed = fabricSchema.safeParse(stored);
+        if (!parsed.success) return;
+        const { thumb, percent, started } = summarize(id, parsed.data, old);
+        // Without a drawing, the rest was already filled in by an earlier opening.
+        if (thumb === old.thumb && percent === old.percent && started === old.started) return;
+        const completed = { ...old, percent, started, ...(thumb !== undefined && { thumb }) };
+        const items = library.items.map((item) => (item === old ? completed : item));
+        store.put({ ...library, items }, LIBRARY);
+      });
+    }),
+  );
+}
+
 /** Opens the fabric `pick` names, or the active one. */
 async function openStored(pick?: string) {
   let id: string | null = null;
@@ -176,7 +204,9 @@ async function openStored(pick?: string) {
   if (found.id === null || found.fabric === null) {
     return { id: null, fabric: null, unreadable };
   }
-  return { id: found.id, fabric: await restoreUnsaved(found.id, found.fabric), unreadable };
+  const restored = await restoreUnsaved(found.id, found.fabric);
+  await completeSummary(found.id).catch(() => {}); // the work opens with or without it
+  return { id: found.id, fabric: restored, unreadable };
 }
 
 /** The last opened fabric. `unreadable` tells there are damaged ones set aside. */
