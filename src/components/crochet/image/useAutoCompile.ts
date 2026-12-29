@@ -4,7 +4,12 @@ import type { Updater } from "@/hooks/use-project";
 import { hexToRgb } from "@/lib/crochet/color";
 import { applyCompilation, compilationLoss } from "@/lib/crochet/compilation-result";
 import type { CompileResult } from "@/lib/crochet/pipeline";
-import { colorCountChanged, inputMarks, recalculation } from "@/lib/crochet/recalculation";
+import {
+  colorCountChanged,
+  inputMarks,
+  recalculation,
+  settingsAfterCompile,
+} from "@/lib/crochet/recalculation";
 import { rasterize } from "@/lib/crochet/render";
 import { physicalDimensions, worldSize } from "@/lib/crochet/stitches";
 import type { InputPart, Project } from "@/lib/crochet/types";
@@ -128,7 +133,8 @@ export function useAutoCompile({
         update((p) => {
           if (!untouched(p, snapshot)) return p;
           sent.accepted = true;
-          return { ...p, palette, pattern, progress, lineNotes };
+          // `p` still holds the previous pattern, which decides the reading.
+          return { ...p, settings: settingsAfterCompile(p), palette, pattern, progress, lineNotes };
         });
         setBusy(false);
       };

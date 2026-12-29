@@ -3,8 +3,13 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, afterAll, beforeAll } from "vitest";
 import { applyCompilation } from "@/lib/crochet/compilation-result";
 import { defaultProject } from "@/lib/crochet/defaults";
+import { imageKnitting } from "@/lib/crochet/knitting";
+import { lineKey } from "@/lib/crochet/line-notes";
+import { patternDocument } from "@/lib/crochet/pattern-pdf";
+import { buildLines } from "@/lib/crochet/reading";
+import { adoptPattern } from "@/lib/crochet/recalculation";
 import { physicalDimensions } from "@/lib/crochet/stitches";
-import type { Project } from "@/lib/crochet/types";
+import type { Project, ReadingMode, StitchId } from "@/lib/crochet/types";
 import { sizeLabel, settingsSize } from "@/lib/crochet/yarn";
 import { stubCanvas } from "../fabric/canvas-stubs";
 import { SizeStep } from "./SizeStep";
@@ -149,5 +154,129 @@ describe("SizeStep", () => {
     render(<Harness initial={{ ...base(), layers: [layer] }} />);
     type("Columnas (puntos)", "12");
     expect(messages()).toEqual([]);
+  });
+});
+
+const stitched = (stitch: StitchId, reading: ReadingMode): Project => {
+  const project = made();
+  const settings = { ...project.settings, stitch, reading };
+  return applyCompilation(
+    { ...project, settings, pattern: null },
+    { cells: project.pattern!.cells, palette: [[255, 255, 255]] },
+    10,
+    10,
+  );
+};
+/** Halfway through, with a note on the line in hand. */
+const started = (project: Project): Project => {
+  const settings = { ...project.settings, cols: 10, rows: 10 };
+  const line = buildLines(settings, "row").lines[2]!;
+  return {
+    ...project,
+    progress: { mode: "row", step: 1, position: 23 },
+    lineNotes: { [lineKey(settings, "row", line)]: { text: "Cambia de hilo" } },
+  };
+};
+/** What Tejer and the PDF make of the project. */
+const worked = (project: Project) => {
+  const { order } = buildLines({ ...project.settings, cols: 10, rows: 10 }, "row");
+  return {
+    order,
+    done: order.slice(0, project.progress.position),
+    next: order[project.progress.position],
+    view: imageKnitting(project),
+    written: patternDocument(project)
+      .pages.flatMap((page) => page.content.match(/(Fila|Diagonal) \d+, hacia/g) ?? [])
+      .join(" "),
+  };
+};
+const chooseStitch = (value: StitchId) => {
+  tab("Puntada");
+  fireEvent.change(screen.getByLabelText(/Tipo de puntada/), { target: { value } });
+};
+const chooseReading = (value: ReadingMode) => {
+  tab("Lectura");
+  fireEvent.change(screen.getByLabelText("Lectura"), { target: { value } });
+};
+const resetReading = () => {
+  tab("Lectura");
+  fireEvent.click(screen.getByRole("button", { name: "Restablecer lectura" }));
+};
+
+describe("SizeStep: la lectura espera al patrón", () => {
+  it.each([
+    ["de ahora", (p: Project) => p],
+    [
+      "guardado sin madeFor ni madeWith",
+      (p: Project) => {
+        const { madeFor: _, madeWith: __, ...pattern } = p.pattern!;
+        return adoptPattern({ ...p, pattern });
+      },
+    ],
+  ])("con un patrón %s, pasar a C2C no mueve lo tejido", (_, saved) => {
+    const project = saved(started(made()));
+    const before = worked(project);
+    expect(before.view.notice?.text).toBe("Cambia de hilo");
+    expect(before.written).toContain("Fila 1, hacia");
+    render(<Harness initial={project} />);
+    chooseStitch("c2c");
+    expect(current.settings).toMatchObject({ stitch: "c2c", reading: "zigzag" });
+    expect(worked(current)).toEqual(before);
+  });
+
+  it.each([
+    ["diagonal", "sc"],
+    ["linear", "dc"],
+  ] as const)("con un patrón C2C leído %s, la otra puntada no la cambia", (reading, stitch) => {
+    render(<Harness initial={started(stitched("c2c", reading))} />);
+    const before = worked(current);
+    chooseStitch(stitch);
+    expect(current.settings).toMatchObject({ stitch, reading });
+    expect(worked(current)).toEqual(before);
+  });
+
+  it.each([
+    ["sc", "linear", "c2c"],
+    ["c2c", "zigzag", "sc"],
+  ] as const)("de %s leído %s, ir a %s y volver no cambia nada", (from, reading, to) => {
+    const project = stitched(from, reading);
+    render(<Harness initial={project} />);
+    chooseStitch(to);
+    chooseStitch(from);
+    expect(current.settings).toEqual(project.settings);
+  });
+
+  it("restablecer la puntada tampoco cambia la lectura", () => {
+    render(<Harness initial={stitched("c2c", "diagonal")} />);
+    tab("Puntada");
+    fireEvent.click(screen.getByRole("button", { name: "Restablecer tipo de puntada" }));
+    expect(current.settings).toMatchObject({ stitch: "sc", reading: "diagonal" });
+  });
+
+  it.each([
+    ["sc", "c2c", "zigzag"],
+    ["c2c", "sc", "diagonal"],
+  ] as const)("patrón de %s con %s pendiente: restablecer da %s", (from, to, reading) => {
+    render(<Harness initial={stitched(from, "linear")} />);
+    chooseStitch(to);
+    resetReading();
+    expect(current.settings.reading).toBe(reading);
+  });
+
+  it("elegir la Lectura sigue siendo inmediato", () => {
+    render(<Harness initial={made()} />);
+    chooseReading("diagonal");
+    expect(current.settings.reading).toBe("diagonal");
+  });
+
+  it("sin patrón, la puntada cambia la lectura al instante y respeta lineal", () => {
+    render(<Harness initial={base()} />);
+    chooseStitch("c2c");
+    expect(current.settings.reading).toBe("diagonal");
+    chooseStitch("dc");
+    expect(current.settings.reading).toBe("zigzag");
+    chooseReading("linear");
+    chooseStitch("sc");
+    expect(current.settings.reading).toBe("linear");
   });
 });

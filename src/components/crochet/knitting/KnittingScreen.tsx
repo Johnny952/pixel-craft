@@ -323,7 +323,7 @@ function ImageKnit({
         <PatternCanvas
           pattern={pattern}
           palette={project.palette}
-          ratio={physicalRatio(project.settings)}
+          ratio={physicalRatio({ ...project.settings, ...pattern.madeFor })}
           active={active}
           completed={completed}
           start={start}

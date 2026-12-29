@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { usePhone } from "@/hooks/use-phone";
 import { defaultProject } from "@/lib/crochet/defaults";
-import { recalculation } from "@/lib/crochet/recalculation";
+import { defaultReading, recalculation, withStitch } from "@/lib/crochet/recalculation";
 import { cellRatio, passesPerRow, STITCHES } from "@/lib/crochet/stitches";
 import type { Corner, Project, ReadingMode, Settings, StitchId } from "@/lib/crochet/types";
 import { sampleOf, settingsSize, sizeLabel, withSample } from "@/lib/crochet/yarn";
@@ -16,11 +16,6 @@ const READINGS: { value: ReadingMode; label: string }[] = [
 const CORNERS: { value: Corner; label: string }[] = [
   { value: "br", label: "Abajo derecha" }, { value: "bl", label: "Abajo izquierda" }, { value: "tr", label: "Arriba derecha" }, { value: "tl", label: "Arriba izquierda" },
 ];
-/** The stitch, with the reading it asks for: C2C is read diagonally and the rest are not. */
-const withStitch = (settings: Settings, stitch: StitchId): Settings => ({
-  ...settings, stitch, reading: stitch === "c2c" ? "diagonal" : settings.reading === "diagonal" ? "zigzag" : settings.reading,
-});
-
 type Tab = "size" | "stitch" | "reading";
 const TABS: { id: Tab; label: string }[] = [
   { id: "size", label: "Tamaño" },
@@ -102,12 +97,12 @@ export function SizeStep({
     <>
       <Resettable
         reset="Restablecer tipo de puntada"
-        onReset={() => change((s) => withStitch(s, initial.stitch))}
+        onReset={() => update((p) => ({ ...p, settings: withStitch(p, initial.stitch) }))}
       >
         <Field label="Tipo de puntada">
           <NativeSelect<StitchId>
             value={settings.stitch}
-            onChange={(v) => change((s) => withStitch(s, v))}
+            onChange={(v) => update((p) => ({ ...p, settings: withStitch(p, v) }))}
             options={STITCHES.map((s) => ({ value: s.id, label: s.label }))}
           />
         </Field>
@@ -170,7 +165,10 @@ export function SizeStep({
       <Resettable
         reset="Restablecer lectura"
         onReset={() =>
-          change((s) => ({ ...s, reading: s.stitch === "c2c" ? "diagonal" : initial.reading }))
+          update((p) => ({
+            ...p,
+            settings: { ...p.settings, reading: defaultReading(p, initial.reading) },
+          }))
         }
       >
         <Field label="Lectura">

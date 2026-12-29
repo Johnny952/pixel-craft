@@ -1,7 +1,7 @@
 // Does the saved pattern still match its photo and settings?
 import { projectStarted } from "./knitting";
 import { MAX_LAYERS } from "./project-schema";
-import type { InputPart, Pattern, Project } from "./types";
+import type { InputPart, Pattern, Project, ReadingMode, StitchId } from "./types";
 
 export type { InputPart };
 
@@ -132,3 +132,39 @@ export function changedText(changed: InputPart[]): string {
   const list = names.length ? `${names.join(", ")} y ${last}` : last;
   return `Cambiaste ${list}. El patrón sigue como estaba`;
 }
+
+/** C2C is read diagonally and the rest are not. */
+const readingFor = (stitch: StitchId, reading: ReadingMode): ReadingMode =>
+  stitch === "c2c" ? "diagonal" : reading === "diagonal" ? "zigzag" : reading;
+
+/** Whether the pattern was made with C2C, as its mark says; null without a pattern. */
+function madeWithC2C(project: Project): boolean | null {
+  const { pattern } = adoptPattern(project);
+  if (!pattern) return null;
+  const c2c: Project = { ...project, settings: { ...project.settings, stitch: "c2c" } };
+  return pattern.madeWith!.stitch === inputMarks(c2c).stitch;
+}
+
+/**
+ * The settings with another stitch. A pattern is worked and written by its reading,
+ * so with one the reading waits until it is recalculated.
+ */
+export const withStitch = (project: Project, stitch: StitchId): Project["settings"] => ({
+  ...project.settings,
+  stitch,
+  reading: project.pattern
+    ? project.settings.reading
+    : readingFor(stitch, project.settings.reading),
+});
+
+/** The settings once the pattern of `project` gives way to one with the current stitch. */
+export function settingsAfterCompile(project: Project): Project["settings"] {
+  const { settings } = project;
+  const was = madeWithC2C(project);
+  if (was === null || was === (settings.stitch === "c2c")) return settings;
+  return { ...settings, reading: readingFor(settings.stitch, settings.reading) };
+}
+
+/** The reading to go back to: the one for the stitch that rules what is on screen. */
+export const defaultReading = (project: Project, fallback: ReadingMode): ReadingMode =>
+  (madeWithC2C(project) ?? project.settings.stitch === "c2c") ? "diagonal" : fallback;

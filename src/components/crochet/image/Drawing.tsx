@@ -46,7 +46,7 @@ export function Drawing({
           <PatternCanvas
             pattern={pattern}
             palette={palette}
-            ratio={physicalRatio(settings)}
+            ratio={physicalRatio({ ...settings, ...pattern.madeFor })}
             start={settings.start}
             showGrid={showGrid}
             fit

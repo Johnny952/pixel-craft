@@ -38,4 +38,3 @@ Aparato y versión:
 - [ ] Con el texto del celular agrandado al máximo, al tejer se ve "Siguiente" y se puede leer la instrucción de la fila o vuelta.
 
 ## Lo que falló
-

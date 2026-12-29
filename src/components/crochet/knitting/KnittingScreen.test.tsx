@@ -13,11 +13,18 @@ import { deleteRound, duplicateRound, sampleDoily, type Edit } from "@/lib/croch
 import { circle, rect } from "@/lib/crochet/fabric/fixtures";
 import type { Fabric } from "@/lib/crochet/fabric/types";
 import { fabricWarnings, warningText } from "@/lib/crochet/fabric/warnings";
+import { physicalRatio } from "@/lib/crochet/stitches";
 import type { Corner, Project } from "@/lib/crochet/types";
 import { stubCanvas } from "../fabric/canvas-stubs";
 import { KnittingScreen } from "./KnittingScreen";
 
-vi.mock("../PatternCanvas", () => ({ PatternCanvas: () => null }));
+const canvas = vi.hoisted(() => ({ ratio: 0 }));
+vi.mock("../PatternCanvas", () => ({
+  PatternCanvas: ({ ratio }: { ratio: number }) => {
+    canvas.ratio = ratio;
+    return null;
+  },
+}));
 
 let contexts: ReturnType<typeof stubCanvas>;
 beforeEach(() => {
@@ -838,5 +845,21 @@ describe("tejido: repintar las marcas", () => {
     const before = paints();
     next();
     expect(paints()).toBeGreaterThan(before);
+  });
+});
+
+describe("foto: proporciones del dibujo", () => {
+  it.each([
+    ["usa la puntada con que se hizo el patrón", true, "sc"],
+    ["sin madeFor usa los ajustes actuales", false, "filet"],
+  ] as const)("%s", async (_, noted, drawnAs) => {
+    const made = photo(0);
+    const { madeFor, ...rest } = made.pattern!;
+    await image({
+      ...made,
+      settings: { ...made.settings, stitch: "filet" },
+      pattern: noted ? { ...rest, madeFor: { ...madeFor!, stitch: "sc" } } : rest,
+    });
+    expect(canvas.ratio).toBe(physicalRatio({ ...made.settings, stitch: drawnAs }));
   });
 });

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyCompilation } from "@/lib/crochet/compilation-result";
 import { defaultProject } from "@/lib/crochet/defaults";
 import type { CompileRequest, CompileResult } from "@/lib/crochet/pipeline";
+import { adoptPattern } from "@/lib/crochet/recalculation";
 import { physicalDimensions } from "@/lib/crochet/stitches";
 import type { Project } from "@/lib/crochet/types";
 import { useAutoCompile } from "./useAutoCompile";
@@ -344,4 +345,52 @@ describe("useAutoCompile", () => {
     expect(worker.terminated).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
+});
+
+describe("la lectura al recalcular", () => {
+  const set =
+    (patch: Partial<Project["settings"]>) =>
+    (p: Project): Project => ({ ...p, settings: { ...p.settings, ...patch } });
+  /** A pattern made with this stitch and reading. */
+  const madeAs = (patch: Partial<Project["settings"]>) =>
+    applyCompilation(set(patch)(unmade()), result(1), cols, rows);
+  async function recalculated(hook: ReturnType<typeof mount>) {
+    await tick(300);
+    worker.reply(worker.posted.length, result(0));
+    expect(hook.project().pattern!.cells).toEqual(result(0).cells);
+    return hook.project().settings.reading;
+  }
+
+  it.each([
+    ["sc", "zigzag", "c2c", "diagonal"],
+    ["sc", "linear", "c2c", "diagonal"],
+    ["c2c", "diagonal", "sc", "zigzag"],
+    ["c2c", "linear", "sc", "linear"],
+  ] as const)("de %s leído %s a %s queda %s", async (from, reading, to, after) => {
+    const hook = mount(madeAs({ stitch: from, reading }));
+    hook.change(set({ stitch: to }));
+    expect(hook.project().settings.reading).toBe(reading);
+    expect(await recalculated(hook)).toBe(after);
+  });
+
+  it("un patrón guardado sin madeFor ni madeWith pasa a diagonal con C2C", async () => {
+    const saved = madeAs({ stitch: "sc", reading: "zigzag" });
+    const { madeFor: _, madeWith: __, ...pattern } = saved.pattern!;
+    const hook = mount(adoptPattern({ ...saved, pattern }));
+    hook.change(set({ stitch: "c2c" }));
+    act(() => hook.compile().run());
+    expect(await recalculated(hook)).toBe("diagonal");
+  });
+
+  it.each([
+    ["c2c", "zigzag"],
+    ["sc", "diagonal"],
+  ] as const)(
+    "sin cambiar de %s, conserva la lectura %s elegida a mano",
+    async (stitch, reading) => {
+      const hook = mount(madeAs({ stitch, reading }));
+      hook.change(options({ colors: 4 }));
+      expect(await recalculated(hook)).toBe(reading);
+    },
+  );
 });
