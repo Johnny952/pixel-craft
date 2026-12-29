@@ -30,7 +30,8 @@ type View = { zoom: number; ox: number; oy: number };
 /** Lo que hace el gesto en curso, contado desde donde empezó para que los topes no lo desvíen. */
 type Gesture =
   | { kind: "pan"; view: View; dx: number; dy: number }
-  | { kind: "move" | "pinch"; id: string; x: number; y: number; scale: number }
+  | { kind: "move"; start: Layer; x: number; y: number }
+  | { kind: "pinch"; id: string; x: number; y: number; scale: number }
   | { kind: "crop"; edge: Edge; start: Layer; dx: number; dy: number };
 
 const TABS: { id: Tab; label: string }[] = [
@@ -164,6 +165,9 @@ export function PhotoStep({
     [...layers].reverse().find((l) => l.visible) ??
     layers.at(-1) ??
     null;
+  // Como `viewRef`: lo que lee el pellizco, al día aunque no haya habido repintado.
+  const currentRef = useRef(current);
+  currentRef.current = current;
 
   const fit = () => {
     const el = wrap.current;
@@ -292,8 +296,8 @@ export function PhotoStep({
   };
 
   const toWorld = (at: Point) => ({
-    x: (at.x - view.ox) / view.zoom,
-    y: (at.y - view.oy) / view.zoom,
+    x: (at.x - viewRef.current.ox) / viewRef.current.zoom,
+    y: (at.y - viewRef.current.oy) / viewRef.current.zoom,
   });
 
   const gestures = useGestures({
@@ -307,7 +311,7 @@ export function PhotoStep({
           const hit = [...layers].reverse().find((l) => l.visible && hitLayer(l, from.x, from.y));
           if (hit) setSelected(hit.id);
           g = hit
-            ? { kind: "move", id: hit.id, x: hit.x, y: hit.y, scale: hit.scale }
+            ? { kind: "move", start: hit, x: hit.x, y: hit.y }
             : { kind: "pan", view, dx: 0, dy: 0 };
         }
         gesture.current = g;
@@ -321,24 +325,38 @@ export function PhotoStep({
         g.dy += dy / view.zoom;
         const next = cropEdge(g.start, g.edge, g.dx, g.dy);
         change(g.start.id, () => ({ crop: next.crop, x: next.x, y: next.y }));
-      } else {
+      } else if (g.kind === "move") {
         g.x += dx / view.zoom;
         g.y += dy / view.zoom;
         const { x, y } = g;
-        change(g.id, () => ({ x, y }));
+        change(g.start.id, () => ({ x, y }));
       }
     },
     onDragEnd: () => {
       gesture.current = null;
     },
     onCancel: () => {
+      const g = gesture.current;
       gesture.current = null;
+      if (g?.kind === "pan") {
+        viewRef.current = g.view;
+        setView(g.view);
+      } else if (g?.kind === "move" || g?.kind === "crop") {
+        currentRef.current = g.start;
+        const { id, x, y, crop } = g.start;
+        // Sin `change`: vuelve tal como estaba, sin que ningún tope lo recoloque.
+        update((p) => ({
+          ...p,
+          layers: p.layers.map((l) => (l.id === id ? { ...l, x, y, crop } : l)),
+        }));
+      }
     },
     onPinch(factor, at, dx, dy) {
-      if (!current?.visible) return;
+      const photo = currentRef.current;
+      if (!photo?.visible) return;
       let g = gesture.current;
       if (g?.kind !== "pinch") {
-        g = { kind: "pinch", id: current.id, x: current.x, y: current.y, scale: current.scale };
+        g = { kind: "pinch", id: photo.id, x: photo.x, y: photo.y, scale: photo.scale };
         gesture.current = g;
       }
       const scale = clamp(g.scale * factor, 0.01, 10000);

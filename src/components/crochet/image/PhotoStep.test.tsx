@@ -73,7 +73,9 @@ const file = (name: string, content = "ok") => new File([content], name, { type:
 const inputs = () => [...document.querySelectorAll<HTMLInputElement>('input[type="file"]')];
 const inside = (l: Layer) => {
   const { w, h } = layerSize(l);
-  return l.x + w / 2 > 0 && l.x - w / 2 < world.width && l.y + h / 2 > 0 && l.y - h / 2 < world.height;
+  return (
+    l.x + w / 2 > 0 && l.x - w / 2 < world.width && l.y + h / 2 > 0 && l.y - h / 2 < world.height
+  );
 };
 function drag(target: Element, dx: number, dy: number) {
   fireEvent.pointerDown(target, { pointerId: 1, clientX: 200, clientY: 200 });
@@ -105,7 +107,9 @@ describe("PhotoStep", () => {
     const before = first();
     tab("Capas");
     fireEvent.change(inputs()[0]!, { target: { files: [file("rota.png", "broken")] } });
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("rota.png")));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("rota.png")),
+    );
     expect(current.layers).toEqual([before]);
   });
 
@@ -163,6 +167,63 @@ describe("PhotoStep", () => {
     expect(first().scale).toBeCloseTo(4);
     expect(first().x).toBeCloseTo(world.width / 2);
   });
+
+  type Finger = [number, number];
+  const fire = (
+    target: Element,
+    kind: "pointerDown" | "pointerMove",
+    pointerId: number,
+    [clientX, clientY]: Finger,
+  ) => fireEvent[kind](target, { pointerId, clientX, clientY, isPrimary: pointerId === 1 });
+  const handleSpot = () => button("Borde superior del recorte").getAttribute("style");
+  /**
+   * Segundo dedo y pellizco sin repintar entre medias, como cuando los dos avisos llegan seguidos.
+   */
+  const pinch = (one: Finger, two: Finger) =>
+    act(() => {
+      const surface = screen.getByTestId("photo-surface");
+      fire(surface, "pointerDown", 2, two);
+      fire(surface, "pointerMove", 2, [two[0] + 40, two[1]]);
+    });
+
+  it.each([
+    { what: "mover", target: "photo", from: [200, 200], to: [230, 220], scale: 2 },
+    { what: "recortar", target: "handle", from: [200, 200], to: [240, 200], scale: 2 },
+    { what: "desplazar la vista", target: "photo", from: [5, 5], to: [45, 35], scale: 0.2 },
+  ] as const)(
+    "un segundo dedo deshace $what, y el pellizco parte de como estaba",
+    ({ target, from, to, scale }) => {
+      const setUp = () => {
+        cleanup();
+        open([layer("a", { scale })]);
+      };
+      const touched = () =>
+        target === "handle"
+          ? button("Borde izquierdo del recorte")
+          : screen.getByTestId("photo-surface");
+      const other: Finger = [300, 260];
+
+      // El mismo pellizco sin arrastre previo: la vara de medir.
+      setUp();
+      fire(screen.getByTestId("photo-surface"), "pointerDown", 1, [...to]);
+      pinch([...to], other);
+      const clean = { layer: first(), spot: handleSpot() };
+
+      setUp();
+      const before = { layer: first(), spot: handleSpot() };
+      fire(touched(), "pointerDown", 1, [...from]);
+      fire(touched(), "pointerMove", 1, [...to]);
+      expect({ layer: first(), spot: handleSpot() }).not.toEqual(before);
+      fire(screen.getByTestId("photo-surface"), "pointerDown", 2, other);
+      expect({ layer: first(), spot: handleSpot() }).toEqual(before);
+
+      setUp();
+      fire(touched(), "pointerDown", 1, [...from]);
+      fire(touched(), "pointerMove", 1, [...to]);
+      pinch([...to], other);
+      expect({ layer: first(), spot: handleSpot() }).toEqual(clean);
+    },
+  );
 
   it("Capas: elegir, ordenar, ocultar, opacidad y borrar", () => {
     open([layer("a"), layer("b")]);
@@ -269,7 +330,14 @@ describe("los pasos desde Foto", () => {
     press("Más");
     const sheet = within(await screen.findByRole("dialog"));
     expect(sheet.getByLabelText("Nombre del proyecto")).toHaveValue("Mi manta");
-    for (const name of ["Nuevo", "Mis proyectos", "Importar", "Exportar proyecto", "Ayuda", "Tejidos"])
+    for (const name of [
+      "Nuevo",
+      "Mis proyectos",
+      "Importar",
+      "Exportar proyecto",
+      "Ayuda",
+      "Tejidos",
+    ])
       expect(sheet.getByRole("button", { name })).toBeInTheDocument();
     expect(sheet.getByRole("button", { name: /PDF/ })).toBeInTheDocument();
     expect(sheet.getByRole("button", { name: /PNG/ })).toBeInTheDocument();
