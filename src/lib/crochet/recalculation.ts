@@ -53,7 +53,8 @@ export function inputMarks(project: Project): Record<InputPart, string> {
         ? [settings.stitch, settings.gaugeStitches, settings.gaugeRows]
         : [settings.stitch],
     ),
-    colors: markOf([colors, background, autoPalette]),
+    // The number stays readable: see colorCountChanged.
+    colors: `${colors}.${markOf([background, autoPalette])}`,
     photo: markOf(
       layers
         .filter((l) => l.visible)
@@ -116,6 +117,12 @@ export function recalculation(project: Project): {
     Object.keys(lineNotes ?? {}).length > 0 ||
     projectStarted(project);
   return { state: protectedWork ? "ask" : "auto", changed };
+}
+
+/** Whether the number of colors is another one than the pattern was made with. */
+export function colorCountChanged({ compile, pattern }: Project): boolean {
+  const made = pattern?.madeWith?.colors;
+  return made !== undefined && Number.parseInt(made, 10) !== compile.colors;
 }
 
 export function changedText(changed: InputPart[]): string {

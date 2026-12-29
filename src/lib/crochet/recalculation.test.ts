@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { oldProject } from '@/test/old-project';
 import { applyCompilation } from './compilation-result';
 import { defaultProject, emptyProject } from './defaults';
-import { adoptPattern, changedText, inputMarks, recalculation } from './recalculation';
+import { adoptPattern, changedText, colorCountChanged, inputMarks, recalculation } from './recalculation';
 import type { Layer, Project } from './types';
 
 /** As saved before patterns noted what they were made with. */
@@ -126,5 +126,27 @@ describe('recalculation', () => {
     expect(changedText(['colors'])).toBe('Cambiaste el número de colores. El patrón sigue como estaba');
     expect(changedText(['size', 'stitch'])).toBe('Cambiaste el tamaño y la puntada. El patrón sigue como estaba');
     expect(changedText(['size', 'photo', 'adjustments'])).toBe('Cambiaste el tamaño, la foto y los ajustes. El patrón sigue como estaba');
+  });
+});
+
+describe('colorCountChanged', () => {
+  const options = (p: Project, patch: Partial<Project['compile']>): Project => ({ ...p, compile: { ...p.compile, ...patch } });
+  it('notices another number of colors, whatever else changed with it', () => {
+    const p = compiled();
+    for (const patch of [{}, { background: '#000000' }, { autoPalette: true }, { background: '#000000', autoPalette: true }])
+      expect(colorCountChanged(options(p, { ...patch, colors: 4 }))).toBe(true);
+  });
+  it('ignores the background and the automatic palette with the same number', () => {
+    const p = compiled();
+    expect(colorCountChanged(p)).toBe(false);
+    expect(colorCountChanged(options(p, { background: '#000000', autoPalette: true }))).toBe(false);
+  });
+  it('compares with the number of the last calculation', () => {
+    const p = withColors(compiled(), 4);
+    expect(colorCountChanged(compiled(p))).toBe(false);
+  });
+  it('has nothing to compare without a marked pattern', () => {
+    expect(colorCountChanged(withColors(emptyProject()))).toBe(false);
+    expect(colorCountChanged(withColors(fromVersionOne()))).toBe(false);
   });
 });
