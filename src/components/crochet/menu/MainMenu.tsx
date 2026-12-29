@@ -10,6 +10,7 @@ import { continueWork, listWorks, type Work } from "@/lib/crochet/works";
 import { useTheme } from "../shell/useTheme";
 import { keepPaletteChoice } from "@/hooks/use-project";
 import { openWork, startFromImage } from "./open-work";
+import { useOfflineReady } from "@/lib/offline/ready";
 import { SavedWorks } from "./SavedWorks";
 import { Thumb } from "./Thumb";
 
@@ -52,6 +53,7 @@ export function MainMenu() {
   useTheme();
   const navigate = useNavigate();
   const [saved, setSaved] = useState<Saved | null>(null);
+  const offline = useOfflineReady();
   const busy = useRef(false);
   const refresh = useCallback(() => void read().then(setSaved), []);
   useEffect(refresh, [refresh]);
@@ -99,6 +101,11 @@ export function MainMenu() {
   return (
     <main className="menu">
       <h1>Punto a Punto</h1>
+      {offline && (
+        <p className="menu-offline" role="status">
+          Lista para usar sin conexión en este dispositivo
+        </p>
+      )}
       {(saved.blocked || saved.unlisted || saved.projects.length > 0 || saved.fabrics) && (
         <div className="menu-alerts">
           {saved.blocked && (

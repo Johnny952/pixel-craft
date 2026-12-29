@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, afterAll, beforeAll } from "vitest";
 import knitSeed from "../../../../scripts/phone-seeds/knit-image.json";
 import { defaultProject } from "@/lib/crochet/defaults";
+import { MAX_LAYERS } from "@/lib/crochet/project-schema";
 import { layerSize } from "@/lib/crochet/render";
 import { worldSize } from "@/lib/crochet/stitches";
 import { loadProject, saveProject } from "@/lib/crochet/storage";
@@ -12,6 +13,15 @@ import { installFakeIndexedDB } from "@/test/fake-indexeddb";
 import { renderApp } from "@/test/app";
 import { stubCanvas } from "../fabric/canvas-stubs";
 import { PhotoStep } from "./PhotoStep";
+
+// These steps show tabs on the phone only; the tests drive them there.
+const desk = window.matchMedia;
+beforeAll(() => {
+  window.matchMedia = (query: string) => ({ ...desk(query), matches: true });
+});
+afterAll(() => {
+  window.matchMedia = desk;
+});
 
 // jsdom no decodifica imágenes: un archivo con "broken" hace de foto dañada.
 vi.mock("@/lib/crochet/render", async (original) => ({
@@ -332,7 +342,6 @@ describe("los pasos desde Foto", () => {
     expect(sheet.getByLabelText("Nombre del proyecto")).toHaveValue("Mi manta");
     for (const name of [
       "Nuevo",
-      "Mis proyectos",
       "Importar",
       "Exportar proyecto",
       "Ayuda",
@@ -342,5 +351,65 @@ describe("los pasos desde Foto", () => {
     expect(sheet.getByRole("button", { name: /PDF/ })).toBeInTheDocument();
     expect(sheet.getByRole("button", { name: /PNG/ })).toBeInTheDocument();
     expect(sheet.getByRole("button", { name: /Modo (claro|oscuro)/ })).toBeInTheDocument();
+  });
+});
+
+describe("PhotoStep keeps images on the grid", () => {
+  const whole = () => {
+    const { w, h } = layerSize(first());
+    expect(first().x).toBeGreaterThanOrEqual(w / 2 - 1e-6);
+    expect(first().x).toBeLessThanOrEqual(world.width - w / 2 + 1e-6);
+    expect(first().y).toBeGreaterThanOrEqual(h / 2 - 1e-6);
+    expect(first().y).toBeLessThanOrEqual(world.height - h / 2 + 1e-6);
+  };
+  const small = () =>
+    layer("a", { naturalW: 10, naturalH: 10, scale: 1, x: world.width / 2, y: world.height / 2 });
+
+  it("stops a dragged image at the edge", () => {
+    open([small()]);
+    const surface = screen.getByTestId("photo-surface");
+    drag(surface, 5000, 5000);
+    expect(first().x).toBeGreaterThan(world.width / 2);
+    whole();
+  });
+
+  it("stops it at the opposite edge too", () => {
+    open([small()]);
+    drag(screen.getByTestId("photo-surface"), -5000, -5000);
+    expect(first().x).toBeLessThan(world.width / 2);
+    whole();
+  });
+
+  it("brings an image back when turning it would leave it outside", () => {
+    open([layer("a", { naturalW: 40, naturalH: 10, scale: 1, x: 20, y: 5 })]);
+    press("Rotar 90°");
+    expect(Math.abs(first().rotation)).toBe(90);
+    expect(first().y).toBeCloseTo(20);
+  });
+});
+
+describe("PhotoStep image upload", () => {
+  const upload = (files: File[]) => fireEvent.change(inputs()[0]!, { target: { files } });
+  const names = () => current.layers.map((l) => l.name);
+
+  it("skips a format that could not be saved and says which file it was", async () => {
+    open([]);
+    upload([new File(["ok"], "foto.gif", { type: "image/gif" }), file("buena.png")]);
+    await waitFor(() => expect(names()).toEqual(["buena.png"]));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("foto.gif"));
+  });
+  it("continues with the other images when one is damaged", async () => {
+    open([]);
+    upload([file("rota.png", "broken"), file("buena.png")]);
+    await waitFor(() => expect(names()).toEqual(["buena.png"]));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("rota.png"));
+  });
+  it("stops at the layer limit even within one selection of files", async () => {
+    open(Array.from({ length: MAX_LAYERS - 1 }, (_, i) => layer(`l${i}`)));
+    upload([file("a.png"), file("b.png")]);
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("b.png")),
+    );
+    expect(current.layers).toHaveLength(MAX_LAYERS);
   });
 });

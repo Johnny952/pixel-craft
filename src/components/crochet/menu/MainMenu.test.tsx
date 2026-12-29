@@ -1,3 +1,4 @@
+import { announceOffline } from "@/lib/offline/ready";
 import { cleanup, fireEvent, screen, waitFor, within, act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
@@ -8,7 +9,6 @@ import { listProjects, loadProject, saveProject } from "@/lib/crochet/storage";
 import { jsonFile, renderApp } from "@/test/app";
 import { installFakeIndexedDB } from "@/test/fake-indexeddb";
 
-vi.mock("@/components/crochet/Composer", () => ({ Composer: () => <p>Lienzo</p> }));
 
 let db: ReturnType<typeof installFakeIndexedDB>;
 beforeEach(() => {
@@ -222,6 +222,20 @@ describe("menu", () => {
     });
     await at(router, "/tejidos");
     expect((await loadFabric()).fabric?.name).toBe("Importado");
+  });
+
+  it("sin nada guardado, «Mis guardados» lo dice", async () => {
+    await openMenu();
+    const sheet = await openSaved();
+    expect(sheet.getByText("Todavía no has guardado ningún tejido.")).toBeTruthy();
+  });
+
+  it("dice que ya sirve sin conexión en una línea propia, no en un aviso flotante", async () => {
+    await openMenu();
+    expect(screen.queryByText(/sin conexión/)).toBeNull();
+    act(() => announceOffline());
+    const line = screen.getByText("Lista para usar sin conexión en este dispositivo");
+    expect(line.closest("main")).toBeTruthy();
   });
 
   it("avisa si el almacenamiento está bloqueado o ilegible", async () => {

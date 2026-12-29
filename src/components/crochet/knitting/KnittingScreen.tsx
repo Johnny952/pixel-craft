@@ -53,6 +53,8 @@ type Frame = {
   onBack(): void;
   onDesign(): void;
   notice?: ReactNode;
+  /** Lo que se puede hacer con el trabajo, para «⋯»; recibe el cierre de la hoja. */
+  tools?: ((close: (after?: () => void) => void) => ReactNode) | undefined;
 };
 
 /** Tejer, igual para una foto que para un tejido. */
@@ -62,22 +64,34 @@ export function KnittingScreen({ source, ...frame }: { source: KnittingSource } 
   const { project, update } = source;
   if (project.pattern)
     return <ImageKnit project={project} pattern={project.pattern} update={update} {...frame} />;
+  return <NoPattern {...frame} />;
+}
+
+function NoPattern({ name, status, onBack, onDesign, notice, tools }: Frame) {
+  const sheet = useSheet("mas");
   return (
     <WorkShell
-      name={frame.name}
-      status={frame.status}
-      onBack={frame.onBack}
+      name={name}
+      status={status}
+      onBack={onBack}
+      {...(tools && { onMore: sheet.show })}
       controls={null}
       canvas={
-        <KnitCanvas notice={frame.notice}>
+        <KnitCanvas notice={notice}>
           <div className="knit-empty">
             <h2>Tu tejido empieza con un patrón</h2>
-            <p className="text-muted-foreground">Compila tu composición antes de empezar.</p>
-            <Button onClick={frame.onDesign}>Diseñar</Button>
+            <p className="text-muted-foreground">Primero elige una foto y sus colores.</p>
+            <Button onClick={onDesign}>Diseñar</Button>
           </div>
         </KnitCanvas>
       }
-    />
+    >
+      {tools && (
+        <Sheet title="Más" open={sheet.open} onClose={() => sheet.close()}>
+          <div className="knit-sheet">{tools(sheet.close)}</div>
+        </Sheet>
+      )}
+    </WorkShell>
   );
 }
 
@@ -437,6 +451,7 @@ function Knit({
   onBack,
   onDesign,
   notice,
+  tools,
   view,
   position,
   atStart,
@@ -468,10 +483,10 @@ function Knit({
   const running = timing && unfinished;
   const pending = useStopwatch(running, addWorked);
 
-  // En escritorio todo está al lado: una hoja que quedara abierta sobra.
+  // En escritorio todo está al lado: una hoja que quedara abierta sin nada propio sobra.
   useEffect(() => {
-    if (!phone && sheet.open) sheet.close();
-  }, [phone, sheet.open]);
+    if (!phone && !tools && sheet.open) sheet.close();
+  }, [phone, sheet.open, tools]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -526,7 +541,13 @@ function Knit({
       status={status}
       onBack={onBack}
       progress={view.percent}
-      {...(phone ? { onMore: () => openSheet(null) } : { aside: panel })}
+      {...(!phone && { aside: panel })}
+      {...((phone || tools) && {
+        onMore: () => {
+          setFocus(null);
+          sheet.show();
+        },
+      })}
       canvas={<KnitCanvas notice={notice}>{drawing}</KnitCanvas>}
       controls={
         <>
@@ -550,9 +571,10 @@ function Knit({
         </>
       }
     >
-      {phone && (
+      {(phone || tools) && (
         <Sheet title="Más" open={sheet.open} onClose={() => sheet.close()}>
-          {panel}
+          {phone && panel}
+          {tools && <div className="knit-sheet">{tools(sheet.close)}</div>}
         </Sheet>
       )}
     </WorkShell>

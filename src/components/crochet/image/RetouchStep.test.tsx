@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, afterAll, beforeAll } from "vitest";
 import { defaultProject } from "@/lib/crochet/defaults";
 import { physicalDimensions } from "@/lib/crochet/stitches";
 import { inputMarks } from "@/lib/crochet/recalculation";
@@ -11,6 +11,15 @@ import { installFakeIndexedDB } from "@/test/fake-indexeddb";
 import { stubCanvas } from "../fabric/canvas-stubs";
 import { RetouchStep } from "./RetouchStep";
 import { useRetouch } from "./useRetouch";
+
+// These steps show tabs on the phone only; the tests drive them there.
+const desk = window.matchMedia;
+beforeAll(() => {
+  window.matchMedia = (query: string) => ({ ...desk(query), matches: true });
+});
+afterAll(() => {
+  window.matchMedia = desk;
+});
 
 vi.mock("@/lib/crochet/render", () => ({
   rasterize: async () => ({ width: 1, height: 1, data: new Uint8ClampedArray(4) }),

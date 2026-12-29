@@ -13,8 +13,8 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
+import { announceOffline } from "@/lib/offline/ready";
 import { registerOffline } from "@/lib/offline/register";
-import { toast } from "sonner";
 
 function NotFoundComponent() {
   return (
@@ -138,7 +138,7 @@ function RootComponent() {
   }, [router]);
 
   useEffect(() => {
-    registerOffline(() => toast.success("Lista para usar sin conexión en este dispositivo"));
+    registerOffline(announceOffline);
   }, []);
 
   return (

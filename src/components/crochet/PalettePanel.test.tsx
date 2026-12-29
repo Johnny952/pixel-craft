@@ -13,7 +13,7 @@ function Harness({ initial }: { initial: Project }) {
   const [project, setProject] = useState(initial);
   const [selected, setSelected] = useState(0);
   current = project;
-  return <PalettePanel project={project} update={(fn) => setProject((p) => fn(p))} selected={selected} onSelect={setSelected} />;
+  return <PalettePanel project={project} update={(fn) => setProject((p) => fn(p))} record={(fn) => setProject((p) => fn(p))} selected={selected} onSelect={setSelected} />;
 }
 
 const threeColors = (): Project => ({

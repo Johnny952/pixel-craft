@@ -12,7 +12,6 @@ import { renderApp } from "./app";
 import knitSeed from "../../scripts/phone-seeds/knit-image.json";
 import { installFakeIndexedDB } from "./fake-indexeddb";
 
-vi.mock("@/components/crochet/Composer", () => ({ Composer: () => <p>Lienzo</p> }));
 // jsdom does not decode images: a file whose content is "broken" stands for a damaged one.
 vi.mock("@/lib/crochet/render", async (original) => ({
   ...(await original<typeof import("@/lib/crochet/render")>()),
@@ -36,20 +35,14 @@ afterEach(() => {
 
 async function openApp(url = "/imagen?paso=retoques") {
   const { router, ...view } = renderApp(url);
-  // La primera visita tiene la barra con «Mis proyectos»; un paso abierto, el botón «Más».
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("button", { name: "Más" }) ?? screen.queryByText("Mis proyectos"),
-    ).toBeTruthy(),
-  );
+  await screen.findByRole("button", { name: "Más" });
   await waitFor(() => expect(screen.queryByText("Abriendo tu taller…")).toBeNull());
   return { ...view, router };
 }
+/** El ejemplo ya guardado y abierto, como lo deja el menú. */
 async function openExample() {
-  const view = await openApp();
-  fireEvent.click(screen.getByRole("button", { name: "Probar con el ejemplo" }));
-  await screen.findByRole("button", { name: "Más" });
-  return view;
+  await saveProject("e", defaultProject(), true);
+  return openApp();
 }
 /** El nombre y las acciones del proyecto están en la hoja «Más». */
 async function openMore() {
@@ -76,11 +69,6 @@ async function shownName() {
 }
 /** El campo de la hoja ya abierta. */
 const name = () => screen.getByLabelText<HTMLInputElement>("Nombre del proyecto");
-/** En la primera visita «Mis proyectos» está en la barra; con un proyecto abierto, en «Más». */
-async function openProjects() {
-  if (screen.queryByRole("button", { name: "Más" })) await openMore();
-  fireEvent.click(screen.getByRole("button", { name: "Mis proyectos" }));
-}
 const stored = () => ({ ...defaultProject(), name: "Mi manta", layers: [] });
 const names = async () => (await listProjects()).map((p) => p.name).sort();
 
@@ -118,42 +106,6 @@ describe("project page", () => {
     await act(async () => {});
     expect(await shownName()).toBe("Bufanda");
   });
-  it("lists the saved projects and opens another one", async () => {
-    await saveProject("a", stored());
-    await saveProject("b", { ...stored(), name: "Gorro" });
-    await openApp();
-    await openProjects();
-    expect(await screen.findByText("Abierto")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Abrir Gorro" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await shownName()).toBe("Gorro");
-  });
-  it("deletes a project only after confirming, and never the open one", async () => {
-    await saveProject("a", stored());
-    await saveProject("b", { ...stored(), name: "Gorro" });
-    await openApp();
-    await openProjects();
-    const remove = await screen.findByRole("button", { name: "Eliminar Gorro" });
-    expect(screen.queryByRole("button", { name: "Eliminar Mi manta" })).toBeNull();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    fireEvent.click(remove);
-    await act(async () => {});
-    expect(await names()).toEqual(["Gorro", "Mi manta"]);
-    confirm.mockReturnValue(true);
-    fireEvent.click(remove);
-    await waitFor(() => expect(screen.queryByText("Gorro")).toBeNull());
-    expect(await names()).toEqual(["Mi manta"]);
-  });
-  it("tells an empty list from one that could not be read", async () => {
-    await openApp();
-    await openProjects();
-    expect(await screen.findByText(/Todavía no hay proyectos guardados/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    db.fail.open = true;
-    await openProjects();
-    expect(await screen.findByText(/No pudimos leer tus proyectos/)).toBeTruthy();
-  });
   it("offers the unreadable project instead of hiding it", async () => {
     db.seed("current", { broken: true });
     await openApp();
@@ -169,7 +121,7 @@ describe("project page", () => {
   });
   it("says so when the browser does not let it save", async () => {
     db.fail.open = true;
-    await openExample();
+    await openApp();
     expect(screen.getByRole("img", { name: "Sin guardar" })).toBeTruthy();
     expect(screen.getByRole("alert")).toHaveTextContent("Exporta");
   });
@@ -237,85 +189,6 @@ describe("storage alerts while knitting", () => {
   });
 });
 
-describe("first visit", () => {
-  const choice = () => screen.queryByRole("heading", { name: "¿Con qué quieres empezar?" });
-  const photo = (file: string, content = "ok") => new File([content], file, { type: "image/png" });
-  const pick = (files: File[]) =>
-    fireEvent.change(document.querySelector('input[type="file"][accept*="image/png"]')!, {
-      target: { files },
-    });
-  const layers = async () => (await loadProject()).project?.layers.map((l) => l.name);
-
-  it("asks what to start with and stores nothing until then", async () => {
-    await openApp();
-    expect(choice()).toBeTruthy();
-    expect(screen.queryByLabelText("Nombre del proyecto")).toBeNull();
-    expect(screen.queryByText("Exportar proyecto")).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "Fases del proyecto" })).toBeNull();
-    expect(await names()).toEqual([]);
-  });
-  it("does not ask when there is a saved project", async () => {
-    await saveProject("a", stored());
-    await openApp();
-    expect(choice()).toBeNull();
-    expect(await shownName()).toBe("Mi manta");
-  });
-  it("asks before showing any phase", async () => {
-    await openApp("/imagen?paso=tejer");
-    expect(choice()).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Probar con el ejemplo" }));
-    expect(await screen.findByTestId("photo-surface")).toBeTruthy();
-  });
-  it("keeps the chosen example for the next visit", async () => {
-    await openExample();
-    expect(await names()).toEqual([defaultProject().name]);
-    cleanup();
-    await openApp();
-    expect(choice()).toBeNull();
-    expect(await shownName()).toBe(defaultProject().name);
-  });
-  it("starts an own project with the chosen photos", async () => {
-    await openApp("/imagen?paso=colores");
-    pick([photo("gato.png"), photo("perro.png")]);
-    expect(await screen.findByTestId("photo-surface")).toBeTruthy();
-    expect((await nameInMore()).value).toBe(NEW_PROJECT_NAME);
-    await waitFor(async () => expect(await layers()).toEqual(["gato.png", "perro.png"]), {
-      timeout: 2000,
-    });
-  });
-  it("accepts a dropped photo", async () => {
-    await openApp();
-    fireEvent.drop(screen.getByText(/arrástrala aquí/), {
-      dataTransfer: { files: [photo("gato.png")] },
-    });
-    expect((await nameInMore()).value).toBe(NEW_PROJECT_NAME);
-  });
-  it("keeps asking when the photo cannot be read", async () => {
-    const error = vi.spyOn(toast, "error").mockReturnValue(1);
-    await openApp();
-    pick([photo("rota.png", "broken")]);
-    await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining("rota.png")));
-    expect(choice()).toBeTruthy();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Subir mi foto" })).toBeEnabled(),
-    );
-  });
-  it("keeps asking when the example cannot be stored", async () => {
-    const error = vi.spyOn(toast, "error").mockReturnValue(1);
-    await openApp();
-    db.fail.commit = true;
-    fireEvent.click(screen.getByRole("button", { name: "Probar con el ejemplo" }));
-    await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringContaining("ejemplo")));
-    expect(choice()).toBeTruthy();
-  });
-  it("can start from an empty project instead", async () => {
-    await openApp();
-    fireEvent.click(screen.getByText("Nuevo"));
-    expect((await nameInMore()).value).toBe(NEW_PROJECT_NAME);
-    expect(choice()).toBeNull();
-  });
-});
-
 describe("the way to the fabrics", () => {
   beforeEach(() => {
     stubCanvas();
@@ -331,10 +204,6 @@ describe("the way to the fabrics", () => {
   const openedFabric = (name: string) =>
     waitFor(() => expect(within(screen.getByRole("banner")).getByText(name)).toBeInTheDocument());
 
-  it("links to them from the header", async () => {
-    await openApp();
-    expect(screen.getByRole("link", { name: "Tejidos" })).toHaveAttribute("href", "/tejidos");
-  });
   it("los ofrece también desde «Más»", async () => {
     await saveProject("a", stored());
     const { router } = await openApp();
@@ -342,15 +211,6 @@ describe("the way to the fabrics", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tejidos" }));
     await screen.findByRole("heading", { name: "Empieza un tejido" });
     expect(router.state.location.pathname).toBe("/tejidos");
-  });
-  it("offers them as the third way to start", async () => {
-    const { router } = await openApp();
-    const options = screen.getAllByRole("heading", { level: 2 });
-    expect(options).toHaveLength(3);
-    fireEvent.click(screen.getByRole("button", { name: "Diseñar un tejido" }));
-    expect(await screen.findByRole("heading", { name: "Empieza un tejido" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/tejidos");
-    expect(await names()).toEqual([]);
   });
   it("saves the change that was waiting when the link is followed", async () => {
     await saveProject("a", stored());
@@ -408,7 +268,7 @@ describe("the way to the fabrics", () => {
     expect((await listFabrics()).map((f) => f.name).sort()).toEqual(["Mantel", "Tapete"]);
     expect(fabricUnsaved.read("old")).not.toBeNull();
   });
-  it("importar un tejido abre su modo también en la primera visita", async () => {
+  it("importar un tejido abre su modo también sin nada guardado", async () => {
     const { container } = await openApp();
     choose(container, JSON.stringify(doily()));
     await openedFabric("Mantel");

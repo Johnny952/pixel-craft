@@ -34,15 +34,20 @@ const STRAY_SIZES: { value: StraySize; label: string }[] = [
 export function RetouchStep({
   project,
   retouch,
+  yarn,
   children,
 }: {
   project: Project;
   retouch: Retouch;
+  /** The brush's thread, when something outside the step also picks it. */
+  yarn?: [string | null, (id: string) => void] | undefined;
   children?: ReactNode;
 }) {
   const phone = usePhone();
   const [tool, setTool] = useState<Tool>("pan");
-  const [selected, setSelected] = useState<string | null>(null);
+  const own = useState<string | null>(null);
+  const [selected, setSelected] = yarn ?? own;
+  const [grid, setGrid] = useState(true);
   const [straySize, setStraySize] = useState<StraySize>("1");
   const { pattern, palette } = project;
   const found = palette.findIndex((c) => c.id === selected);
@@ -62,9 +67,9 @@ export function RetouchStep({
   const tap = (cell: number) => {
     if (!pattern) return;
     if (tool === "pick") {
-      const yarn = palette[pattern.cells[cell] ?? -1];
-      if (yarn) {
-        setSelected(yarn.id);
+      const thread = palette[pattern.cells[cell] ?? -1];
+      if (thread) {
+        setSelected(thread.id);
         setTool("brush");
       }
       return;
@@ -114,7 +119,7 @@ export function RetouchStep({
   return (
     <div className={phone ? "photo-step" : "photo-step photo-wide"}>
       <div className="step-drawing">
-        <Drawing project={shown} touch={touch}>
+        <Drawing project={shown} touch={touch} showGrid={grid}>
           {children}
         </Drawing>
       </div>
@@ -136,6 +141,12 @@ export function RetouchStep({
           ))}
         </div>
         <div className="photo-pane">
+          {!phone && pattern && (
+            <label className="retouch-grid">
+              <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} />
+              Mostrar cuadrícula
+            </label>
+          )}
           {pattern ? (
             <>
               <p>

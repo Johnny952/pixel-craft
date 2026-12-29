@@ -9,13 +9,8 @@ import { useRoundEditor } from "@/components/crochet/fabric/useRoundEditor";
 import { useUndoKeys } from "@/components/crochet/fabric/useUndoKeys";
 import { KnittingScreen } from "@/components/crochet/knitting/KnittingScreen";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { HelpDialog } from "@/components/crochet/HelpDialog";
+import { FABRIC_HELP } from "@/components/crochet/help-text";
 import { useFabric } from "@/hooks/use-fabric";
 import { Sheet } from "@/components/crochet/shell/Sheet";
 import { WorkShell } from "@/components/crochet/shell/WorkShell";
@@ -186,17 +181,60 @@ function FabricStudio() {
     </>
   );
 
+  const tools = (close: (after?: () => void) => void) =>
+    current && (
+      <>
+        <label>
+          Nombre del tejido
+          <input
+            className="field"
+            maxLength={MAX_NAME}
+            value={current.name}
+            onChange={(e) => {
+              const name = e.target.value;
+              design((f) => ({ ...f, name }));
+            }}
+          />
+        </label>
+        <Button variant="outline" onClick={() => exportFabric(current)}>
+          <Download />
+          Exportar
+        </Button>
+        <Button variant="outline" onClick={toggleTheme}>
+          {dark ? <Sun /> : <Moon />}
+          {dark ? "Modo claro" : "Modo oscuro"}
+        </Button>
+        <Button variant="outline" onClick={() => close(() => setHelp(true))}>
+          <CircleHelp />
+          Ayuda
+        </Button>
+      </>
+    );
+  const helpDialog = (
+    <HelpDialog
+      open={help}
+      onOpenChange={setHelp}
+      title="Cómo diseñar un tejido"
+      description="De la primera vuelta al borde."
+      parts={FABRIC_HELP}
+    />
+  );
+
   if (current && step === "tejer")
     return (
-      <KnittingScreen
-        key={`${id}-${dark ? "dark" : "light"}`}
-        source={{ kind: "fabric", fabric: current, track: studio.track }}
-        name={current.name}
-        status={saved}
-        onBack={toMenu}
-        onDesign={() => show("vueltas")}
-        notice={alerts}
-      />
+      <>
+        <KnittingScreen
+          key={`${id}-${dark ? "dark" : "light"}`}
+          source={{ kind: "fabric", fabric: current, track: studio.track }}
+          name={current.name}
+          status={saved}
+          onBack={toMenu}
+          onDesign={() => show("vueltas")}
+          notice={alerts}
+          tools={tools}
+        />
+        {helpDialog}
+      </>
     );
 
   return (
@@ -252,59 +290,10 @@ function FabricStudio() {
     >
       {current && (
         <Sheet title="Más" open={sheet.open} onClose={() => sheet.close()}>
-          <div className="knit-sheet">
-            <label>
-              Nombre del tejido
-              <input
-                className="field"
-                maxLength={MAX_NAME}
-                value={current.name}
-                onChange={(e) => {
-                  const name = e.target.value;
-                  design((f) => ({ ...f, name }));
-                }}
-              />
-            </label>
-            <Button variant="outline" onClick={() => exportFabric(current)}>
-              <Download />
-              Exportar
-            </Button>
-            <Button variant="outline" onClick={toggleTheme}>
-              {dark ? <Sun /> : <Moon />}
-              {dark ? "Modo claro" : "Modo oscuro"}
-            </Button>
-            <Button variant="outline" onClick={() => sheet.close(() => setHelp(true))}>
-              <CircleHelp />
-              Ayuda
-            </Button>
-          </div>
+          <div className="knit-sheet">{tools(sheet.close)}</div>
         </Sheet>
       )}
-      <Dialog open={help} onOpenChange={setHelp}>
-        <DialogContent className="help-dialog">
-          <DialogHeader>
-            <DialogTitle>Cómo diseñar un tejido</DialogTitle>
-            <DialogDescription>De la primera vuelta al borde.</DialogDescription>
-          </DialogHeader>
-          <div className="help-content">
-            <p>
-              <b>Empieza con una base.</b> Elige círculo o rectángulo, el punto y el tamaño.
-            </p>
-            <p>
-              <b>Cambia lo que quieras.</b> Toca un punto del dibujo o elige una vuelta en la lista.
-              Puedes cambiar toda la vuelta, cada repetición o un solo punto.
-            </p>
-            <p>
-              <b>Mira los avisos.</b> Si a una vuelta le sobra o le falta ancho, te decimos cuánto.
-              Es una estimación: puedes seguir sin corregirla.
-            </p>
-            <p>
-              <b>Ajusta tu punto.</b> Si tus puntos salen más altos o más bajos de lo habitual,
-              cambia «Alto de tu punto».
-            </p>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {helpDialog}
     </WorkShell>
   );
 }

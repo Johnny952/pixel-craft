@@ -13,7 +13,6 @@ import { keepUnsaved } from "@/lib/crochet/unsaved";
 import { renderApp } from "./app";
 import { installFakeIndexedDB } from "./fake-indexeddb";
 
-vi.mock("@/components/crochet/Composer", () => ({ Composer: () => <p>Lienzo</p> }));
 
 let db: ReturnType<typeof installFakeIndexedDB>;
 let contexts: ReturnType<typeof stubCanvas>;

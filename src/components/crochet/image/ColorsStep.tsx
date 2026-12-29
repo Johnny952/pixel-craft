@@ -201,21 +201,27 @@ export function ColorsStep({
           <UpdateNotice compile={compile} />
         </Drawing>
       </div>
-      <StepTabs tabs={TABS} tab={tab} onTab={setTab}>
-        {tab === "palette" ? (
-          palettePane
-        ) : !hasPhoto ? (
-          <p className="step-note">
-            Sin foto no se puede recalcular el patrón. Puedes cambiar sus hilos en Paleta.
-          </p>
-        ) : tab === "count" ? (
-          countPane
-        ) : tab === "image" ? (
-          imagePane
-        ) : (
-          advancedPane
-        )}
-      </StepTabs>
+      <StepTabs
+        // Desktop keeps the palette in the side panel, next to the yarn.
+        tabs={phone ? TABS : TABS.filter((t) => (hasPhoto ? t.id !== "palette" : t.id === "count"))}
+        tab={tab}
+        onTab={setTab}
+        pane={(id) =>
+          id === "palette" ? (
+            palettePane
+          ) : !hasPhoto ? (
+            <p className="step-note">
+              Sin foto no se puede recalcular el patrón. Puedes cambiar sus hilos en Paleta.
+            </p>
+          ) : id === "count" ? (
+            countPane
+          ) : id === "image" ? (
+            imagePane
+          ) : (
+            advancedPane
+          )
+        }
+      />
       {sheet.open && index >= 0 && (
         <ColorSheet
           key={selected}

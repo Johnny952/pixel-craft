@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeIndexedDB } from "./fake-indexeddb";
 import { renderApp } from "./app";
 
-vi.mock("@/components/crochet/Composer", () => ({ Composer: () => <p>Lienzo</p> }));
 
 beforeEach(() => {
   installFakeIndexedDB();

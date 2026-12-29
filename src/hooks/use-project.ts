@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Project } from "@/lib/crochet/types";
-import { defaultProject, uid } from "@/lib/crochet/defaults";
+import { defaultProject, emptyProject, uid } from "@/lib/crochet/defaults";
 import { discardUnreadable as deleteUnreadable, loadProject, openProject, saveProject } from "@/lib/crochet/storage";
 import { keepUnsaved } from "@/lib/crochet/unsaved";
 
@@ -21,7 +21,7 @@ interface Doc { id: string; project: Project }
 const complete = (p: Project): Project => ({ ...defaultProject(), ...p });
 
 export function useProject() {
-  const [doc, setDoc] = useState<Doc>(() => ({ id: uid(), project: defaultProject() }));
+  const [doc, setDoc] = useState<Doc>(() => ({ id: uid(), project: emptyProject() }));
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState<SaveStatus>("idle");
   const [unreadable, setUnreadable] = useState<unknown[]>([]);

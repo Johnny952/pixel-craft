@@ -3,13 +3,23 @@ import { usePhone } from "@/hooks/use-phone";
 import { defaultProject } from "@/lib/crochet/defaults";
 import { recalculation } from "@/lib/crochet/recalculation";
 import { cellRatio, passesPerRow, STITCHES } from "@/lib/crochet/stitches";
-import type { Project, Settings, StitchId } from "@/lib/crochet/types";
+import type { Corner, Project, ReadingMode, Settings, StitchId } from "@/lib/crochet/types";
 import { sampleOf, settingsSize, sizeLabel, withSample } from "@/lib/crochet/yarn";
-import { CORNERS, READINGS, withStitch } from "../SetupPanel";
 import { Field, NativeSelect, NumberField } from "../ui";
 import { Resettable } from "./controls";
 import { Drawing } from "./Drawing";
 import { StepTabs } from "./StepTabs";
+
+const READINGS: { value: ReadingMode; label: string }[] = [
+  { value: "zigzag", label: "Zigzag (ida y vuelta)" }, { value: "linear", label: "Lineal" }, { value: "diagonal", label: "Diagonal (C2C)" },
+];
+const CORNERS: { value: Corner; label: string }[] = [
+  { value: "br", label: "Abajo derecha" }, { value: "bl", label: "Abajo izquierda" }, { value: "tr", label: "Arriba derecha" }, { value: "tl", label: "Arriba izquierda" },
+];
+/** The stitch, with the reading it asks for: C2C is read diagonally and the rest are not. */
+const withStitch = (settings: Settings, stitch: StitchId): Settings => ({
+  ...settings, stitch, reading: stitch === "c2c" ? "diagonal" : settings.reading === "diagonal" ? "zigzag" : settings.reading,
+});
 
 type Tab = "size" | "stitch" | "reading";
 const TABS: { id: Tab; label: string }[] = [
@@ -164,12 +174,20 @@ export function SizeStep({
         }
       >
         <Field label="Lectura">
-          <NativeSelect value={settings.reading} onChange={(v) => set("reading", v)} options={READINGS} />
+          <NativeSelect
+            value={settings.reading}
+            onChange={(v) => set("reading", v)}
+            options={READINGS}
+          />
         </Field>
       </Resettable>
       <Resettable reset="Restablecer esquina" onReset={() => set("start", initial.start)}>
         <Field label="Esquina de inicio">
-          <NativeSelect value={settings.start} onChange={(v) => set("start", v)} options={CORNERS} />
+          <NativeSelect
+            value={settings.start}
+            onChange={(v) => set("start", v)}
+            options={CORNERS}
+          />
         </Field>
       </Resettable>
     </>
@@ -181,9 +199,12 @@ export function SizeStep({
         <Drawing project={project} />
         {status && <p className="step-note px-3">{status}</p>}
       </div>
-      <StepTabs tabs={TABS} tab={tab} onTab={setTab}>
-        {tab === "size" ? sizePane : tab === "stitch" ? stitchPane : readingPane}
-      </StepTabs>
+      <StepTabs
+        tabs={TABS}
+        tab={tab}
+        onTab={setTab}
+        pane={(id) => (id === "size" ? sizePane : id === "stitch" ? stitchPane : readingPane)}
+      />
     </div>
   );
 }

@@ -23,6 +23,7 @@ import type { Layer, Project } from "@/lib/crochet/types";
 import { readPhotos } from "../read-photos";
 import { Slider } from "./controls";
 import { useGestures, type Point } from "./gestures";
+import { StepTabs } from "./StepTabs";
 
 type Edge = "left" | "right" | "top" | "bottom";
 type Tab = "frame" | "layers" | "fine";
@@ -432,240 +433,243 @@ export function PhotoStep({
             />
           ))}
       </div>
-      <div className="photo-panel">
-        <div className="rounds-tabs" role="tablist" aria-label="Qué cambiar">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="photo-pane" role="tabpanel">
-          {tab === "frame" && (
-            <>
-              <div className="photo-row">
-                <Button
-                  variant="secondary"
-                  aria-label="Rotar -90°"
-                  onClick={() => patch({ rotation: (current.rotation - 90) % 360 })}
-                >
-                  <RotateCcw />
-                </Button>
-                <Button
-                  variant="secondary"
-                  aria-label="Rotar 90°"
-                  onClick={() => patch({ rotation: (current.rotation + 90) % 360 })}
-                >
-                  <RotateCw />
-                </Button>
-                <Button
-                  variant="secondary"
-                  aria-label="Voltear horizontal"
-                  onClick={() => patch({ flipX: !current.flipX })}
-                >
-                  <FlipHorizontal2 />
-                </Button>
-                <Button
-                  variant="secondary"
-                  aria-label="Voltear vertical"
-                  onClick={() => patch({ flipY: !current.flipY })}
-                >
-                  <FlipVertical2 />
-                </Button>
-              </div>
-              <div className="photo-grid">
-                <Button
-                  variant="outline"
-                  onClick={() =>
+      <StepTabs
+        tabs={TABS}
+        tab={tab}
+        onTab={setTab}
+        pane={(id) => (
+          <>
+            {id === "frame" && (
+              <>
+                <div className="photo-row">
+                  <Button
+                    variant="secondary"
+                    aria-label="Rotar -90°"
+                    onClick={() => patch({ rotation: (current.rotation - 90) % 360 })}
+                  >
+                    <RotateCcw />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    aria-label="Rotar 90°"
+                    onClick={() => patch({ rotation: (current.rotation + 90) % 360 })}
+                  >
+                    <RotateCw />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    aria-label="Voltear horizontal"
+                    onClick={() => patch({ flipX: !current.flipX })}
+                  >
+                    <FlipHorizontal2 />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    aria-label="Voltear vertical"
+                    onClick={() => patch({ flipY: !current.flipY })}
+                  >
+                    <FlipVertical2 />
+                  </Button>
+                </div>
+                <div className="photo-grid">
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      patch({
+                        x: world.width / 2,
+                        y: world.height / 2,
+                        scale: Math.max(
+                          world.width / (current.naturalW * current.crop.w),
+                          world.height / (current.naturalH * current.crop.h),
+                        ),
+                      })
+                    }
+                  >
+                    Rellenar cuadrícula
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      patch({
+                        x: world.width / 2,
+                        y: world.height / 2,
+                        scale: fitScale(current, world),
+                        rotation: 0,
+                        flipX: false,
+                        flipY: false,
+                        crop: FULL_CROP,
+                      })
+                    }
+                  >
+                    Restablecer encuadre
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    aria-pressed={showGrid}
+                    onClick={() => setShowGrid((g) => !g)}
+                  >
+                    <Grid3x3 />
+                    Guía
+                  </Button>
+                  <Button variant="ghost" onClick={fit}>
+                    <Maximize />
+                    Ajustar vista
+                  </Button>
+                </div>
+                <p>Un dedo mueve la foto y dos la agrandan. Arrastra los puntos para recortar.</p>
+              </>
+            )}
+            {id === "layers" && (
+              <>
+                <ul>
+                  {[...layers].reverse().map((l) => (
+                    <li key={l.id}>
+                      <button
+                        type="button"
+                        className="photo-layer"
+                        aria-pressed={l.id === current.id}
+                        onClick={() => setSelected(l.id)}
+                      >
+                        <img src={l.src} alt="" />
+                        <span className="truncate">{l.name}</span>
+                      </button>
+                      <Button
+                        variant="ghost"
+                        aria-label={`${l.visible ? "Ocultar" : "Mostrar"} ${l.name}`}
+                        onClick={() => {
+                          setSelected(l.id);
+                          update((p) => ({
+                            ...p,
+                            layers: p.layers.map((x) =>
+                              x.id === l.id ? { ...x, visible: !x.visible } : x,
+                            ),
+                          }));
+                        }}
+                      >
+                        {l.visible ? <Eye /> : <EyeOff className="text-muted-foreground" />}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="photo-row">
+                  <Button variant="secondary" aria-label="Subir capa" onClick={() => move(1)}>
+                    <ArrowUp />
+                  </Button>
+                  <Button variant="secondary" aria-label="Bajar capa" onClick={() => move(-1)}>
+                    <ArrowDown />
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    aria-label="Eliminar capa"
+                    onClick={() => {
+                      update((p) => ({
+                        ...p,
+                        layers: p.layers.filter((l) => l.id !== current.id),
+                      }));
+                      setSelected(null);
+                    }}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+                <Slider
+                  label="Opacidad"
+                  value={Math.round(current.opacity * 100)}
+                  min={0}
+                  max={100}
+                  suffix="%"
+                  onChange={(v) => patch({ opacity: v / 100 })}
+                  onReset={() => patch({ opacity: 1 })}
+                />
+                <div className="photo-grid">{chooseButtons}</div>
+              </>
+            )}
+            {id === "fine" && (
+              <>
+                <Slider
+                  label="Rotación"
+                  value={Math.round(current.rotation)}
+                  min={-180}
+                  max={180}
+                  suffix="°"
+                  onChange={(v) => patch({ rotation: v })}
+                  onReset={() => patch({ rotation: 0 })}
+                />
+                <Slider
+                  label="Escala"
+                  value={Math.round(current.scale * 1000) / 1000}
+                  min={0.01}
+                  max={Math.max(4, current.scale * 2)}
+                  step={0.005}
+                  onChange={(v) => patch({ scale: v })}
+                  onReset={() => patch({ scale: fitScale(current, world) })}
+                />
+                <Slider
+                  label="Opacidad"
+                  value={Math.round(current.opacity * 100)}
+                  min={0}
+                  max={100}
+                  suffix="%"
+                  onChange={(v) => patch({ opacity: v / 100 })}
+                  onReset={() => patch({ opacity: 1 })}
+                />
+                <Slider
+                  label="Izquierda"
+                  value={Math.round(current.crop.x * 100)}
+                  min={0}
+                  max={95}
+                  suffix="%"
+                  onChange={(v) =>
                     patch({
-                      x: world.width / 2,
-                      y: world.height / 2,
-                      scale: Math.max(
-                        world.width / (current.naturalW * current.crop.w),
-                        world.height / (current.naturalH * current.crop.h),
-                      ),
+                      crop: {
+                        ...current.crop,
+                        x: v / 100,
+                        w: Math.min(current.crop.w, 1 - v / 100),
+                      },
                     })
                   }
-                >
-                  Rellenar cuadrícula
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() =>
+                  onReset={() => patch({ crop: { ...current.crop, x: 0 } })}
+                />
+                <Slider
+                  label="Arriba"
+                  value={Math.round(current.crop.y * 100)}
+                  min={0}
+                  max={95}
+                  suffix="%"
+                  onChange={(v) =>
                     patch({
-                      x: world.width / 2,
-                      y: world.height / 2,
-                      scale: fitScale(current, world),
-                      rotation: 0,
-                      flipX: false,
-                      flipY: false,
-                      crop: FULL_CROP,
+                      crop: {
+                        ...current.crop,
+                        y: v / 100,
+                        h: Math.min(current.crop.h, 1 - v / 100),
+                      },
                     })
                   }
-                >
-                  Restablecer encuadre
-                </Button>
-                <Button
-                  variant="ghost"
-                  aria-pressed={showGrid}
-                  onClick={() => setShowGrid((g) => !g)}
-                >
-                  <Grid3x3 />
-                  Guía
-                </Button>
-                <Button variant="ghost" onClick={fit}>
-                  <Maximize />
-                  Ajustar vista
-                </Button>
-              </div>
-              <p>Un dedo mueve la foto y dos la agrandan. Arrastra los puntos para recortar.</p>
-            </>
-          )}
-          {tab === "layers" && (
-            <>
-              <ul>
-                {[...layers].reverse().map((l) => (
-                  <li key={l.id}>
-                    <button
-                      type="button"
-                      className="photo-layer"
-                      aria-pressed={l.id === current.id}
-                      onClick={() => setSelected(l.id)}
-                    >
-                      <img src={l.src} alt="" />
-                      <span className="truncate">{l.name}</span>
-                    </button>
-                    <Button
-                      variant="ghost"
-                      aria-label={`${l.visible ? "Ocultar" : "Mostrar"} ${l.name}`}
-                      onClick={() => {
-                        setSelected(l.id);
-                        update((p) => ({
-                          ...p,
-                          layers: p.layers.map((x) =>
-                            x.id === l.id ? { ...x, visible: !x.visible } : x,
-                          ),
-                        }));
-                      }}
-                    >
-                      {l.visible ? <Eye /> : <EyeOff className="text-muted-foreground" />}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              <div className="photo-row">
-                <Button variant="secondary" aria-label="Subir capa" onClick={() => move(1)}>
-                  <ArrowUp />
-                </Button>
-                <Button variant="secondary" aria-label="Bajar capa" onClick={() => move(-1)}>
-                  <ArrowDown />
-                </Button>
-                <Button
-                  variant="destructive"
-                  aria-label="Eliminar capa"
-                  onClick={() => {
-                    update((p) => ({ ...p, layers: p.layers.filter((l) => l.id !== current.id) }));
-                    setSelected(null);
-                  }}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-              <Slider
-                label="Opacidad"
-                value={Math.round(current.opacity * 100)}
-                min={0}
-                max={100}
-                suffix="%"
-                onChange={(v) => patch({ opacity: v / 100 })}
-                onReset={() => patch({ opacity: 1 })}
-              />
-              <div className="photo-grid">{chooseButtons}</div>
-            </>
-          )}
-          {tab === "fine" && (
-            <>
-              <Slider
-                label="Rotación"
-                value={Math.round(current.rotation)}
-                min={-180}
-                max={180}
-                suffix="°"
-                onChange={(v) => patch({ rotation: v })}
-                onReset={() => patch({ rotation: 0 })}
-              />
-              <Slider
-                label="Escala"
-                value={Math.round(current.scale * 1000) / 1000}
-                min={0.01}
-                max={Math.max(4, current.scale * 2)}
-                step={0.005}
-                onChange={(v) => patch({ scale: v })}
-                onReset={() => patch({ scale: fitScale(current, world) })}
-              />
-              <Slider
-                label="Opacidad"
-                value={Math.round(current.opacity * 100)}
-                min={0}
-                max={100}
-                suffix="%"
-                onChange={(v) => patch({ opacity: v / 100 })}
-                onReset={() => patch({ opacity: 1 })}
-              />
-              <Slider
-                label="Izquierda"
-                value={Math.round(current.crop.x * 100)}
-                min={0}
-                max={95}
-                suffix="%"
-                onChange={(v) =>
-                  patch({
-                    crop: { ...current.crop, x: v / 100, w: Math.min(current.crop.w, 1 - v / 100) },
-                  })
-                }
-                onReset={() => patch({ crop: { ...current.crop, x: 0 } })}
-              />
-              <Slider
-                label="Arriba"
-                value={Math.round(current.crop.y * 100)}
-                min={0}
-                max={95}
-                suffix="%"
-                onChange={(v) =>
-                  patch({
-                    crop: { ...current.crop, y: v / 100, h: Math.min(current.crop.h, 1 - v / 100) },
-                  })
-                }
-                onReset={() => patch({ crop: { ...current.crop, y: 0 } })}
-              />
-              <Slider
-                label="Ancho"
-                value={Math.round(current.crop.w * 100)}
-                min={5}
-                max={Math.round((1 - current.crop.x) * 100)}
-                suffix="%"
-                onChange={(v) => patch({ crop: { ...current.crop, w: v / 100 } })}
-                onReset={() => patch({ crop: { ...current.crop, w: 1 - current.crop.x } })}
-              />
-              <Slider
-                label="Alto"
-                value={Math.round(current.crop.h * 100)}
-                min={5}
-                max={Math.round((1 - current.crop.y) * 100)}
-                suffix="%"
-                onChange={(v) => patch({ crop: { ...current.crop, h: v / 100 } })}
-                onReset={() => patch({ crop: { ...current.crop, h: 1 - current.crop.y } })}
-              />
-            </>
-          )}
-        </div>
-      </div>
+                  onReset={() => patch({ crop: { ...current.crop, y: 0 } })}
+                />
+                <Slider
+                  label="Ancho"
+                  value={Math.round(current.crop.w * 100)}
+                  min={5}
+                  max={Math.round((1 - current.crop.x) * 100)}
+                  suffix="%"
+                  onChange={(v) => patch({ crop: { ...current.crop, w: v / 100 } })}
+                  onReset={() => patch({ crop: { ...current.crop, w: 1 - current.crop.x } })}
+                />
+                <Slider
+                  label="Alto"
+                  value={Math.round(current.crop.h * 100)}
+                  min={5}
+                  max={Math.round((1 - current.crop.y) * 100)}
+                  suffix="%"
+                  onChange={(v) => patch({ crop: { ...current.crop, h: v / 100 } })}
+                  onReset={() => patch({ crop: { ...current.crop, h: 1 - current.crop.y } })}
+                />
+              </>
+            )}
+          </>
+        )}
+      />
     </div>
   );
 }

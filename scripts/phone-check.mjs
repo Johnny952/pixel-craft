@@ -105,7 +105,7 @@ const onMeasure = (name) => `(() => {
     throw new Error("No se cargó «" + ${JSON.stringify(name)} + "»");
 })()`;
 
-// Sent as source: fails unless «Crear tejido» can be seen whole without scrolling (toasts pass).
+// Sent as source: fails unless «Crear tejido» can be seen whole without scrolling .
 const onStart = `(() => {
   const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Crear tejido");
   if (!b) throw new Error("No está el inicio");
@@ -113,7 +113,7 @@ const onStart = `(() => {
   const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
   // The middle of each edge: rounded corners are not part of the button.
   const whole = [[x, r.top + 2], [x, r.bottom - 2], [r.left + 2, y], [r.right - 2, y]].every(([x, y]) => {
-    const top = document.elementsFromPoint(x, y).find((e) => !e.closest("[data-sonner-toaster]"));
+    const top = document.elementFromPoint(x, y);
     return top === b || b.contains(top);
   });
   if (!whole || r.top < 0 || r.bottom > innerHeight) throw new Error("«Crear tejido» no se ve entero al abrir Inicio");
@@ -133,9 +133,10 @@ const openSaved = (count) => `(async () => {
 /**
  * What to measure. `seed` names one or more files in scripts/phone-seeds that are imported first,
  * `times` times over, on `seedAt` when `path` has nowhere to import; `act` is JavaScript run in the
- * page before measuring (throwing is a problem) and `pending` reports without failing.
+ * page before measuring (throwing is a problem). With `large`, the text is then doubled and only
+ * two things count: «Siguiente» can be seen whole and the page does not scroll.
  *
- * @type {{ name: string, path: string, seedAt?: string, seed?: string | string[], times?: number, act?: string, pending?: boolean }[]}
+ * @type {{ name: string, path: string, seedAt?: string, seed?: string | string[], times?: number, act?: string, large?: boolean }[]}
  */
 const framing = { path: "/imagen?paso=foto", seedAt: "/imagen", seed: "photo.json" };
 // Sent as source: fails if the seed named `name` is not the one open. Without `tab`, the
@@ -218,8 +219,7 @@ export const STEPS = [
     times: 6,
     act: openSaved(12),
   },
-  { name: "home", path: "/imagen", pending: true },
-  { name: "image-compile", path: "/imagen?paso=colores", pending: true },
+  { name: "home", path: "/imagen", act: onPhoto("Mi nuevo patrón") },
   {
     name: "photo-empty",
     path: "/imagen?paso=foto",
@@ -271,12 +271,50 @@ export const STEPS = [
   // En una foto no hay avisos, solo notas.
   { name: "knit-image", ...image, act: act("Muestra de medida", ["note"]) },
   { name: "knit-fabric", ...fabric, act: act("Tapete de medida", ["note", "warning"]) },
+  // Con la letra al 200 %, sobre el paso de texto más largo.
+  { name: "knit-image-large", ...image, act: act("Muestra de medida", ["note"]), large: true },
+  {
+    name: "knit-fabric-large",
+    ...fabric,
+    act: act("Tapete de medida", ["note", "warning"]),
+    large: true,
+  },
 ];
 
 const CHROME = "/usr/bin/google-chrome";
 const SEEDS = path.join(path.dirname(fileURLToPath(import.meta.url)), "phone-seeds");
 const PARALLEL = 8;
 const TIMEOUT = 15_000;
+
+/**
+ * Runs inside the page, sent as source: doubles every text, as the phone's text size does (the
+ * sizes are in px, so the browser's own setting would not reach them), and fails unless
+ * «Siguiente» can still be seen whole.
+ */
+export async function enlarge() {
+  const all = [...document.querySelectorAll("body *")];
+  const sizes = all.map((el) => parseFloat(getComputedStyle(el).fontSize));
+  all.forEach((el, i) => el.style?.setProperty("font-size", `${sizes[i] * 2}px`, "important"));
+  await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 300)));
+  const next = [...document.querySelectorAll("button")].find((b) =>
+    b.textContent.trim().endsWith("Siguiente"),
+  );
+  if (!next) throw new Error("No hay botón «Siguiente»");
+  const r = next.getBoundingClientRect();
+  const corners = [
+    [r.left + 6, r.top + 6],
+    [r.right - 6, r.top + 6],
+    [r.left + 6, r.bottom - 6],
+    [r.right - 6, r.bottom - 6],
+  ];
+  const seen =
+    r.top >= 0 &&
+    r.left >= 0 &&
+    r.bottom <= innerHeight + 0.5 &&
+    r.right <= innerWidth + 0.5 &&
+    corners.every(([x, y]) => next.contains(document.elementFromPoint(x, y)));
+  if (!seen) throw new Error("Con la letra al 200 % «Siguiente» no se ve entero");
+}
 
 /** What is wrong with one measured screen, in words. */
 export function problems(report) {
@@ -662,8 +700,16 @@ async function measureOne(chrome, url, step, [width, height], shots) {
         found.push(`act falló: ${error.message.split("\n")[0]}`);
       }
     }
+    if (step.large) {
+      try {
+        await evaluate(`(${enlarge})()`);
+      } catch (error) {
+        found.push(error.message.split("\n")[0]);
+      }
+    }
     const { scrollWidth, scrollHeight, ...report } = await evaluate(`(${collect})()`);
-    found.push(...problems({ page: { width, height, scrollWidth, scrollHeight }, ...report }));
+    const audited = step.large ? { targets: [], texts: [], fields: [] } : report;
+    found.push(...problems({ page: { width, height, scrollWidth, scrollHeight }, ...audited }));
 
     if (shots) {
       const { data } = await send("Page.captureScreenshot", { format: "png" });
@@ -715,11 +761,9 @@ async function main() {
   let failed = false;
   for (const { step, screen, found } of await measure(values.url, steps, values.shots)) {
     const state = found.length ? `${found.length} problemas` : "bien";
-    console.log(
-      `\n${step.name} ${screen.join("×")}: ${state}${step.pending ? " (pendiente)" : ""}`,
-    );
+    console.log(`\n${step.name} ${screen.join("×")}: ${state}`);
     for (const problem of found) console.log(`  ${problem}`);
-    if (found.length && !step.pending) failed = true;
+    if (found.length) failed = true;
   }
   process.exitCode = failed ? 1 : 0;
 }

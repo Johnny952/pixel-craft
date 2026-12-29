@@ -29,10 +29,12 @@ function Framed({ project }: { project: Project }) {
 export function Drawing({
   project,
   touch,
+  showGrid = true,
   children,
 }: {
   project: Project;
   touch?: Touch | undefined;
+  showGrid?: boolean;
   children?: ReactNode;
 }) {
   const { pattern, palette, settings } = project;
@@ -46,7 +48,7 @@ export function Drawing({
             palette={palette}
             ratio={physicalRatio(settings)}
             start={settings.start}
-            showGrid
+            showGrid={showGrid}
             fit
             touch={touch}
           />
