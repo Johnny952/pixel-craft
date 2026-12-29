@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { motifText } from "@/lib/crochet/fabric/steps";
 import { localText, warningText } from "@/lib/crochet/fabric/warnings";
 import type { RoundEditor } from "./useRoundEditor";
@@ -6,6 +7,9 @@ import type { RoundEditor } from "./useRoundEditor";
 export function RoundList({ editor, onClose }: { editor: RoundEditor; onClose(): void }) {
   const { shape, rounds, warnings, index } = editor;
   const noun = shape === "circle" ? "Vuelta" : "Fila";
+  const current = useRef<HTMLButtonElement>(null);
+  /** Las acciones van sobre la vuelta elegida: al abrir tiene que estar a la vista. */
+  useEffect(() => current.current?.scrollIntoView?.({ block: "nearest" }), []);
   const run = (action: () => void) => () => {
     action();
     onClose();
@@ -18,6 +22,7 @@ export function RoundList({ editor, onClose }: { editor: RoundEditor; onClose():
           return (
             <li key={r.id}>
               <button
+                ref={i === index ? current : undefined}
                 type="button"
                 aria-current={i === index ? "true" : undefined}
                 onClick={run(() => editor.choose(i))}
@@ -41,7 +46,7 @@ export function RoundList({ editor, onClose }: { editor: RoundEditor; onClose():
         <button type="button" onClick={run(() => editor.deleteRound())}>
           Eliminar
         </button>
-        {!editor.restorable && index < rounds.length - 1 && (
+        {index < rounds.length - 1 && (
           <button type="button" className="wide" onClick={run(() => editor.adjust())}>
             Ajustar desde aquí hacia afuera
           </button>

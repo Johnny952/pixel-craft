@@ -78,6 +78,20 @@ const onRounds = (name, total, tab) => `(async () => {
     throw new Error("La lista no muestra ${total} vueltas");
 })()`;
 
+// Sent as source: fails unless «Crear tejido» can be seen whole without scrolling (toasts pass).
+const onStart = `(() => {
+  const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Crear tejido");
+  if (!b) throw new Error("No está el inicio");
+  const r = b.getBoundingClientRect();
+  const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+  // The middle of each edge: rounded corners are not part of the button.
+  const whole = [[x, r.top + 2], [x, r.bottom - 2], [r.left + 2, y], [r.right - 2, y]].every(([x, y]) => {
+    const top = document.elementsFromPoint(x, y).find((e) => !e.closest("[data-sonner-toaster]"));
+    return top === b || b.contains(top);
+  });
+  if (!whole || r.top < 0 || r.bottom > innerHeight) throw new Error("«Crear tejido» no se ve entero al abrir Inicio");
+})()`;
+
 // Sent as source: each fails if the menu is not showing what the step is about.
 const onMenu = (text) =>
   `(() => { const card = document.querySelector(".menu-go"); if (!card?.textContent.includes(${JSON.stringify(text)})) throw new Error("El menú no muestra «" + ${JSON.stringify(text)} + "»"); })()`;
@@ -119,7 +133,7 @@ export const STEPS = [
   {
     name: "fabric-start",
     path: "/tejidos",
-    act: `if (!document.body.textContent.includes("Empieza un tejido")) throw new Error("No está el inicio")`,
+    act: onStart,
   },
   { name: "fabric-rounds-stitch", ...editing, act: onRounds("Tapete de medida", 4, "Punto") },
   { name: "fabric-rounds-motif", ...editing, act: onRounds("Tapete de medida", 4, "Motivo") },

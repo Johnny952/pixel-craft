@@ -38,41 +38,44 @@ export function NewFabric({ onCreate }: { onCreate: (f: Fabric) => Promise<void>
 
   return (
     <section className="new-fabric" aria-labelledby="new-fabric-title">
-      <h1 id="new-fabric-title">Empieza un tejido</h1>
-      <p>Elige una base que quede plana. Después podrás cambiar cada vuelta y cada punto.</p>
-      <fieldset className="fabric-choices">
-        <legend className="label-xs">Forma</legend>
-        {SHAPES.map(({ id, name }) => (
-          <label key={id}>
-            <input
-              type="radio"
-              name="fabric-shape"
-              checked={shape === id}
-              onChange={() => setShape(id)}
-            />
-            {name}
-          </label>
-        ))}
-      </fieldset>
-      <div>
-        <span className="label-xs">Punto</span>
-        <StitchPicker value={stitch} onPick={setStitch} anchoredOnly />
-      </div>
-      <div className="fabric-fields">
-        <Field label={shape === "circle" ? "Vueltas" : "Filas"}>
-          <NumberField value={rounds} max={MAX_ROUNDS} onChange={setRounds} />
-        </Field>
-        {shape === "rectangle" && (
-          <Field label="Ancho (en cadenas)">
-            <NumberField value={foundation} max={MAX_FOUNDATION} onChange={setFoundation} />
+      {/* Los botones quedan fuera de esta caja: en el teléfono solo ella se desplaza. */}
+      <div className="new-fabric-body">
+        <h1 id="new-fabric-title">Empieza un tejido</h1>
+        <p>Elige una base que quede plana. Después podrás cambiar cada vuelta y cada punto.</p>
+        <fieldset className="fabric-choices">
+          <legend className="label-xs">Forma</legend>
+          {SHAPES.map(({ id, name }) => (
+            <label key={id}>
+              <input
+                type="radio"
+                name="fabric-shape"
+                checked={shape === id}
+                onChange={() => setShape(id)}
+              />
+              {name}
+            </label>
+          ))}
+        </fieldset>
+        <div>
+          <span className="label-xs">Punto</span>
+          <StitchPicker value={stitch} onPick={setStitch} anchoredOnly />
+        </div>
+        <div className="fabric-fields">
+          <Field label={shape === "circle" ? "Vueltas" : "Filas"}>
+            <NumberField value={rounds} max={MAX_ROUNDS} onChange={setRounds} />
           </Field>
+          {shape === "rectangle" && (
+            <Field label="Ancho (en cadenas)">
+              <NumberField value={foundation} max={MAX_FOUNDATION} onChange={setFoundation} />
+            </Field>
+          )}
+        </div>
+        {made < rounds && (
+          <p role="status">
+            Solo caben {made} {noun}: un tejido puede tener hasta 10.000 puntos.
+          </p>
         )}
       </div>
-      {made < rounds && (
-        <p role="status">
-          Solo caben {made} {noun}: un tejido puede tener hasta 10.000 puntos.
-        </p>
-      )}
       <div className="fabric-buttons">
         <Button disabled={busy} onClick={() => void make(fabric)}>
           {busy ? "Creando…" : "Crear tejido"}

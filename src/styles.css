@@ -428,6 +428,7 @@
 .fabric-rounds small { display:flex;margin-top:3px;font-size:12px; }
 .fabric-fields { display:grid;gap:12px; }
 .new-fabric { max-width:620px;margin:24px auto 48px;display:grid;gap:22px; }
+.new-fabric-body { display:grid;gap:22px; }
 .new-fabric h1 { font-size:32px; }
 .new-fabric .label-xs { display:block;margin-bottom:8px; }/* Tejer no tiene panel derecho. */
 @media(min-width:1500px) { .app-header { padding-inline:6vw; }.project-bar { padding-inline:6vw; }.work-alert,.step-hint { margin-inline:6vw; }.studio-main,.app-footer { margin-inline:6vw; }.design-layout { grid-template-columns:275px minmax(0,1fr); }.design-layout > div { grid-template-columns:minmax(0,1fr) 270px!important; }.studio-grid { grid-template-columns:275px minmax(0,1fr) 270px; } }
@@ -561,13 +562,25 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
 
 /* Inicio y Vueltas del tejido punto a punto. */
 .start-step {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow-y: auto;
-  padding: 0 14px 20px;
+  padding: 0 14px 12px;
   font-size: 16px;
 }
 .start-step .new-fabric {
-  margin: 16px auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  gap: 8px;
+}
+.start-step .new-fabric-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 2px 4px;
   gap: 16px;
 }
 .start-step .new-fabric h1,
@@ -801,7 +814,7 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 .rounds-notice button {
   display: grid;

@@ -189,4 +189,33 @@ describe("Vueltas", () => {
     expect(state.fabric.rounds[2]!.repeats).toBe(36);
     expect(state.fabric.progress.round).toBe(7);
   });
+
+  it("la lista muestra la vuelta elegida al abrirse", async () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      await setup();
+      await goTo(9);
+      await click(/^Vuelta \d+ de \d+$/);
+      const current = within(screen.getByRole("dialog")).getByRole("button", {
+        name: /^Vuelta 9\b/,
+      });
+      expect(scrolled).toContain(current);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it("Ajustar también se ofrece en una vuelta que se puede restaurar", async () => {
+    const doily = sampleDoily();
+    doily.rounds[2] = { ...doily.rounds[2]!, changes: { "0": "abanico" } };
+    await setup(doily);
+    await goTo(3);
+    expect(screen.getByRole("button", { name: "Volver al punto original" })).toBeTruthy();
+    await click(/^Vuelta \d+ de \d+$/);
+    const sheet = within(screen.getByRole("dialog", { name: "Vueltas" }));
+    expect(sheet.getByRole("button", { name: "Ajustar desde aquí hacia afuera" })).toBeTruthy();
+  });
 });
