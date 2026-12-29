@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, Ellipsis, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowLeft, Ellipsis, Redo2, TriangleAlert, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { SaveStatus } from "@/hooks/use-project";
 import { usePhone } from "@/hooks/use-phone";
@@ -20,6 +20,7 @@ export function WorkShell<S extends string>({
   onStep,
   stepsLabel,
   undo,
+  redo,
   onMore,
   progress,
   canvas,
@@ -36,6 +37,8 @@ export function WorkShell<S extends string>({
   /** Nombre accesible de la fila de pasos. */
   stepsLabel?: string;
   undo?: { run(): void; can: boolean };
+  /** Solo se muestra en el escritorio. */
+  redo?: { run(): void; can: boolean };
   onMore?(): void;
   progress?: number;
   canvas: ReactNode;
@@ -79,6 +82,19 @@ export function WorkShell<S extends string>({
             onClick={undo.run}
           >
             <Undo2 />
+          </Button>
+        )}
+        {redo && !phone && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11 shrink-0"
+            aria-label="Rehacer"
+            title="Rehacer"
+            disabled={!redo.can}
+            onClick={redo.run}
+          >
+            <Redo2 />
           </Button>
         )}
         {onMore && (

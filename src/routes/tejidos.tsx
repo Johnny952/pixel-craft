@@ -211,7 +211,10 @@ function FabricStudio() {
       step={step}
       onStep={(next) => show(fabricStep(next))}
       stepsLabel="Etapas del tejido"
-      {...(undoable && { undo: { run: studio.undo, can: studio.canUndo } })}
+      {...(undoable && {
+        undo: { run: studio.undo, can: studio.canUndo },
+        redo: { run: studio.redo, can: studio.canRedo },
+      })}
       {...(current && { onMore: sheet.show })}
       controls={null}
       canvas={

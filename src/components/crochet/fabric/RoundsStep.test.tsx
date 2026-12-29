@@ -70,6 +70,16 @@ const goTo = async (n: number) => {
 const disabled = (name: string) =>
   (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
 
+/** Una vuelta que se puede aplanar y que además ondula en un punto cambiado a mano. */
+function wavyZone(): Fabric {
+  const f = circle([["alto"], 12], [["alto"], 24], [["alto"], 50]);
+  f.rounds[2]!.changes = { "5": "abanico", "20": "medio" };
+  const kinds = fabricWarnings(f)[2]!.map((w) => w.kind);
+  expect(kinds).toContain("zone");
+  expect(kinds).toContain("width");
+  return f;
+}
+
 describe("Vueltas en el celular", () => {
   beforeEach(() => {
     window.matchMedia = (query) => ({ ...desk(query), matches: true });
@@ -229,12 +239,26 @@ describe("Vueltas en el celular", () => {
     }
   });
 
+  it("con aviso de zona en una vuelta aplanable, devuelve el punto sin perder «Dejar plana»", async () => {
+    const state = await setup(wavyZone());
+    await goTo(3);
+    for (const name of ["Punto", "Repeticiones"]) {
+      await tab(name);
+      expect(disabled("Dejar plana")).toBe(false);
+      expect(disabled("Volver al punto original (punto 6)")).toBe(false);
+    }
+    await click("Volver al punto original (punto 6)");
+    expect(state.fabric.rounds[2]!.changes).toEqual({ "20": "medio" });
+    expect(state.fabric.rounds[2]!.repeats).toBe(50);
+    expect(screen.queryByRole("button", { name: /^Volver al punto original/ })).toBeNull();
+  });
+
   it("Ajustar también se ofrece en una vuelta que se puede restaurar", async () => {
     const doily = sampleDoily();
     doily.rounds[2] = { ...doily.rounds[2]!, changes: { "0": "abanico" } };
     await setup(doily);
     await goTo(3);
-    expect(screen.getByRole("button", { name: "Volver al punto original" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Volver al punto original (punto 1)" })).toBeTruthy();
     await click(/^Vuelta \d+ de \d+$/);
     const sheet = within(screen.getByRole("dialog", { name: "Vueltas" }));
     expect(sheet.getByRole("button", { name: "Ajustar desde aquí hacia afuera" })).toBeTruthy();
@@ -432,8 +456,32 @@ describe("Vueltas en el escritorio", () => {
     const state = await setup(f);
     await pickRound(3);
     expect(within(aside()).getAllByText(/En esta zona se ondula/).length).toBeGreaterThan(0);
-    await click("Volver al punto original");
+    await click("Volver al punto original (punto 6)");
     expect(state.fabric.rounds[2]!.changes).toEqual({ "20": "medio" });
+  });
+
+  it("on a round that can also be flattened, puts back only the point of the zone warning", async () => {
+    const state = await setup(wavyZone());
+    await pickRound(3);
+    expect(disabled("Dejar plana")).toBe(false);
+    await click("Volver al punto original (punto 6)");
+    expect(state.fabric.rounds[2]!.changes).toEqual({ "20": "medio" });
+    expect(state.fabric.rounds[2]!.repeats).toBe(50);
+  });
+
+  it("gives each zone warning its own way back, with its point", async () => {
+    const f = wavyZone();
+    f.rounds[2]!.changes = { "5": "abanico", "30": "abanico" };
+    expect(fabricWarnings(f)[2]!.filter((w) => w.kind === "zone")).toMatchObject([
+      { position: 5 },
+      { position: 30 },
+    ]);
+    const state = await setup(f);
+    await pickRound(3);
+    expect(disabled("Volver al punto original (punto 6)")).toBe(false);
+    await click("Volver al punto original (punto 31)");
+    expect(state.fabric.rounds[2]!.changes).toEqual({ "5": "abanico" });
+    expect(screen.queryByRole("button", { name: "Volver al punto original" })).toBeNull();
   });
 
   it("offers it too when a single change is what widens a small round", async () => {
@@ -458,7 +506,7 @@ describe("Vueltas en el escritorio", () => {
     const state = await setup(f);
     await pickRound(6);
     expect(screen.queryByRole("button", { name: "Dejar plana" })).toBeNull();
-    await click("Volver al punto original");
+    await click("Volver al punto original (punto 4)");
     expect(state.fabric.rounds[5]!.repeats).toBe(35);
     expect(Object.keys(state.fabric.rounds[5]!.changes)).toHaveLength(1);
   });

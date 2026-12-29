@@ -196,6 +196,31 @@ describe("deshacer", () => {
     expect(color().value).toBe("#123456");
   });
 
+  it("en el escritorio «Rehacer» se enciende cuando hay algo que rehacer, y lo rehace", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    await open("/tejidos?paso=vueltas");
+    await roundTitle();
+    const redo = () => screen.getByRole("button", { name: "Rehacer" });
+    expect(redo()).toBeDisabled();
+    click("Agregar");
+    expect(redo()).toBeDisabled();
+    click("Deshacer");
+    expect(await roundTitle()).toHaveTextContent("de 11");
+    expect(redo()).toBeEnabled();
+    click("Rehacer");
+    expect(await roundTitle()).toHaveTextContent("de 12");
+    expect(redo()).toBeDisabled();
+  });
+
+  it("en el celular la cabecera solo ofrece «Deshacer»", async () => {
+    const desk = window.matchMedia;
+    vi.stubGlobal("matchMedia", (query: string) => ({ ...desk(query), matches: true }));
+    await storage.saveFabric("a", named("Mantel"), true);
+    await open("/tejidos?paso=vueltas");
+    await screen.findByRole("button", { name: "Deshacer" });
+    expect(screen.queryByRole("button", { name: "Rehacer" })).toBeNull();
+  });
+
   it.each([
     ["«Crear otro tejido»", "/tejidos?paso=inicio", "Volver al resumen"],
     ["«Nuevo» del menú", "/tejidos?paso=inicio&nuevo=true", "Volver al diseño"],
@@ -208,6 +233,7 @@ describe("deshacer", () => {
     if (!url.includes("nuevo")) click("Crear otro tejido");
     await start();
     expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Rehacer" })).toBeNull();
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     click(back);
     if (!url.includes("nuevo")) expect(screen.getByText("12 vueltas")).toBeInTheDocument();

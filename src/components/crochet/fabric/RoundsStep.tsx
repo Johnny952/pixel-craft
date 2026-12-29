@@ -120,6 +120,7 @@ export function RoundsStep({
                   <div className="rounds-row">
                     <FlatButton editor={editor} />
                   </div>
+                  <ZoneRestoreRow editor={editor} />
                 </>
               )}
             </div>
@@ -183,17 +184,39 @@ function RoundTitle({ editor, onOpen }: { editor: RoundEditor; onOpen?: () => vo
   );
 }
 
+function zoneWarnings(editor: RoundEditor) {
+  return (editor.warnings[editor.index] ?? []).filter((w) => w.kind === "zone");
+}
+
+function RestorePoint({ editor, at }: { editor: RoundEditor; at: number }) {
+  return (
+    <button type="button" className="primary" onClick={() => editor.restore(at)}>
+      Volver al punto original (punto {at + 1})
+    </button>
+  );
+}
+
 function WarningLines({ editor }: { editor: RoundEditor }) {
   const { shape, index, warnings } = editor;
   const all = warnings[index] ?? [];
-  const zones = all.filter((w) => w.kind === "zone");
+  const zones = zoneWarnings(editor);
   const hidden = zones.length - MAX_ZONES;
   return (
     <>
-      {[...all.filter((w) => w.kind !== "zone"), ...zones.slice(0, MAX_ZONES)].map((w, i) => (
-        <small key={i} className="bad">
-          {localText(shape, warningText(w))}
-        </small>
+      {all
+        .filter((w) => w.kind !== "zone")
+        .map((w) => (
+          <small key={w.kind} className="bad">
+            {localText(shape, warningText(w))}
+          </small>
+        ))}
+      {zones.slice(0, MAX_ZONES).map((w) => (
+        <div key={w.position}>
+          <small className="bad">{localText(shape, warningText(w))}</small>
+          <div className="rounds-row">
+            <RestorePoint editor={editor} at={w.position} />
+          </div>
+        </div>
       ))}
       {hidden > 0 && (
         <small className="bad">
@@ -204,10 +227,16 @@ function WarningLines({ editor }: { editor: RoundEditor }) {
   );
 }
 
-/** «Dejar plana», o volver atrás cuando lo que ondula es un punto cambiado a mano. */
+/**
+ * «Dejar plana», o volver atrás cuando lo que ondula es un punto cambiado a mano.
+ * En el escritorio, cada aviso de zona ya trae su propia vuelta atrás.
+ */
 function FlatButton({ editor }: { editor: RoundEditor }) {
-  const zone = editor.warnings[editor.index]?.some((w) => w.kind === "zone");
-  if (editor.restorable || (!editor.flattenable && zone))
+  const phone = usePhone();
+  const zone = zoneWarnings(editor)[0];
+  if (zone && !editor.flattenable)
+    return phone ? <RestorePoint editor={editor} at={zone.position} /> : null;
+  if (editor.restorable)
     return (
       <button type="button" className="primary" onClick={() => editor.restore()}>
         Volver al punto original
@@ -222,6 +251,18 @@ function FlatButton({ editor }: { editor: RoundEditor }) {
     >
       Dejar plana
     </button>
+  );
+}
+
+/** En el celular, cuando «Dejar plana» ocupa el botón, la vuelta atrás de la zona va aparte. */
+function ZoneRestoreRow({ editor }: { editor: RoundEditor }) {
+  const phone = usePhone();
+  const zone = zoneWarnings(editor)[0];
+  if (!phone || !zone || !editor.flattenable) return null;
+  return (
+    <div className="rounds-row rounds-restore">
+      <RestorePoint editor={editor} at={zone.position} />
+    </div>
   );
 }
 
@@ -260,6 +301,7 @@ function StitchPane({ editor, round }: { editor: RoundEditor; round: Round }) {
         </label>
         <FlatButton editor={editor} />
       </div>
+      <ZoneRestoreRow editor={editor} />
     </>
   );
 }
