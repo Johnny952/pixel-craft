@@ -49,7 +49,7 @@ async function openHarness() {
   const page = createRoute({ getParentRoute: () => root, path: "/tejidos", component: Harness });
   const router = createRouter({
     routeTree: root.addChildren([home, page]),
-    history: createMemoryHistory({ initialEntries: ["/", "/tejidos?etapa=0"], initialIndex: 1 }),
+    history: createMemoryHistory({ initialEntries: ["/", "/tejidos?paso=vueltas"], initialIndex: 1 }),
   });
   render(<RouterProvider router={router as never} />);
   await screen.findByRole("banner");
@@ -68,7 +68,7 @@ describe("useSheet", () => {
     act(() => router.history.back());
     await waitFor(() => expect(dialog()).toBeNull());
     expect(router.state.location.pathname).toBe("/tejidos");
-    expect(router.state.location.search).toEqual({ etapa: 0 });
+    expect(router.state.location.search).toEqual({ paso: "vueltas" });
     expect(confirm).not.toHaveBeenCalled();
   });
 
@@ -119,7 +119,7 @@ describe("cambiar de paso", () => {
     render(<RouterProvider router={router as never} />);
     fireEvent.click(await screen.findByRole("button", { name: "Crear tejido" }));
     fireEvent.click(await screen.findByRole("button", { name: /Tejer/ }));
-    await waitFor(() => expect(router.state.location.search).toEqual({ etapa: 1 }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ paso: "tejer" }));
     act(() => router.history.back());
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });

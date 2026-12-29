@@ -3,12 +3,13 @@ export function offlineFiles(built: string[], published: string[]): string[] {
   const files = [...built, ...published].filter((f) => !f.endsWith(".map") && f !== "robots.txt");
   return [
     "/",
-    "/?phase=0",
-    "/?phase=1",
-    "/?phase=2",
+    "/imagen",
+    "/imagen?paso=foto",
+    "/imagen?paso=colores",
+    "/imagen?paso=tejer",
     "/tejidos",
-    "/tejidos?etapa=0",
-    "/tejidos?etapa=1",
+    "/tejidos?paso=vueltas",
+    "/tejidos?paso=tejer",
     ...files.map((f) => `/${f}`),
   ];
 }

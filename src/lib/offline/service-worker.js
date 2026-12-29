@@ -5,7 +5,7 @@ const CACHE = PREFIX + VERSION;
 const FONTS = PREFIX + "fonts";
 const FONT_ORIGINS = ["https://fonts.googleapis.com", "https://fonts.gstatic.com"];
 const PATIENCE = 4000;
-const PAGES = ["/", "/tejidos"];
+const PAGES = ["/", "/imagen", "/tejidos"];
 
 // There is no skipWaiting: an open tab keeps the files of the version it
 // started with, and the new version takes over once every tab is closed.

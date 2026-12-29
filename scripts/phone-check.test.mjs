@@ -156,15 +156,23 @@ describe("the measured screens and steps", () => {
     ]);
   });
 
-  it("requires the two Tejer screens to pass and walks each work", () => {
+  it("requires the menu and Tejer screens to pass and walks each work", () => {
     expect(STEPS.map((step) => [step.name, step.path, !!step.pending])).toEqual([
-      ["home", "/", true],
-      ["image-compile", "/?phase=1", true],
-      ["image-knit", "/?phase=2", false],
+      ["menu", "/", false],
+      ["menu-empty", "/", false],
+      ["saved", "/", false],
+      ["home", "/imagen", true],
+      ["image-compile", "/imagen?paso=colores", true],
+      ["image-knit", "/imagen?paso=tejer", false],
       ["fabric", "/tejidos", true],
-      ["fabric-knit", "/tejidos?etapa=1", false],
-      ["knit-image", "/?phase=2", false],
-      ["knit-fabric", "/tejidos?etapa=1", false],
+      ["fabric-knit", "/tejidos?paso=tejer", false],
+      ["knit-image", "/imagen?paso=tejer", false],
+      ["knit-fabric", "/tejidos?paso=tejer", false],
     ]);
+  });
+
+  it("fills the saved list with twelve works of both modes", () => {
+    const saved = STEPS.find((step) => step.name === "saved");
+    expect([saved.seed, saved.times]).toEqual([["knit-image.json", "knit-fabric.json"], 6]);
   });
 });

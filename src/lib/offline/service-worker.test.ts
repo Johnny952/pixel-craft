@@ -38,7 +38,14 @@ class FakeCaches {
 let caches: FakeCaches;
 let network: (request: Req | string) => Promise<Response>;
 const claim = vi.fn(async () => {});
-const files = ["/", "/?phase=2", "/tejidos", "/tejidos?etapa=1", "/assets/app-1.js"];
+const files = [
+  "/",
+  "/imagen",
+  "/imagen?paso=tejer",
+  "/tejidos",
+  "/tejidos?paso=tejer",
+  "/assets/app-1.js",
+];
 const online = async (r: Req | string) =>
   new Response(`red ${typeof r === "string" ? r : r.url}`);
 const offline = async () => {
@@ -99,7 +106,7 @@ describe("service worker", () => {
   it("opens the app and its files without a connection", async () => {
     const sw = await installed();
     network = offline;
-    expect(await sw.visit("/?phase=2")).toBe(`copia ${ORIGIN}/?phase=2`);
+    expect(await sw.visit("/imagen?paso=tejer")).toBe(`copia ${ORIGIN}/imagen?paso=tejer`);
     expect(await sw.get("/assets/app-1.js")).toBe(`copia ${ORIGIN}/assets/app-1.js`);
   });
 
@@ -109,12 +116,18 @@ describe("service worker", () => {
     expect(await sw.visit("/?utm=x")).toBe(`copia ${ORIGIN}/`);
   });
 
+  it("sin conexión, /?phase=2 responde con la copia de /", async () => {
+    const sw = await installed();
+    network = offline;
+    expect(await sw.visit("/?phase=2")).toBe(`copia ${ORIGIN}/`);
+  });
+
   it("opens each section on its own page without a connection", async () => {
     const sw = await installed();
     network = offline;
     expect(await sw.visit("/tejidos")).toBe(`copia ${ORIGIN}/tejidos`);
-    expect(await sw.visit("/tejidos?etapa=1")).toBe(`copia ${ORIGIN}/tejidos?etapa=1`);
-    expect(await sw.visit("/tejidos?etapa=9&utm=x")).toBe(`copia ${ORIGIN}/tejidos`);
+    expect(await sw.visit("/tejidos?paso=tejer")).toBe(`copia ${ORIGIN}/tejidos?paso=tejer`);
+    expect(await sw.visit("/tejidos?paso=nada&utm=x")).toBe(`copia ${ORIGIN}/tejidos`);
     expect(await sw.visit("/")).toBe(`copia ${ORIGIN}/`);
     expect(await sw.visit("/otra-pagina")).toBeUndefined();
     expect(await sw.visit("/tejidos/otra")).toBeUndefined();
@@ -128,7 +141,7 @@ describe("service worker", () => {
     await next.lifecycle("activate");
     expect(await next.visit("/tejidos")).toBe(`nueva ${ORIGIN}/tejidos`);
     network = offline;
-    expect(await next.visit("/tejidos?etapa=1")).toBe(`nueva ${ORIGIN}/tejidos?etapa=1`);
+    expect(await next.visit("/tejidos?paso=tejer")).toBe(`nueva ${ORIGIN}/tejidos?paso=tejer`);
     expect(await next.visit("/")).toBe(`nueva ${ORIGIN}/`);
     expect(await next.get("/assets/app-1.js")).toBe(`nueva ${ORIGIN}/assets/app-1.js`);
   });
@@ -191,17 +204,24 @@ describe("service worker", () => {
 });
 
 describe("offlineFiles", () => {
-  it("saves every phase, the build and the public files, without source maps or robots", () => {
-    expect(offlineFiles(["assets/a.js", "assets/a.js.map"], ["icon.png", "robots.txt"])).toEqual([
-      "/",
-      "/?phase=0",
-      "/?phase=1",
-      "/?phase=2",
-      "/tejidos",
-      "/tejidos?etapa=0",
-      "/tejidos?etapa=1",
-      "/assets/a.js",
-      "/icon.png",
-    ]);
+  it("saves every step, the build and the public files, without source maps or robots", () => {
+    const files = offlineFiles(["assets/a.js", "assets/a.js.map"], ["icon.png", "robots.txt"]);
+    expect(files).toEqual(
+      expect.arrayContaining(["/", "/imagen", "/tejidos", "/assets/a.js", "/icon.png"]),
+    );
+    expect(files.filter((f) => /\.map$|robots/.test(f))).toEqual([]);
+  });
+
+  it("cambia las direcciones viejas por los pasos nuevos", () => {
+    expect(offlineFiles([], [])).toEqual(
+      expect.arrayContaining([
+        "/",
+        "/imagen",
+        "/tejidos",
+        "/imagen?paso=tejer",
+        "/tejidos?paso=tejer",
+      ]),
+    );
+    expect(offlineFiles([], []).some((f) => /phase=|etapa=/.test(f))).toBe(false);
   });
 });

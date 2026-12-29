@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
 import { sampleDoily } from "@/lib/crochet/fabric/edit";
 import * as storage from "@/lib/crochet/fabric/storage";
-import { Route as HomeRoute } from "@/routes/index";
+import { Route as ImageRoute } from "@/routes/imagen";
 import { Route as FabricsRoute } from "@/routes/tejidos";
 import { installFakeIndexedDB } from "@/test/fake-indexeddb";
 
@@ -35,14 +35,18 @@ afterEach(() => {
 
 async function open(url: string) {
   const root = createRootRoute();
-  const home = HomeRoute.update({ id: "/", path: "/", getParentRoute: () => root } as never);
+  const image = ImageRoute.update({
+    id: "/imagen",
+    path: "/imagen",
+    getParentRoute: () => root,
+  } as never);
   const fabrics = FabricsRoute.update({
     id: "/tejidos",
     path: "/tejidos",
     getParentRoute: () => root,
   } as never);
   const router = createRouter({
-    routeTree: root.addChildren([home as never, fabrics as never]),
+    routeTree: root.addChildren([image as never, fabrics as never]),
     history: createMemoryHistory({ initialEntries: [url] }),
   });
   const view = render(<RouterProvider router={router as never} />);
@@ -61,9 +65,9 @@ function scrollDown(container: HTMLElement) {
   expect(box(container).scrollTop).toBe(200);
 }
 
-describe("desplazamiento al cambiar de paso o de trabajo en /", () => {
+describe("desplazamiento al cambiar de paso o de trabajo en /imagen", () => {
   async function example() {
-    const view = await open("/");
+    const view = await open("/imagen");
     await screen.findByText("Mis proyectos");
     click(/Probar con el ejemplo/);
     await screen.findByLabelText("Nombre del proyecto");
@@ -78,7 +82,7 @@ describe("desplazamiento al cambiar de paso o de trabajo en /", () => {
   });
 
   it("vuelve arriba al crear otro proyecto sin cambiar de paso", async () => {
-    const { container } = await open("/");
+    const { container } = await open("/imagen");
     await screen.findByText("Mis proyectos");
     scrollDown(container);
     click(/Probar con el ejemplo/);

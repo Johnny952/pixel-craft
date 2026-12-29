@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import {
   Check,
   CircleHelp,
@@ -17,7 +17,7 @@ import { Designer } from "@/components/crochet/fabric/Designer";
 import { FabricsDialog } from "@/components/crochet/fabric/FabricsDialog";
 import { NewFabric } from "@/components/crochet/fabric/NewFabric";
 import { KnittingScreen } from "@/components/crochet/knitting/KnittingScreen";
-import { WrongSection } from "@/components/crochet/WrongSection";
+import { storeImport } from "@/components/crochet/menu/open-work";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,24 +31,42 @@ import { ScrollBox } from "@/components/crochet/shell/ScrollBox";
 import { WorkShell } from "@/components/crochet/shell/WorkShell";
 import { useTheme } from "@/components/crochet/shell/useTheme";
 import { useWorkGuard } from "@/components/crochet/shell/useWorkGuard";
-import { keepPaletteChoice, type SaveStatus } from "@/hooks/use-project";
-import { uid } from "@/lib/crochet/defaults";
-import { downloadUnreadableFabrics, exportFabric } from "@/lib/crochet/fabric/storage";
+import type { SaveStatus } from "@/hooks/use-project";
+import {
+  downloadUnreadableFabrics,
+  exportFabric,
+  rememberStep,
+} from "@/lib/crochet/fabric/storage";
 import type { Fabric } from "@/lib/crochet/fabric/types";
 import { readImport } from "@/lib/crochet/import-file";
 import { MAX_NAME } from "@/lib/crochet/project-schema";
-import { saveProject } from "@/lib/crochet/storage";
-import type { Project } from "@/lib/crochet/types";
+import { fabricStep, oldFabricLink, type FabricStep } from "@/lib/crochet/routes";
 
-type Search = { etapa?: 0 | 1 };
+type Search = { paso?: FabricStep; nuevo?: true };
 
 const TITLE = "Diseña tu tejido — Punto a Punto";
 const DESCRIPTION =
   "Diseña un tejido de crochet por vueltas o filas, míralo dibujado y descubre si quedará plano.";
 
 export const Route = createFileRoute("/tejidos")({
-  validateSearch: ({ etapa }: Record<string, unknown>): Search =>
-    etapa === 0 || etapa === 1 ? { etapa } : {},
+  validateSearch: ({ paso, nuevo }: Record<string, unknown>): Search => ({
+    ...(paso !== undefined && { paso: fabricStep(paso) }),
+    ...(nuevo === true && { nuevo }),
+  }),
+  // El router conserva en la dirección los valores que validateSearch descarta.
+  beforeLoad: ({ location }) => {
+    const { etapa, paso, nuevo } = location.search as Record<string, unknown>;
+    const old = etapa !== undefined;
+    const invalid =
+      (paso !== undefined && paso !== fabricStep(paso)) || (nuevo !== undefined && nuevo !== true);
+    if (!old && !invalid) return;
+    const next = old ? oldFabricLink(etapa) : paso === undefined ? null : fabricStep(paso);
+    throw redirect({
+      to: "/tejidos",
+      search: { ...(next && { paso: next }), ...(nuevo === true && { nuevo }) },
+      replace: true,
+    });
+  },
   head: () => ({
     meta: [
       { title: TITLE },
@@ -78,35 +96,43 @@ const STAGES = [
 function FabricStudio() {
   const studio = useFabric();
   const { id, fabric, loaded, saved, unreadable, design, flush } = studio;
-  // El router conserva en la búsqueda los valores que validateSearch descarta.
-  const stage = Route.useSearch().etapa === 1 ? 1 : 0;
+  const { paso, nuevo: starting = false } = Route.useSearch();
+  const stage = paso === "tejer" ? 1 : 0;
   const navigate = useNavigate({ from: "/tejidos" });
-  const [starting, setStarting] = useState(false);
   const [listing, setListing] = useState(false);
-  const [foreign, setForeign] = useState<Project | null>(null);
   const [help, setHelp] = useState(false);
   const { dark, toggle: toggleTheme } = useTheme();
   const file = useRef<HTMLInputElement>(null);
   const switching = useRef(false);
   const current = loaded && !starting ? fabric : null;
 
-  const go = (etapa: 0 | 1) => void navigate({ search: { etapa }, replace: true });
+  const show = (step: FabricStep) => void navigate({ search: { paso: step }, replace: true });
+  const go = (etapa: 0 | 1) => show(etapa === 1 ? "tejer" : "vueltas");
+
+  // Mientras se elige la base, el paso no es del tejido guardado.
+  const hasFabric = !!fabric;
+  useEffect(() => {
+    if (loaded && hasFabric && paso && !starting) void rememberStep(id, paso).catch(() => {});
+  }, [loaded, hasFabric, id, paso, starting]);
 
   // Los enlaces a los patrones y el botón de volver también guardan antes.
   const { leave } = useWorkGuard({
     name: fabric?.name ?? "",
     flush: async () => !fabric || (await flush()),
   });
+  const toMenu = () =>
+    void leave(
+      () => navigate({ to: "/", ignoreBlocker: true }),
+      "No se pudo volver al menú. Inténtalo de nuevo.",
+    );
 
-  async function show(f: Fabric) {
+  async function create(f: Fabric) {
     if (!(await studio.create(f))) throw new Error("not saved");
-    setStarting(false);
     go(0);
   }
 
   async function openFabric(target: string) {
     if (!(await studio.open(target))) return false;
-    setStarting(false);
     go(0);
     return true;
   }
@@ -120,25 +146,23 @@ function FabricStudio() {
       return;
     }
     if (imported.kind === "project") {
-      setForeign(imported.project);
+      await openOtherMode(imported);
       return;
     }
     const { fabric: next } = imported;
-    await leave(() => show(next), "No se pudo guardar el tejido importado. Sigues en el anterior.");
+    await leave(() => create(next), "No se pudo guardar el tejido importado. Sigues en el anterior.");
   }
 
-  async function openInPatterns() {
-    if (!foreign || switching.current) return;
+  // Un patrón se abre en su modo, una vez guardado lo que hay aquí.
+  async function openOtherMode(found: Awaited<ReturnType<typeof readImport>>) {
+    if (switching.current) return;
     switching.current = true;
     try {
-      if (!(await flush())) {
-        toast.error(`No se pudo guardar «${fabric?.name}». El patrón no se abrió.`);
+      if (fabric && !(await flush())) {
+        toast.error(`No se pudo guardar «${fabric.name}». El patrón no se abrió.`);
         return;
       }
-      await saveProject(uid(), foreign, true);
-      keepPaletteChoice();
-      setForeign(null);
-      void navigate({ to: "/", search: { phase: 0 } });
+      await navigate(await storeImport(found));
     } catch {
       toast.error("No se pudo guardar el patrón. Inténtalo de nuevo.");
     } finally {
@@ -201,7 +225,7 @@ function FabricStudio() {
         source={{ kind: "fabric", fabric: current, track: studio.track }}
         name={current.name}
         status={saved}
-        onBack={() => void navigate({ to: "/" })}
+        onBack={toMenu}
         onDesign={() => go(0)}
         notice={alerts}
       />
@@ -211,7 +235,7 @@ function FabricStudio() {
     <WorkShell
       name={current?.name ?? "Punto a Punto"}
       status={saved}
-      onBack={() => void navigate({ to: "/" })}
+      onBack={toMenu}
       steps={current ? STAGES.map(({ name }, i) => ({ id: String(i), label: name })) : undefined}
       step={String(stage)}
       onStep={(id) => go(id === "1" ? 1 : 0)}
@@ -231,7 +255,7 @@ function FabricStudio() {
             </Link>
             <div className="header-actions">
               <Button asChild variant="ghost" size="sm">
-                <Link to="/">Patrones</Link>
+                <Link to="/imagen">Patrones</Link>
               </Button>
               <span className="local-tag">
                 <ShieldCheck />
@@ -285,7 +309,10 @@ function FabricStudio() {
                 size="sm"
                 disabled={!current}
                 onClick={() =>
-                  void leave(async () => setStarting(true), "No se pudo empezar otro tejido.")
+                  void leave(
+                    () => navigate({ search: { paso: "inicio", nuevo: true }, replace: true }),
+                    "No se pudo empezar otro tejido.",
+                  )
                 }
               >
                 <Plus />
@@ -341,13 +368,13 @@ function FabricStudio() {
             ) : !current ? (
               <>
                 {fabric && (
-                  <Button variant="ghost" size="sm" onClick={() => setStarting(false)}>
+                  <Button variant="ghost" size="sm" onClick={() => go(0)}>
                     Volver al diseño
                   </Button>
                 )}
                 <NewFabric
                   onCreate={(f) =>
-                    leave(() => show(f), "No se pudo guardar el tejido nuevo. Inténtalo de nuevo.")
+                    leave(() => create(f), "No se pudo guardar el tejido nuevo. Inténtalo de nuevo.")
                   }
                 />
               </>
@@ -376,12 +403,6 @@ function FabricStudio() {
         </ScrollBox>
       }
     >
-      <WrongSection
-        kind="project"
-        open={foreign !== null}
-        onAccept={openInPatterns}
-        onClose={() => setForeign(null)}
-      />
       <FabricsDialog
         open={listing}
         onOpenChange={setListing}

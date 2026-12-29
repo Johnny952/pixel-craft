@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ImagenRouteImport } from './routes/imagen'
 import { Route as PruebaVozRouteImport } from './routes/prueba-voz'
 import { Route as TejidosRouteImport } from './routes/tejidos'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImagenRoute = ImagenRouteImport.update({
+  id: '/imagen',
+  path: '/imagen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PruebaVozRoute = PruebaVozRouteImport.update({
@@ -31,30 +37,34 @@ const TejidosRoute = TejidosRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/imagen': typeof ImagenRoute
   '/prueba-voz': typeof PruebaVozRoute
   '/tejidos': typeof TejidosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/imagen': typeof ImagenRoute
   '/prueba-voz': typeof PruebaVozRoute
   '/tejidos': typeof TejidosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/imagen': typeof ImagenRoute
   '/prueba-voz': typeof PruebaVozRoute
   '/tejidos': typeof TejidosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/prueba-voz' | '/tejidos'
+  fullPaths: '/' | '/imagen' | '/prueba-voz' | '/tejidos'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/prueba-voz' | '/tejidos'
-  id: '__root__' | '/' | '/prueba-voz' | '/tejidos'
+  to: '/' | '/imagen' | '/prueba-voz' | '/tejidos'
+  id: '__root__' | '/' | '/imagen' | '/prueba-voz' | '/tejidos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ImagenRoute: typeof ImagenRoute
   PruebaVozRoute: typeof PruebaVozRoute
   TejidosRoute: typeof TejidosRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/imagen': {
+      id: '/imagen'
+      path: '/imagen'
+      fullPath: '/imagen'
+      preLoaderRoute: typeof ImagenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/prueba-voz': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ImagenRoute: ImagenRoute,
   PruebaVozRoute: PruebaVozRoute,
   TejidosRoute: TejidosRoute,
 }

@@ -1,10 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
@@ -16,8 +10,7 @@ import * as storage from "@/lib/crochet/fabric/storage";
 import type { Fabric } from "@/lib/crochet/fabric/types";
 import { listProjects, loadProject, saveProject } from "@/lib/crochet/storage";
 import { keepUnsaved, readUnsaved } from "@/lib/crochet/unsaved";
-import { Route as HomeRoute } from "@/routes/index";
-import { Route } from "@/routes/tejidos";
+import { renderApp } from "./app";
 import { installFakeIndexedDB } from "./fake-indexeddb";
 
 vi.mock("@/components/crochet/Composer", () => ({ Composer: () => <p>Lienzo</p> }));
@@ -37,18 +30,7 @@ afterEach(() => {
 });
 
 async function open(url = "/tejidos") {
-  const root = createRootRoute();
-  const page = Route.update({
-    id: "/tejidos",
-    path: "/tejidos",
-    getParentRoute: () => root,
-  } as never);
-  const home = HomeRoute.update({ id: "/", path: "/", getParentRoute: () => root } as never);
-  const router = createRouter({
-    routeTree: root.addChildren([page as never, home as never]),
-    history: createMemoryHistory({ initialEntries: [url] }),
-  });
-  const view = render(<RouterProvider router={router as never} />);
+  const { router, ...view } = renderApp(url);
   await screen.findByRole("banner");
   await waitFor(() => expect(screen.queryByText("Abriendo tu taller…")).toBeNull());
   return { ...view, router };
@@ -82,7 +64,7 @@ describe("/tejidos", () => {
 
   it("opens the design stage when the address asks for one that does not exist", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    await open("/tejidos?etapa=9");
+    await open("/tejidos?paso=nada");
     await nameField();
     expect(screen.getByRole("button", { name: /Diseñar/ })).toHaveAttribute("aria-current", "step");
     expect(screen.getByRole("list", { name: "Vueltas" })).toBeInTheDocument();
@@ -90,13 +72,13 @@ describe("/tejidos", () => {
 
   it("goes from one stage to the other through the address", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
-    const { router } = await open("/tejidos?etapa=1");
+    const { router } = await open("/tejidos?paso=tejer");
     expect(await screen.findByRole("button", { name: /^Siguiente/ })).toBeInTheDocument();
     // Tejer no tiene fila de pasos: se vuelve con «Volver a cambiar el diseño».
     expect(screen.queryByRole("button", { name: /Tejer/ })).not.toBeInTheDocument();
     click("Diseñar");
     expect(await screen.findByRole("list", { name: "Vueltas" })).toBeInTheDocument();
-    expect(router.state.location.search).toEqual({ etapa: 0 });
+    expect(router.state.location.search).toEqual({ paso: "vueltas" });
   });
 });
 
@@ -212,7 +194,7 @@ describe("storage alerts while knitting", () => {
     const { router } = await open();
     click("Crear tejido");
     await nameField();
-    await act(() => router.navigate({ to: "/tejidos", search: { etapa: 1 } }));
+    await act(() => router.navigate({ to: "/tejidos", search: { paso: "tejer" } }));
     await knitting();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Tus cambios no se están guardando. No pudimos abrir el almacenamiento de este navegador. Exporta el tejido antes de cerrar y recarga la página para volver a intentarlo.",
@@ -224,7 +206,7 @@ describe("storage alerts while knitting", () => {
     db.seed("tejidos:unreadable", [{ roto: true }]);
     const download = vi.spyOn(storage, "downloadUnreadableFabrics").mockResolvedValue();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    await open("/tejidos?etapa=1");
+    await open("/tejidos?paso=tejer");
     await knitting();
     expect(screen.getByRole("alert")).toHaveTextContent("Un tejido guardado no se pudo leer.");
     click("Descargar copia");
@@ -306,7 +288,7 @@ describe("the colours of the marks", () => {
     stubTokens();
     localStorage.setItem("punto-theme", "dark");
     await storage.saveFabric("a", sampleDoily(), true);
-    await open("/tejidos?etapa=1");
+    await open("/tejidos?paso=tejer");
     await screen.findByRole("img");
     click(/^Siguiente/);
     await waitFor(() => {
@@ -321,8 +303,6 @@ describe("the colours of the marks", () => {
 
 describe("the way to the patterns", () => {
   const grid = (name = "Mi manta") => ({ ...defaultProject(), name, layers: [] });
-  const offer = () =>
-    screen.findByRole("dialog", { name: "Este archivo es un patrón de cuadrícula." });
   const projectName = () => screen.findByRole("textbox", { name: "Nombre del proyecto" });
   const projects = async () => (await listProjects()).map((p) => p.name).sort();
   const fabrics = async () => (await storage.listFabrics()).map((f) => f.name).sort();
@@ -332,7 +312,7 @@ describe("the way to the patterns", () => {
     await open();
     fireEvent.change(await nameField(), { target: { value: "Mantel azul" } });
     const link = screen.getByRole("link", { name: "Patrones" });
-    expect(link).toHaveAttribute("href", "/");
+    expect(link).toHaveAttribute("href", "/imagen");
     fireEvent.click(link);
     await screen.findByRole("heading", { name: "¿Con qué quieres empezar?" });
     expect(await fabrics()).toEqual(["Mantel azul"]);
@@ -371,21 +351,7 @@ describe("the way to the patterns", () => {
     expect(await nameField()).toHaveValue("Otro");
   });
 
-  it("offers to open an imported pattern there and changes nothing if the offer is closed", async () => {
-    await storage.saveFabric("a", named("Mantel"), true);
-    const { container, router } = await open();
-    await nameField();
-    choose(container, JSON.stringify(grid()));
-    await offer();
-    click("Cancelar");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await nameField()).toHaveValue("Mantel");
-    expect(router.state.location.pathname).toBe("/tejidos");
-    expect(await projects()).toEqual([]);
-    expect(await fabrics()).toEqual(["Mantel"]);
-  });
-
-  it("accepting saves the open fabric, adds the pattern once and shows it as it was", async () => {
+  it("importar abre el modo del archivo", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
     // Another project was open, and has changes that were not saved when its page closed.
     await saveProject("old", grid("Bufanda"), true);
@@ -395,11 +361,10 @@ describe("the way to the patterns", () => {
     const file = grid();
     file.compile = { ...file.compile, autoPalette: true };
     choose(container, JSON.stringify(file));
-    await offer();
-    click("Abrir en Patrones");
-    click("Abrir en Patrones");
     expect(await projectName()).toHaveValue("Mi manta");
-    expect(router.state.location.pathname).toBe("/");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(router.state.location.pathname).toBe("/imagen");
+    expect(router.state.location.search).toEqual({ paso: "foto" });
     expect(await fabrics()).toEqual(["Mantel azul"]);
     expect(await projects()).toEqual(["Bufanda", "Mi manta"]);
     expect(readUnsaved("old")).not.toBeNull();
@@ -412,33 +377,46 @@ describe("the way to the patterns", () => {
     db.seed("current", grid("De antes"));
     const { container } = await open();
     choose(container, JSON.stringify(grid()));
-    await offer();
-    click("Abrir en Patrones");
     expect(await projectName()).toHaveValue("Mi manta");
     expect(await projects()).toEqual(["De antes", "Mi manta"]);
   });
 
-  it.each([
-    ["the open fabric", "Otro"],
-    ["the pattern", "Mantel"],
-  ])("stays and says so when it cannot save %s", async (_, typed) => {
+  it("no cambia de modo si no puede guardar lo abierto", async () => {
     await storage.saveFabric("a", named("Mantel"), true);
     const { container, router } = await open();
-    if (typed !== "Mantel") fireEvent.change(await nameField(), { target: { value: typed } });
-    await nameField();
-    choose(container, JSON.stringify(grid()));
-    await offer();
+    fireEvent.change(await nameField(), { target: { value: "Otro" } });
     db.fail.commit = true;
     const error = vi.spyOn(toast, "error");
     const confirm = vi.spyOn(window, "confirm");
-    click("Abrir en Patrones");
+    choose(container, JSON.stringify(grid()));
     await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
     expect(confirm).not.toHaveBeenCalled();
     expect(router.state.location.pathname).toBe("/tejidos");
     db.fail.commit = false;
     expect(await projects()).toEqual([]);
-    click("Abrir en Patrones"); // the offer is still there to try again
+    choose(container, JSON.stringify(grid()));
     expect(await projectName()).toHaveValue("Mi manta");
-    expect(await fabrics()).toEqual([typed]);
+    expect(await fabrics()).toEqual(["Otro"]);
+  });
+});
+
+describe("el asistente en la dirección", () => {
+  it("«Nuevo» no crea nada hasta tocar Crear, y deja volver", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    const { router } = await open();
+    await nameField();
+    click("Nuevo");
+    await start();
+    expect(router.state.location.search).toEqual({ paso: "inicio", nuevo: true });
+    click("Volver al diseño");
+    expect(await nameField()).toHaveValue("Mantel");
+    expect(router.state.location.search).toEqual({ paso: "vueltas" });
+    expect(await storage.listFabrics()).toHaveLength(1);
+  });
+
+  it("cada cambio de paso se recuerda en lo guardado", async () => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    await open("/tejidos?paso=medida");
+    await waitFor(async () => expect((await storage.listFabrics())[0]?.step).toBe("medida"));
   });
 });

@@ -38,11 +38,13 @@ const without = (library: Library, id: string): Library => ({
 
 const drawings = createDrawings();
 
+export const projectStarted = (p: Project) => !!p.pattern && p.progress.position > 0;
+
 function summarize(id: string, p: Project, previous?: ProjectSummary): ProjectSummary {
   const thumb = drawings.of(id, [p.pattern, p.palette], () => projectThumb(p), previous?.thumb);
   return {
     id, name: p.name, cols: p.settings.cols, rows: p.settings.rows, updated: Date.now(),
-    started: !!p.pattern && p.progress.position > 0,
+    started: projectStarted(p),
     ...(p.pattern && { percent: imageKnitting(p).percent }),
     ...(previous?.step !== undefined && { step: previous.step }),
     ...(thumb && { thumb }),

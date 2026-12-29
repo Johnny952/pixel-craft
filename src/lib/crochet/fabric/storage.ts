@@ -56,6 +56,18 @@ function expandOnce(f: Fabric): ExpandedRound[] {
   return expanded.rounds;
 }
 
+/** The ring or the foundation chain comes first and is not a stitch yet. */
+export function fabricStarted(f: Fabric, stitches = expandOnce(f)): boolean {
+  const { round, done } = f.progress;
+  return (
+    round > 0 ||
+    (done > 0 &&
+      roundAtoms(f, stitches, 0)
+        .slice(0, done)
+        .some((atom) => atom.positions.length > 0))
+  );
+}
+
 function summarize(id: string, f: Fabric, previous?: FabricSummary): FabricSummary {
   const stitches = expandOnce(f);
   // The warnings only word the notice, which a summary does not show.
@@ -64,14 +76,6 @@ function summarize(id: string, f: Fabric, previous?: FabricSummary): FabricSumma
     stitches,
     stitches.map(() => []),
   );
-  const { round, done } = f.progress;
-  // The ring or the foundation chain comes first and is not a stitch yet.
-  const started =
-    round > 0 ||
-    (done > 0 &&
-      roundAtoms(f, stitches, 0)
-        .slice(0, done)
-        .some((atom) => atom.positions.length > 0));
   const thumb = drawings.of(id, [f.color, ...stitchesOf(f)], () => fabricThumb(f), previous?.thumb);
   return {
     id,
@@ -80,7 +84,7 @@ function summarize(id: string, f: Fabric, previous?: FabricSummary): FabricSumma
     rounds: f.rounds.length,
     updated: Date.now(),
     percent,
-    started,
+    started: fabricStarted(f, stitches),
     ...(previous?.step !== undefined && { step: previous.step }),
     ...(thumb && { thumb }),
   };

@@ -59,19 +59,40 @@ export async function knit(name, walk) {
 }
 
 const act = (name, walk) => `(${knit})(${JSON.stringify(name)}, ${JSON.stringify(walk) ?? false})`;
-const image = { path: "/?phase=2", seedAt: "/", seed: "knit-image.json" };
-const fabric = { path: "/tejidos?etapa=1", seedAt: "/tejidos", seed: "knit-fabric.json" };
+const image = { path: "/imagen?paso=tejer", seedAt: "/imagen", seed: "knit-image.json" };
+const fabric = { path: "/tejidos?paso=tejer", seedAt: "/tejidos", seed: "knit-fabric.json" };
+
+// Sent as source: each fails if the menu is not showing what the step is about.
+const onMenu = (text) =>
+  `(() => { const card = document.querySelector(".menu-go"); if (!card?.textContent.includes(${JSON.stringify(text)})) throw new Error("El menú no muestra «" + ${JSON.stringify(text)} + "»"); })()`;
+const openSaved = (count) => `(async () => {
+  [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Mis guardados"))?.click();
+  for (let tries = 0; tries < 100 && document.querySelectorAll(".saved-work").length < ${count}; tries++)
+    await new Promise((done) => setTimeout(done, 50));
+  const shown = document.querySelectorAll(".saved-work").length;
+  if (shown !== ${count}) throw new Error("La lista muestra " + shown + " guardados de ${count}");
+})()`;
 
 /**
- * What to measure. `seed` names a file in scripts/phone-seeds that is imported first, on `seedAt`
- * when `path` has nowhere to import, `act` is JavaScript run in the page before measuring
- * (throwing is a problem) and `pending` reports without failing.
+ * What to measure. `seed` names one or more files in scripts/phone-seeds that are imported first,
+ * `times` times over, on `seedAt` when `path` has nowhere to import; `act` is JavaScript run in the
+ * page before measuring (throwing is a problem) and `pending` reports without failing.
  *
- * @type {{ name: string, path: string, seedAt?: string, seed?: string, act?: string, pending?: boolean }[]}
+ * @type {{ name: string, path: string, seedAt?: string, seed?: string | string[], times?: number, act?: string, pending?: boolean }[]}
  */
 export const STEPS = [
-  { name: "home", path: "/", pending: true },
-  { name: "image-compile", path: "/?phase=1", pending: true },
+  { name: "menu", path: "/", seedAt: "/imagen", seed: "knit-image.json", act: onMenu("Muestra de medida") },
+  { name: "menu-empty", path: "/", act: onMenu("tulipanes") },
+  {
+    name: "saved",
+    path: "/",
+    seedAt: "/imagen",
+    seed: ["knit-image.json", "knit-fabric.json"],
+    times: 6,
+    act: openSaved(12),
+  },
+  { name: "home", path: "/imagen", pending: true },
+  { name: "image-compile", path: "/imagen?paso=colores", pending: true },
   { name: "image-knit", ...image, act: act("Muestra de medida") },
   { name: "fabric", path: "/tejidos", pending: true },
   { name: "fabric-knit", ...fabric, act: act("Tapete de medida") },
@@ -444,15 +465,20 @@ async function measureOne(chrome, url, step, [width, height], shots) {
     await open(step.seedAt);
 
     if (step.seed) {
-      const { root } = await send("DOM.getDocument");
-      const { nodeId } = await send("DOM.querySelector", {
-        nodeId: root.nodeId,
-        selector: 'input[type="file"][accept*="json"]',
-      });
-      if (!nodeId)
-        throw new Error(`${step.seedAt ?? step.path} no tiene dónde importar ${step.seed}`);
-      await send("DOM.setFileInputFiles", { nodeId, files: [path.resolve(SEEDS, step.seed)] });
-      await settle();
+      const files = Array.from({ length: step.times ?? 1 }, () => [step.seed].flat()).flat();
+      for (const [index, file] of files.entries()) {
+        // Importing may leave the page it was done on.
+        if (index) await open(step.seedAt);
+        const { root } = await send("DOM.getDocument");
+        const { nodeId } = await send("DOM.querySelector", {
+          nodeId: root.nodeId,
+          selector: 'input[type="file"][accept*="json"]',
+        });
+        if (!nodeId)
+          throw new Error(`${step.seedAt ?? step.path} no tiene dónde importar ${file}`);
+        await send("DOM.setFileInputFiles", { nodeId, files: [path.resolve(SEEDS, file)] });
+        await settle();
+      }
       await open();
     }
 

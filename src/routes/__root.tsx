@@ -128,6 +128,14 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+
+  // Sin red se sirve la página guardada de otra dirección y el navegador no vuelve a ejecutar
+  // beforeLoad: una dirección de la versión publicada se quedaría sin llevar a su paso.
+  useEffect(() => {
+    const search = router.state.location.search as Record<string, unknown>;
+    if ("phase" in search || "etapa" in search) void router.invalidate();
+  }, [router]);
 
   useEffect(() => {
     registerOffline(() => toast.success("Lista para usar sin conexión en este dispositivo"));

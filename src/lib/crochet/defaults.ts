@@ -26,3 +26,13 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 
 const NAMES = ["Crema", "Terracota", "Azul Marino", "Salvia", "Mostaza", "Carbón", "Rosa Viejo", "Arena", "Vino", "Petróleo"];
 export const colorName = (i: number) => NAMES[i] ?? `Color ${i + 1}`;
+
+/** A project with nothing in it yet, ready to receive a photo. */
+export const emptyProject = (): Project => ({
+  ...defaultProject(),
+  name: NEW_PROJECT_NAME,
+  layers: [],
+  pattern: null,
+  palette: [],
+  progress: { mode: "row", step: 5, position: 0 },
+});

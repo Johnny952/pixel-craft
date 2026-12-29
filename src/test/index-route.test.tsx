@@ -1,9 +1,3 @@
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,8 +8,7 @@ import { fabricUnsaved, listFabrics, loadFabric, saveFabric } from "@/lib/croche
 import * as storage from "@/lib/crochet/storage";
 import { listProjects, loadProject, saveProject } from "@/lib/crochet/storage";
 import type { Project } from "@/lib/crochet/types";
-import { Route } from "@/routes/index";
-import { Route as FabricsRoute } from "@/routes/tejidos";
+import { renderApp } from "./app";
 import knitSeed from "../../scripts/phone-seeds/knit-image.json";
 import { installFakeIndexedDB } from "./fake-indexeddb";
 
@@ -40,19 +33,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openApp(url = "/") {
-  const root = createRootRoute();
-  const index = Route.update({ id: "/", path: "/", getParentRoute: () => root } as never);
-  const fabrics = FabricsRoute.update({
-    id: "/tejidos",
-    path: "/tejidos",
-    getParentRoute: () => root,
-  } as never);
-  const router = createRouter({
-    routeTree: root.addChildren([index as never, fabrics as never]),
-    history: createMemoryHistory({ initialEntries: [url] }),
-  });
-  const view = render(<RouterProvider router={router as never} />);
+async function openApp(url = "/imagen") {
+  const { router, ...view } = renderApp(url);
   await screen.findByText("Mis proyectos");
   await waitFor(() => expect(screen.queryByText("Abriendo tu taller…")).toBeNull());
   return { ...view, router };
@@ -181,7 +163,7 @@ describe("storage alerts while knitting", () => {
     if (!file.text) file.text = async () => text;
     fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
     await screen.findByLabelText("Nombre del proyecto");
-    await act(() => router.navigate({ to: "/", search: { phase: 2 } }));
+    await act(() => router.navigate({ to: "/imagen", search: { paso: "tejer" } }));
     await knitting();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Tus cambios no se están guardando. No pudimos abrir el almacenamiento de este navegador. Exporta el proyecto antes de cerrar y recarga la página para volver a intentarlo.",
@@ -193,7 +175,7 @@ describe("storage alerts while knitting", () => {
     db.seed("unreadable", [{ broken: true }]);
     const download = vi.spyOn(storage, "downloadUnreadable").mockImplementation(() => {});
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    await openApp("/?phase=2");
+    await openApp("/imagen?paso=tejer");
     await knitting();
     expect(screen.getByRole("alert")).toHaveTextContent("Un proyecto guardado no se pudo leer.");
     fireEvent.click(screen.getByRole("button", { name: "Descargar copia" }));
@@ -209,7 +191,7 @@ describe("storage alerts while knitting", () => {
   it("warns also when there is no pattern to knit", async () => {
     await saveProject("a", { ...stored(), pattern: null });
     db.seed("unreadable", [{ broken: true }]);
-    await openApp("/?phase=2");
+    await openApp("/imagen?paso=tejer");
     await screen.findByText("Tu tejido empieza con un patrón");
     expect(screen.getByRole("alert")).toHaveTextContent("no se pudo leer");
   });
@@ -239,7 +221,7 @@ describe("first visit", () => {
     expect(name().value).toBe("Mi manta");
   });
   it("asks before showing any phase", async () => {
-    await openApp("/?phase=2");
+    await openApp("/imagen?paso=tejer");
     expect(choice()).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Probar con el ejemplo" }));
     expect(await screen.findByText("Lienzo")).toBeTruthy();
@@ -253,7 +235,7 @@ describe("first visit", () => {
     expect(name().value).toBe(defaultProject().name);
   });
   it("starts an own project with the chosen photos", async () => {
-    await openApp("/?phase=1");
+    await openApp("/imagen?paso=colores");
     pick([photo("gato.png"), photo("perro.png")]);
     expect(await screen.findByText("Lienzo")).toBeTruthy();
     expect(name().value).toBe(NEW_PROJECT_NAME);
@@ -305,8 +287,6 @@ describe("the way to the fabrics", () => {
       target: { files: [file] },
     });
   };
-  const offer = () => screen.findByRole("dialog", { name: "Este archivo es un tejido." });
-  const accept = () => fireEvent.click(screen.getByRole("button", { name: "Abrir en Tejidos" }));
   const fabricName = () => screen.findByRole("textbox", { name: "Nombre del tejido" });
 
   it("links to them from the header", async () => {
@@ -358,22 +338,10 @@ describe("the way to the fabrics", () => {
     fireEvent.click(screen.getByRole("link", { name: "Tejidos" }));
     await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("«Bufanda»")));
     await act(async () => {});
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.pathname).toBe("/imagen");
     expect(name().value).toBe("Bufanda");
   });
-  it("offers to open an imported fabric there and changes nothing if the offer is closed", async () => {
-    await saveProject("a", stored());
-    const { container, router } = await openApp();
-    choose(container, JSON.stringify(doily()));
-    await offer();
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(name().value).toBe("Mi manta");
-    expect(router.state.location.pathname).toBe("/");
-    expect(await names()).toEqual(["Mi manta"]);
-    expect(await listFabrics()).toEqual([]);
-  });
-  it("accepting saves the open project, adds the fabric once and shows it", async () => {
+  it("importar abre el modo del archivo", async () => {
     await saveProject("a", stored());
     // Another fabric was open, and has changes that were not saved when its page closed.
     await saveFabric("old", doily("Tapete"), true);
@@ -381,57 +349,57 @@ describe("the way to the fabrics", () => {
     const { container, router } = await openApp();
     fireEvent.change(name(), { target: { value: "Manta azul" } });
     choose(container, JSON.stringify(doily()));
-    await offer();
-    accept();
-    accept();
     expect(await fabricName()).toHaveValue("Mantel");
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(router.state.location.pathname).toBe("/tejidos");
+    expect(router.state.location.search).toEqual({ paso: "vueltas" });
     expect(await names()).toEqual(["Manta azul"]);
     expect((await listFabrics()).map((f) => f.name).sort()).toEqual(["Mantel", "Tapete"]);
     expect(fabricUnsaved.read("old")).not.toBeNull();
   });
-  it("offers it from the first screen too", async () => {
+  it("importar un tejido abre su modo también en la primera visita", async () => {
     const { container } = await openApp();
     choose(container, JSON.stringify(doily()));
-    await offer();
-    accept();
     expect(await fabricName()).toHaveValue("Mantel");
     expect(await names()).toEqual([]);
   });
-  it.each([
-    [
-      "the open project",
-      () => {
-        db.fail.commit = true;
-      },
-      "Bufanda",
-    ],
-    [
-      "the fabric",
-      () => {
-        db.fail.commit = true;
-      },
-      "Mi manta",
-    ],
-  ])("stays and says so when it cannot save %s", async (_, fail, typed) => {
+  it("no cambia de modo si no puede guardar lo abierto", async () => {
     await saveProject("a", stored());
     const { container, router } = await openApp();
-    if (typed !== name().value) fireEvent.change(name(), { target: { value: typed } });
-    choose(container, JSON.stringify(doily()));
-    await offer();
-    fail();
+    fireEvent.change(name(), { target: { value: "Bufanda" } });
+    db.fail.commit = true;
     const error = vi.spyOn(toast, "error");
     const confirm = vi.spyOn(window, "confirm");
-    accept();
+    choose(container, JSON.stringify(doily()));
     await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
     expect(confirm).not.toHaveBeenCalled();
-    expect(router.state.location.pathname).toBe("/");
-    expect(name().value).toBe(typed);
+    expect(router.state.location.pathname).toBe("/imagen");
+    expect(name().value).toBe("Bufanda");
     db.fail.commit = false;
     expect((await loadFabric()).fabric).toBeNull();
-    accept(); // the offer is still there to try again
+    choose(container, JSON.stringify(doily()));
     expect(await fabricName()).toHaveValue("Mantel");
-    expect(await names()).toEqual([typed]);
+    expect(await names()).toEqual(["Bufanda"]);
+  });
+  it("el botón de volver guarda antes de ir al menú", async () => {
+    await saveProject("a", stored());
+    const { router } = await openApp();
+    fireEvent.change(name(), { target: { value: "Manta azul" } });
+    db.fail.commit = true;
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "Volver al menú" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(router.state.location.pathname).toBe("/imagen");
+    db.fail.commit = false;
+    fireEvent.click(screen.getByRole("button", { name: "Volver al menú" }));
+    await screen.findByRole("button", { name: /Mis guardados/ });
+    expect(await names()).toEqual(["Manta azul"]);
+  });
+  it("cada cambio de paso se recuerda en lo guardado", async () => {
+    await saveProject("a", stored());
+    await openApp("/imagen?paso=colores");
+    await waitFor(async () => expect((await listProjects())[0]?.step).toBe("colores"));
   });
   it.each([
     ["damaged", "{"],
@@ -442,7 +410,7 @@ describe("the way to the fabrics", () => {
     const error = vi.spyOn(toast, "error");
     choose(container, text);
     await waitFor(() => expect(error).toHaveBeenCalledWith("El archivo no es un proyecto válido."));
-    expect(screen.queryByRole("dialog")).toBeNull();
     expect(await names()).toEqual(["Mi manta"]);
+    expect(await listFabrics()).toEqual([]);
   });
 });
