@@ -9,7 +9,10 @@ export function RoundList({ editor, onClose }: { editor: RoundEditor; onClose():
   const noun = shape === "circle" ? "Vuelta" : "Fila";
   const current = useRef<HTMLButtonElement>(null);
   /** Las acciones van sobre la vuelta elegida: al abrir tiene que estar a la vista. */
-  useEffect(() => current.current?.scrollIntoView?.({ block: "nearest" }), []);
+  // Con llaves: scrollIntoView devuelve una promesa y React la tomaría por la limpieza.
+  useEffect(() => {
+    current.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   const run = (action: () => void) => () => {
     action();
     onClose();

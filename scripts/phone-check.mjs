@@ -78,6 +78,27 @@ const onRounds = (name, total, tab) => `(async () => {
     throw new Error("La lista no muestra ${total} vueltas");
 })()`;
 
+// Sent as source, with the round list open: chooses a round, then reopens it and closes it with
+// «Cerrar»; fails if either one breaks the screen or logs an error.
+const onListClosed = (total) => `(async () => {
+  const errors = [];
+  const log = console.error;
+  console.error = (...args) => (errors.push(String(args[0])), log(...args));
+  const wait = () => new Promise((done) => setTimeout(done, 300));
+  const opener = () => [...document.querySelectorAll("button")].find((b) => / de ${total}$/.test(b.textContent.trim()));
+  const closed = async (target) => {
+    target.click();
+    // The sheet leaves with an animation: give it up to three seconds.
+    for (let i = 0; i < 10 && (i === 0 || document.querySelector('[role="dialog"]')); i++) await wait();
+    if (errors.length) throw new Error("Al cerrar la lista: " + errors[0]);
+    if (document.querySelector('[role="dialog"]') || !opener()) throw new Error("Cerrar la lista rompió la pantalla");
+  };
+  await closed(document.querySelector('[role="dialog"] li button'));
+  opener().click();
+  await wait();
+  await closed(document.querySelector('[role="dialog"] [aria-label="Cerrar"]'));
+})()`;
+
 // Sent as source: fails unless «Crear tejido» can be seen whole without scrolling (toasts pass).
 const onStart = `(() => {
   const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Crear tejido");
@@ -147,6 +168,7 @@ export const STEPS = [
     ...editing,
     seed: "knit-fabric-60.json",
     act: onRounds("Tapete de sesenta", 60),
+    after: onListClosed(60),
   },
   { name: "fabric-knit", ...fabric, act: act("Tapete de medida") },
   // En una foto no hay avisos, solo notas.
@@ -549,6 +571,14 @@ async function measureOne(chrome, url, step, [width, height], shots) {
     if (shots) {
       const { data } = await send("Page.captureScreenshot", { format: "png" });
       await writeFile(path.join(shots, `${step.name}-${width}x${height}.png`), data, "base64");
+    }
+    // What closes the screen just measured goes after the shot.
+    if (step.after) {
+      try {
+        await evaluate(step.after);
+      } catch (error) {
+        found.push(`after falló: ${error.message.split("\n")[0]}`);
+      }
     }
     return found;
   } finally {

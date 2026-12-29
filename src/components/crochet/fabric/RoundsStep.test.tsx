@@ -194,6 +194,8 @@ describe("Vueltas", () => {
     const scrolled: Element[] = [];
     Element.prototype.scrollIntoView = function (this: Element) {
       scrolled.push(this);
+      // Como Chrome: una promesa, que React no puede recibir como limpieza del efecto.
+      return Promise.resolve();
     };
     try {
       await setup();
@@ -203,6 +205,9 @@ describe("Vueltas", () => {
         name: /^Vuelta 9\b/,
       });
       expect(scrolled).toContain(current);
+      await click("Cerrar");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByRole("button", { name: /^Vuelta 9 de \d+$/ })).toBeTruthy();
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
     }
