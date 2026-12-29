@@ -62,7 +62,7 @@ function Index(){
   const retouch=useRetouch({project,update});
   useEffect(()=>{retouch.clear();},[id,retouch.clear]);
   // Un solo cálculo para toda la ruta: cada paso muestra su aviso.
-  const compile=useAutoCompile({project,update,active:loaded&&!choosing&&(step==='colores'||step==='retoques'||step==='tejer'),onReplaced:retouch.clear});
+  const compile=useAutoCompile({project,update,active:loaded&&!choosing&&(step==='colores'||step==='retoques'||step==='tejer'),onReplaced:retouch.clear,hold:step==='retoques'&&retouch.canRedo});
   // The links to the fabrics and the back button also save first.
   const {leave}=useWorkGuard({name:project.name,flush});
   const newProject=()=>leave(async()=>{

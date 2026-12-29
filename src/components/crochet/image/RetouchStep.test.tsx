@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultProject } from "@/lib/crochet/defaults";
 import { physicalDimensions } from "@/lib/crochet/stitches";
-import { saveProject } from "@/lib/crochet/storage";
+import { inputMarks } from "@/lib/crochet/recalculation";
+import { loadProject, saveProject } from "@/lib/crochet/storage";
 import type { Project } from "@/lib/crochet/types";
 import { renderApp } from "@/test/app";
 import { installFakeIndexedDB } from "@/test/fake-indexeddb";
@@ -278,5 +279,94 @@ describe("Retoques en /imagen", () => {
     act(() => reply!(size.cols * size.rows));
     tab(/Retoques/);
     await waitFor(() => expect(undo()!.disabled).toBe(true));
+  });
+
+  // Más que SETTLE_MS: lo que se fuera a calcular solo ya se habría pedido.
+  const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 450)));
+  const redoKey = () => fireEvent.keyDown(window, { key: "y", ctrlKey: true });
+  const stored = async () => (await loadProject()).project!;
+  const colors = async () =>
+    fireEvent.keyDown(await screen.findByRole("slider", { name: "Colores" }), {
+      key: "ArrowRight",
+    });
+
+  const changes = {
+    "un trazo": async () => {
+      click("Pincel");
+      click("Color Rojo");
+      down(1, [2, 0]);
+      up(1, [2, 0]);
+      tab(/Colores/);
+      await colors();
+    },
+    "un cambio de paleta": async () => {
+      tab(/Colores/);
+      fireEvent.click(await screen.findByRole("tab", { name: "Paleta" }));
+      click("Añadir color");
+      fireEvent.click(screen.getByRole("tab", { name: "Cantidad" }));
+      await colors();
+    },
+  };
+
+  /** Un ajuste pendiente y, en Retoques, el único retoque deshecho. */
+  async function undone(change: keyof typeof changes) {
+    const project = { ...made(), name: "Retocada", layers: [layer] };
+    project.pattern!.madeWith = inputMarks(project);
+    await saveProject("a", project);
+    await renderApp("/imagen?paso=retoques");
+    await waitFor(() => expect(screen.getByRole("banner").textContent).toContain("Retocada"));
+    await changes[change]();
+    tab(/Retoques/);
+    await screen.findByRole("button", { name: "Actualizar" });
+    await waitFor(() => expect(undo()!.disabled).toBe(false));
+    const retouched = await waitFor(async () => {
+      const saved = await stored();
+      expect(saved.pattern!.edited || saved.pattern!.paletteEdited).toBe(true);
+      return saved;
+    });
+    fireEvent.click(undo()!);
+    expect(undo()!.disabled).toBe(true);
+    await settle();
+    return { project, retouched };
+  }
+
+  it.each(["un trazo", "un cambio de paleta"] as const)(
+    "deshacer %s con un ajuste pendiente no recalcula y deja rehacer",
+    async (change) => {
+      const { project, retouched } = await undone(change);
+      expect(reply).toBeNull();
+      expect(screen.getByRole("button", { name: "Actualizar" })).toBeTruthy();
+      await waitFor(async () => {
+        const saved = await stored();
+        expect(saved.pattern).toEqual(project.pattern);
+        expect(saved.palette).toEqual(project.palette);
+      });
+      redoKey();
+      expect(undo()!.disabled).toBe(false);
+      await waitFor(async () => {
+        const saved = await stored();
+        expect(saved.pattern).toEqual(retouched.pattern);
+        expect(saved.palette).toEqual(retouched.palette);
+      });
+    },
+  );
+
+  it.each([/Colores/, /Tejer/])("al pasar a otro paso (%s) recalcula solo", async (step) => {
+    await undone("un trazo");
+    expect(reply).toBeNull();
+    tab(step);
+    await waitFor(() => expect(reply).not.toBeNull());
+  });
+
+  it("«Actualizar» recalcula en ese estado", async () => {
+    await undone("un trazo");
+    const size = physicalDimensions((await stored()).settings);
+    expect(reply).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar" }));
+    await waitFor(() => expect(reply).not.toBeNull());
+    act(() => reply!(size.cols * size.rows));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Actualizar" })).toBeNull());
+    redoKey();
+    expect(undo()!.disabled).toBe(true);
   });
 });

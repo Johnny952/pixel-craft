@@ -48,6 +48,7 @@ export function useAutoCompile({
   update,
   active,
   onReplaced,
+  hold = false,
 }: {
   project: Project;
   update: Updater;
@@ -55,6 +56,8 @@ export function useAutoCompile({
   active: boolean;
   /** The pattern is another one now. */
   onReplaced: () => void;
+  /** There is something to redo on view: calculating has to be asked for. */
+  hold?: boolean;
 }): AutoCompile {
   const latest = useRef(project);
   latest.current = project;
@@ -154,7 +157,9 @@ export function useAutoCompile({
     else setAgain((n) => n + 1);
   });
 
-  const { state, changed } = recalculation(project);
+  const { state: due, changed } = recalculation(project);
+  // Undoing lifts the protection of a retouched pattern: replacing it would lose the redo.
+  const state = hold && due === "auto" ? "ask" : due;
   const key = inputKey(project);
   const auto = state === "auto";
 
