@@ -17,6 +17,7 @@ export const SCREENS = [
 /**
  * Runs inside the page, sent as source: fails if the seed named `name` did not load. With `walk`,
  * knits the whole work checking that «Siguiente» never moves, and goes back to the longest step.
+ * `walk` lists the kinds of notice («note», «warning») that some step has to show.
  */
 export async function knit(name, walk) {
   if (!document.body.textContent.includes(name)) throw new Error(`No se cargó «${name}»`);
@@ -31,12 +32,13 @@ export async function knit(name, walk) {
   let steps = 0;
   let longest = -1;
   let length = 0;
-  let noticed = false;
+  const shown = new Set();
   let scrolled = false;
   for (;;) {
     const size = document.querySelector(".knit-instruction").textContent.length;
     if (size > length) [longest, length] = [steps, size];
-    noticed ||= !!document.querySelector(".knit-notice");
+    const notice = document.querySelector(".knit-notice");
+    if (notice) shown.add(notice.dataset.kind);
     scrolled ||= !!document.querySelector(".knit-more");
     if (next.disabled) break;
     if (steps > 50) throw new Error("El tejido no termina");
@@ -45,7 +47,9 @@ export async function knit(name, walk) {
     await painted();
     if (place() !== start) throw new Error(`«Siguiente» se movió en el paso ${steps}`);
   }
-  if (!noticed) throw new Error("Ningún paso mostró una nota o un aviso");
+  const names = { note: "una nota", warning: "un aviso" };
+  for (const kind of walk)
+    if (!shown.has(kind)) throw new Error(`Ningún paso mostró ${names[kind]}`);
   if (!scrolled) throw new Error("Ninguna instrucción fue tan larga como para desplazarse");
   for (; steps > longest; steps--) {
     button("Anterior").click();
@@ -54,7 +58,7 @@ export async function knit(name, walk) {
   }
 }
 
-const act = (name, walk) => `(${knit})(${JSON.stringify(name)}, ${walk})`;
+const act = (name, walk) => `(${knit})(${JSON.stringify(name)}, ${JSON.stringify(walk) ?? false})`;
 const image = { path: "/?phase=2", seedAt: "/", seed: "knit-image.json" };
 const fabric = { path: "/tejidos?etapa=1", seedAt: "/tejidos", seed: "knit-fabric.json" };
 
@@ -68,11 +72,12 @@ const fabric = { path: "/tejidos?etapa=1", seedAt: "/tejidos", seed: "knit-fabri
 export const STEPS = [
   { name: "home", path: "/", pending: true },
   { name: "image-compile", path: "/?phase=1", pending: true },
-  { name: "image-knit", ...image, act: act("Muestra de medida", false) },
+  { name: "image-knit", ...image, act: act("Muestra de medida") },
   { name: "fabric", path: "/tejidos", pending: true },
-  { name: "fabric-knit", ...fabric, act: act("Tapete de medida", false) },
-  { name: "knit-image", ...image, act: act("Muestra de medida", true) },
-  { name: "knit-fabric", ...fabric, act: act("Tapete de medida", true) },
+  { name: "fabric-knit", ...fabric, act: act("Tapete de medida") },
+  // En una foto no hay avisos, solo notas.
+  { name: "knit-image", ...image, act: act("Muestra de medida", ["note"]) },
+  { name: "knit-fabric", ...fabric, act: act("Tapete de medida", ["note", "warning"]) },
 ];
 
 const CHROME = "/usr/bin/google-chrome";
@@ -444,7 +449,8 @@ async function measureOne(chrome, url, step, [width, height], shots) {
         nodeId: root.nodeId,
         selector: 'input[type="file"][accept*="json"]',
       });
-      if (!nodeId) throw new Error(`${step.seedAt ?? step.path} no tiene dónde importar ${step.seed}`);
+      if (!nodeId)
+        throw new Error(`${step.seedAt ?? step.path} no tiene dónde importar ${step.seed}`);
       await send("DOM.setFileInputFiles", { nodeId, files: [path.resolve(SEEDS, step.seed)] });
       await settle();
       await open();

@@ -1,5 +1,13 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { usePhone } from "@/hooks/use-phone";
 import type { FabricUpdater } from "@/hooks/use-fabric";
@@ -73,11 +81,27 @@ export function KnittingScreen({ source, ...frame }: { source: KnittingSource } 
   );
 }
 
-/** El dibujo y, encima, los avisos: si no caben, se desplazan ellos y el dibujo no desaparece. */
+/** El dibujo y, encima, los avisos: el dibujo les deja sitio y, si aún no caben, se dice. */
 function KnitCanvas({ notice, children }: { notice: ReactNode; children: ReactNode }) {
+  const alerts = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const box = alerts.current;
+    // Contra el sitio entero: así el propio letrero no cambia la respuesta.
+    if (box) setMore(box.scrollHeight > box.parentElement!.clientHeight);
+  }, []);
+  useLayoutEffect(measure);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(measure);
+    observer.observe(alerts.current!);
+    return () => observer.disconnect();
+  }, [measure]);
   return (
     <div className="knit-canvas">
-      <div className="knit-alerts">{notice}</div>
+      <div ref={alerts} className="knit-alerts">
+        {notice}
+      </div>
+      {more && <p className="knit-more knit-alerts-more">Desliza para ver más</p>}
       <div className="knit-drawing">{children}</div>
     </div>
   );
@@ -378,7 +402,11 @@ function FabricKnit({ fabric, track, ...frame }: { fabric: Fabric; track: Fabric
     warnings: step
       ? [...(warnings[step.round] ?? [])]
           .sort((a, b) => Number(a.kind === "zone") - Number(b.kind === "zone"))
-          .map((w) => localText(shape, warningText(w)))
+          // Dos cambios iguales dan el mismo texto: la clave es el punto.
+          .map((w) => ({
+            key: w.kind === "zone" ? w.position : w.kind,
+            text: localText(shape, warningText(w)),
+          }))
       : [],
   };
 

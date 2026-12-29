@@ -24,7 +24,7 @@ export type KnittingDetails = {
   note?: { value?: LineNote | undefined; placeholder: string; write(patch: LineNote): void } | undefined;
   marks: { key: string; label: string; text: string; marked: boolean; go(): void }[];
   yarn: ReactNode;
-  warnings: string[];
+  warnings: { key: string | number; text: string }[];
   order?: ReactNode;
 };
 
@@ -193,8 +193,8 @@ export function KnittingSheet({
         <h3>Avisos</h3>
         {warnings.length ? (
           <ul aria-label="Avisos" className="knit-warnings">
-            {warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
+            {warnings.map(({ key, text }) => (
+              <li key={key}>{text}</li>
             ))}
           </ul>
         ) : (

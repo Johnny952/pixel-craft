@@ -213,8 +213,7 @@ describe("la pantalla", () => {
     expect(screen.queryByText("Tiempo")).toBeNull();
     click("Más");
     let sheet = screen.getByRole("dialog").textContent!;
-    for (const row of [...rows, "Ir a otra fila", "Orden de lectura"])
-      expect(sheet).toContain(row);
+    for (const row of [...rows, "Ir a otra fila", "Orden de lectura"]) expect(sheet).toContain(row);
     cleanup();
     await tejido(six());
     click("Más");
@@ -300,6 +299,32 @@ describe("la pantalla", () => {
     click("Diseñar");
     expect(onDesign).toHaveBeenCalledOnce();
     Reflect.deleteProperty(navigator, "wakeLock");
+  });
+});
+
+describe("varios avisos", () => {
+  // jsdom no mide: se simulan el alto del contenido y el del sitio disponible.
+  const heights = (content: number, room: number) => {
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+      return this.classList.contains("knit-alerts") ? content : 0;
+    });
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) {
+      return this.classList.contains("knit-canvas") ? room : 0;
+    });
+  };
+
+  it("dice que hay más cuando no caben", async () => {
+    heights(400, 237);
+    await image(photo(0), <div className="work-alert">Uno</div>);
+    const canvas = document.querySelector<HTMLElement>(".knit-canvas")!;
+    expect(within(canvas).getByText("Desliza para ver más")).toBeTruthy();
+  });
+
+  it("no lo dice cuando caben", async () => {
+    heights(118, 237);
+    await image(photo(0), <div className="work-alert">Uno</div>);
+    const canvas = document.querySelector<HTMLElement>(".knit-canvas")!;
+    expect(within(canvas).queryByText("Desliza para ver más")).toBeNull();
   });
 });
 
@@ -688,6 +713,21 @@ describe("tejido: los pasos", () => {
     const list = screen.getByRole("list", { name: "Avisos" });
     expect(within(list).getByText(warningText(warning!))).toBeTruthy();
     expect(said()).toContain(warningText(warning!));
+  });
+
+  it("lista dos avisos iguales de la misma vuelta sin repetir claves", async () => {
+    const piece = circle([["alto"], 12], [["alto"], 24], [["alto"], 36]);
+    piece.rounds[1]!.changes = { 4: "abanico", 16: "abanico" };
+    const found = fabricWarnings(piece)[1]!;
+    const zones = found.filter((w) => w.kind === "zone").map(warningText);
+    expect(zones).toHaveLength(2);
+    expect(zones[1]).toBe(zones[0]);
+    const errors = vi.spyOn(console, "error");
+    await tejido(at(piece, { round: 1 }));
+    const items = () =>
+      within(screen.getByRole("list", { name: "Avisos" })).queryAllByRole("listitem");
+    expect(items()).toHaveLength(found.length);
+    expect(errors).not.toHaveBeenCalled();
   });
 
   it("los llama filas en un rectángulo", async () => {

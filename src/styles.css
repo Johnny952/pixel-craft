@@ -468,7 +468,10 @@
 .knit-alerts { flex:0 1 auto;min-height:0;overflow-y:auto; }
 .knit-alerts > .work-alert { margin:8px;padding:8px 12px;font-size:14px; }
 .knit-alerts button { font-size:14px; }
-.knit-drawing { flex:1 1 0;min-height:130px; }
+.knit-alerts-more { flex:none;padding:2px 16px;text-align:center; }
+.knit-drawing { flex:1 1 0;min-height:130px;overflow:hidden; }
+/* Con avisos, el que cede el sitio es el dibujo. */
+.knit-canvas:has(.work-alert) .knit-drawing { min-height:0; }
 .knit-drawing > .pattern-surface { height:100%; }
 .knit-empty { display:flex;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center; }
 .knit-empty h2 { font-size:24px; }
