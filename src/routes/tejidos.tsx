@@ -224,7 +224,7 @@ function FabricStudio() {
     return (
       <>
         <KnittingScreen
-          key={`${id}-${dark ? "dark" : "light"}`}
+          key={id}
           source={{ kind: "fabric", fabric: current, track: studio.track }}
           name={current.name}
           status={saved}
@@ -239,7 +239,7 @@ function FabricStudio() {
 
   return (
     <WorkShell
-      name={fabric?.name ?? "Punto a Punto"}
+      name={fabric && (starting || creating) ? "Tejido nuevo" : (fabric?.name ?? "Punto a Punto")}
       status={saved}
       onBack={toMenu}
       steps={STEPS.map((s) => ({

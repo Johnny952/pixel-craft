@@ -10,6 +10,7 @@ import type { Project } from "@/lib/crochet/types";
 import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
 import { jsonFile, renderApp } from "./app";
 import { oldProject } from "./old-project";
+import { stubTokens } from "./stub-tokens";
 import { installFakeIndexedDB } from "./fake-indexeddb";
 
 vi.mock("@/lib/crochet/render", async (original) => ({
@@ -21,10 +22,11 @@ interface Message { id: number; req: { opts: { autoPalette: boolean } } }
 let workers: { posted: Message[]; onmessage: ((e: { data: unknown }) => void) | null }[];
 const posted = () => workers.flatMap((w) => w.posted);
 
+let contexts: ReturnType<typeof stubCanvas>;
 beforeEach(() => {
   installFakeIndexedDB();
   localStorage.clear();
-  stubCanvas();
+  contexts = stubCanvas();
   workers = [];
   vi.stubGlobal("Worker", function () {
     const w = {
@@ -38,7 +40,7 @@ beforeEach(() => {
     return w;
   });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.documentElement.classList.remove("dark"); });
 
 const settings = { ...defaultProject().settings, cols: 10, rows: 10 };
 const { cols, rows } = physicalDimensions(settings);
@@ -232,5 +234,25 @@ describe("/imagen en escritorio", () => {
     await screen.findByRole("navigation", { name: "Fases del proyecto" });
     expect(screen.queryByText(/Abriendo/)).toBeNull();
     expect((await loadProject()).project).toBeFalsy();
+  });
+});
+
+describe("tejer sin interrupciones", () => {
+  it("cambiar el tema no desmonta Tejer: el cronómetro sigue y el dibujo se repinta", async () => {
+    stubTokens();
+    await saveProject("a", made(), true);
+    renderApp("/imagen?paso=tejer");
+    const drawing = (await screen.findByLabelText("Cuadrícula del patrón")) as HTMLCanvasElement;
+    const calls = contexts.get(drawing)!.calls;
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    calls.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Más" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Más" }));
+    fireEvent.click(sheet.getByRole("button", { name: "Modo oscuro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByLabelText("Cuadrícula del patrón")).toBe(drawing);
+    expect(screen.getByRole("button", { name: "Pausar" })).toBeTruthy();
+    await waitFor(() => expect(calls.map((c) => c.style)).toContain("dark--grid-line"));
   });
 });

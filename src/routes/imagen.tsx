@@ -114,7 +114,7 @@ function Index(){
     {designing&&<Button variant="outline" onClick={()=>close(()=>void navigate({to:'/tejidos'}))}>Tejidos</Button>}
   </>;
   const helpDialog=<HelpDialog open={help} onOpenChange={setHelp} title="Tu taller, punto a punto" description="Tus proyectos se guardan solos en este navegador." parts={IMAGE_HELP}/>;
-  if(loaded&&step==='tejer')return <><KnittingScreen key={`${id}-${dark?'dark':'light'}`} source={{kind:'image',project,update}} name={project.name} status={saved}
+  if(loaded&&step==='tejer')return <><KnittingScreen key={id} source={{kind:'image',project,update}} name={project.name} status={saved}
     onBack={toMenu} onDesign={()=>setStep('foto')}
     notice={<>{alerts}<UpdateNotice compile={compile}/></>}
     tools={close=>tools(close,false)}/>{helpDialog}</>;

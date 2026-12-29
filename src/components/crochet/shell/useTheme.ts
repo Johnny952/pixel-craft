@@ -1,4 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+/** Avisa cuando cambia la clase del documento, que es donde se elige el tema. */
+function onThemeChange(changed: () => void) {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, { attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
+
+/**
+ * El tema ya puesto en el documento. Los canvas leen los colores de la interfaz al
+ * pintar: entra en las dependencias de su efecto para repintarse cuando cambia.
+ */
+export const useThemeClass = () =>
+  useSyncExternalStore(
+    onThemeChange,
+    () => document.documentElement.className,
+    () => "",
+  );
 
 export function useTheme() {
   const [dark, setDark] = useState(false);

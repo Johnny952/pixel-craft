@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { LocateFixed, Minus, Plus, Scan } from "lucide-react";
@@ -10,6 +10,7 @@ import type { Fabric } from "@/lib/crochet/fabric/types";
 import type { Warning } from "@/lib/crochet/fabric/warnings";
 import { useFollowZoom, type Box } from "../useFollow";
 import { canvasScale, paintFabric, paintMarks } from "./paint";
+import { useThemeClass } from "../shell/useTheme";
 
 export type Selection = { round: number; position: number };
 
@@ -21,21 +22,6 @@ const SETTLE = 120; // ms sin mover el zoom antes de repintar con más detalle
 
 const token = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-/** Avisa cuando cambia la clase del documento, que es donde se elige el tema. */
-function onThemeChange(changed: () => void) {
-  const observer = new MutationObserver(changed);
-  observer.observe(document.documentElement, { attributeFilter: ["class"] });
-  return () => observer.disconnect();
-}
-
-/** El tema vigente. Los colores de la interfaz se leen al pintar: si cambia, hay que repintar. */
-const useTheme = () =>
-  useSyncExternalStore(
-    onThemeChange,
-    () => document.documentElement.className,
-    () => "",
-  );
 
 /** Ajusta el canvas a su resolución; asignarla también lo borra. */
 function sized(canvas: HTMLCanvasElement, width: number, height: number) {
@@ -70,7 +56,7 @@ export function FabricCanvas({
   const press = useRef<{ x: number; y: number } | null>(null);
   const [surface, setSurface] = useState({ width: 600, height: 600 });
   const [detail, setDetail] = useState(1);
-  const theme = useTheme();
+  const theme = useThemeClass();
 
   // El avance vive dentro del tejido, que cambia de objeto en cada paso. Lo dibujado solo
   // depende de estos campos: `expanded` y `warnings` salen de ellos.

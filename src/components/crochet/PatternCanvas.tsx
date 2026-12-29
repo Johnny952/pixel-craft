@@ -7,6 +7,7 @@ import { useFollowZoom, type Box } from './useFollow';
 import { useGestures, type Point } from './image/gestures';
 import { lineCells } from '@/lib/crochet/reading';
 import { fitView } from './fit-view';
+import { useThemeClass } from './shell/useTheme';
 import type { Corner, Pattern, PaletteColor } from '@/lib/crochet/types';
 
 /** Lo que hacen los dedos sobre el dibujo mientras hay una herramienta de pintar. */
@@ -58,6 +59,7 @@ export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,complete
     observer.observe(box);
     return()=>observer.disconnect();
   },[fit,fitNow]);
+  const theme=useThemeClass();
   useEffect(()=>{
     const canvas=ref.current; if(!canvas)return;
     canvas.width=pattern.cols*cw;canvas.height=pattern.rows*ch;
@@ -78,7 +80,7 @@ export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,complete
     if(active?.length){
       for(const i of active){const x=i%pattern.cols*cw,y=Math.floor(i/pattern.cols)*ch;ctx.strokeStyle=paper;ctx.lineWidth=3;ctx.strokeRect(x+0.7,y+0.7,cw-1.4,ch-1.4);ctx.strokeStyle=ink;ctx.lineWidth=1.3;ctx.strokeRect(x+0.7,y+0.7,cw-1.4,ch-1.4);}
     }
-  },[pattern,palette,ratio,active,completed,showGrid]);
+  },[pattern,palette,ratio,active,completed,showGrid,theme]);
   const cell=(e:React.PointerEvent<HTMLCanvasElement>)=>{const c=ref.current;if(!c)return; const r=c.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)/r.width*pattern.cols),y=Math.floor((e.clientY-r.top)/r.height*pattern.rows);if(x>=0&&x<pattern.cols&&y>=0&&y<pattern.rows)onCell?.(y*pattern.cols+x);};
   // Los dedos se miden desde el recuadro que no se transforma, así el pellizco no se persigue a sí mismo.
   const stroke=useRef<Point|null>(null);

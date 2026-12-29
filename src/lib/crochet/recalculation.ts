@@ -165,6 +165,12 @@ export function settingsAfterCompile(project: Project): Project["settings"] {
   return { ...settings, reading: readingFor(settings.stitch, settings.reading) };
 }
 
+/** What to warn before recalculating, when the rounds already knitted would read another way. */
+export const readingChange = (project: Project): string | null =>
+  projectStarted(project) && settingsAfterCompile(project).reading !== project.settings.reading
+    ? "Cambiará el orden en que lees las vueltas."
+    : null;
+
 /** The reading to go back to: the one for the stitch that rules what is on screen. */
 export const defaultReading = (project: Project, fallback: ReadingMode): ReadingMode =>
   (madeWithC2C(project) ?? project.settings.stitch === "c2c") ? "diagonal" : fallback;

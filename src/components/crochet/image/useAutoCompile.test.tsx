@@ -338,6 +338,27 @@ describe("useAutoCompile", () => {
     worker.reply(2, result(1));
     expect(hook.project().pattern!.paletteEdited).toBeUndefined();
   });
+  it("junta en un aviso el avance, los hilos y la lectura que se perderán", () => {
+    const base = made();
+    const hook = mount({
+      ...base,
+      settings: { ...base.settings, reading: "zigzag" },
+      pattern: { ...base.pattern!, paletteEdited: true },
+      progress: { ...base.progress, position: 3 },
+    });
+    hook.change((p) => ({
+      ...p,
+      settings: { ...p.settings, stitch: "c2c", cols: 12 },
+      compile: { ...p.compile, colors: 4 },
+    }));
+    expect(hook.compile().loss).toBe(
+      [
+        "Cambia el tamaño del patrón: el progreso de Tejer volverá al principio.",
+        "Se cambiarán tus hilos por colores nuevos de la foto.",
+        "Cambiará el orden en que lees las vueltas.",
+      ].join("\n"),
+    );
+  });
   it("al salir detiene el worker y los relojes", async () => {
     const hook = mount(made());
     hook.change(options({ brightness: 10 }));

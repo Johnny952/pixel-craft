@@ -12,7 +12,7 @@ import { listProjects, loadProject, saveProject } from "@/lib/crochet/storage";
 import { keepUnsaved } from "@/lib/crochet/unsaved";
 import { renderApp } from "./app";
 import { installFakeIndexedDB } from "./fake-indexeddb";
-
+import { stubTokens } from "./stub-tokens";
 
 let db: ReturnType<typeof installFakeIndexedDB>;
 let contexts: ReturnType<typeof stubCanvas>;
@@ -356,6 +356,8 @@ describe("switching designs", () => {
     click("Crear tejido");
     await waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(confirm.mock.calls[0]![0]).toContain("No se pudo guardar «Mantel rojo»");
+    // Sigue el formulario delante; al volver, el tejido anterior es el mismo.
+    click("Volver al resumen");
     expect(await shownName("Mantel rojo")).toBeInTheDocument();
   });
 
@@ -437,22 +439,6 @@ describe("storage alerts while knitting", () => {
   });
 });
 
-/** Los colores del tema, con un valor que dice de cuál vienen. */
-function stubTokens() {
-  const real = window.getComputedStyle.bind(window);
-  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
-    const style = real(element, pseudo);
-    if (element === document.documentElement) {
-      const read = style.getPropertyValue.bind(style);
-      style.getPropertyValue = (name) => {
-        if (!name.startsWith("--")) return read(name);
-        return `${document.documentElement.classList.contains("dark") ? "dark" : "light"}${name}`;
-      };
-    }
-    return style;
-  });
-}
-
 /** Elige un punto con un toque sobre el dibujo. */
 function tap(round: number, position: number) {
   const fabric = sampleDoily();
@@ -505,7 +491,7 @@ describe("the colours of the marks", () => {
     }
   });
 
-  // Tejer no tiene botón de tema: llega elegido y el dibujo tiene que respetarlo.
+  // El tema elegido antes de entrar: el dibujo tiene que respetarlo desde el principio.
   it("use the stored theme in «Tejer»", async () => {
     stubTokens();
     localStorage.setItem("punto-theme", "dark");
@@ -520,6 +506,36 @@ describe("the colours of the marks", () => {
     });
     localStorage.removeItem("punto-theme");
     document.documentElement.classList.remove("dark");
+  });
+});
+
+describe("tejer sin interrupciones", () => {
+  it("cambiar el tema no desmonta Tejer: el cronómetro sigue y las marcas se repintan", async () => {
+    stubTokens();
+    await storage.saveFabric("a", sampleDoily(), true);
+    await open("/tejidos?paso=tejer");
+    const drawing = await screen.findByRole("img");
+    click("Empezar");
+    marksCalls().length = 0;
+    const sheet = await openMore();
+    fireEvent.click(sheet.getByRole("button", { name: "Modo oscuro" }));
+    await closeMore();
+    expect(screen.getByRole("img")).toBe(drawing);
+    expect(screen.getByRole("button", { name: "Pausar" })).toBeInTheDocument();
+    await waitFor(() => expect(marksCalls().map((call) => call.style)).toContain("dark--canvas"));
+  });
+
+  it.each([
+    ["«Crear otro tejido»", "/tejidos?paso=inicio"],
+    ["«Nuevo» del menú", "/tejidos?paso=inicio&nuevo=true"],
+  ])("con el formulario de %s la cabecera dice «Tejido nuevo»", async (_, url) => {
+    await storage.saveFabric("a", named("Mantel"), true);
+    await open(url);
+    if (!url.includes("nuevo")) click("Crear otro tejido");
+    await start();
+    const header = within(screen.getByRole("banner"));
+    expect(header.getByText("Tejido nuevo")).toBeInTheDocument();
+    expect(header.queryByText("Mantel")).toBeNull();
   });
 });
 

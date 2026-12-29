@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { oldProject } from '@/test/old-project';
 import { applyCompilation } from './compilation-result';
 import { defaultProject, emptyProject } from './defaults';
-import { adoptPattern, changedText, colorCountChanged, inputMarks, recalculation } from './recalculation';
+import { adoptPattern, changedText, colorCountChanged, inputMarks, readingChange, recalculation } from './recalculation';
 import type { Layer, Project } from './types';
 
 /** As saved before patterns noted what they were made with. */
@@ -149,5 +149,30 @@ describe('colorCountChanged', () => {
   it('has nothing to compare without a marked pattern', () => {
     expect(colorCountChanged(withColors(emptyProject()))).toBe(false);
     expect(colorCountChanged(withColors(fromVersionOne()))).toBe(false);
+  });
+});
+
+describe('readingChange', () => {
+  const warning = 'Cambiará el orden en que lees las vueltas.';
+  const knitted = (position: number, from: 'sc' | 'c2c', to: 'sc' | 'c2c', reading: 'zigzag' | 'linear' | 'diagonal'): Project => {
+    const base = defaultProject();
+    const made = compiled({ ...base, settings: { ...base.settings, stitch: from } });
+    return { ...made, settings: { ...made.settings, stitch: to, reading }, progress: { ...made.progress, position } };
+  };
+
+  it('avisa si hay avance y al recalcular se leerá de otra forma', () => {
+    expect(readingChange(knitted(3, 'sc', 'c2c', 'zigzag'))).toBe(warning);
+    expect(readingChange(knitted(3, 'c2c', 'sc', 'diagonal'))).toBe(warning);
+  });
+
+  it('calla sin avance', () => {
+    expect(readingChange(knitted(0, 'sc', 'c2c', 'zigzag'))).toBeNull();
+  });
+
+  it('calla si la lectura queda igual, aunque la puntada cambie', () => {
+    expect(readingChange(knitted(3, 'c2c', 'sc', 'linear'))).toBeNull();
+    // Ya estaba en diagonal: settingsAfterCompile devuelve otro objeto con el mismo valor.
+    expect(readingChange(knitted(3, 'sc', 'c2c', 'diagonal'))).toBeNull();
+    expect(readingChange(knitted(3, 'sc', 'sc', 'zigzag'))).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import type { CompileResult } from "@/lib/crochet/pipeline";
 import {
   colorCountChanged,
   inputMarks,
+  readingChange,
   recalculation,
   settingsAfterCompile,
 } from "@/lib/crochet/recalculation";
@@ -45,6 +46,7 @@ function lossOf(project: Project): string | null {
   const losses = [compilationLoss(project, cols, rows)];
   if (project.pattern?.paletteEdited && takesNewColors(project))
     losses.push("Se cambiarán tus hilos por colores nuevos de la foto.");
+  losses.push(readingChange(project));
   return losses.filter(Boolean).join("\n") || null;
 }
 
