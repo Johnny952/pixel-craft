@@ -254,7 +254,7 @@
 /* En horizontal, sin controles el dibujo ocupa todo el ancho. */
 @media(max-height:499px) { .work-shell:not(:has(> .work-controls)) > .work-canvas { grid-column:1/-1; } }
 
-.save-status { display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted-foreground);white-space:nowrap; }
+.save-status { display:flex;align-items:center;gap:4px;font-size:14px;color:var(--muted-foreground); }
 .save-status svg { width:12px;height:12px;color:var(--success); }
 
 .work-alert { margin:0 38px 18px;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--destructive);border-radius:var(--radius);background:var(--card);color:var(--foreground);font-size:13px; }
@@ -342,12 +342,12 @@
 .new-fabric h1 { font-size:32px; }
 .new-fabric .label-xs { display:block;margin-bottom:8px; }/* Tejer no tiene panel derecho. */
 @media(min-width:1500px) {.work-alert { margin-inline:6vw; } }
-@media(max-width:1100px) {.work-alert {margin-inline:24px;}.palette-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;} }
+@media(max-width:1100px) {.work-alert {margin-inline:24px;}}
 @media(max-width:700px) {
 
  .work-alert {margin-inline:17px;}
 
-.pattern-surface {height:530px;}.palette-list{grid-template-columns:1fr;}.section-heading h3 {font-size:14px;}.color-name {font-size:12px;}.color-hex {font-size:10px;}.palette-row .text-xs {font-size:10px;}
+.pattern-surface {height:530px;}.section-heading h3 {font-size:14px;}.color-name {font-size:12px;}.color-hex {font-size:10px;}.palette-row .text-xs {font-size:10px;}
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after {animation-duration:0.01ms!important;transition-duration:0.01ms!important;} }
 
