@@ -4,6 +4,17 @@ import { STITCHES, cellRatio, passesPerRow } from "@/lib/crochet/stitches";
 import { sampleOf, settingsSize, sizeLabel, withSample } from "@/lib/crochet/yarn";
 import { Field, NativeSelect, NumberField, Section, TypicalValueButton } from "./ui";
 
+export const READINGS: { value: ReadingMode; label: string }[] = [
+  { value: "zigzag", label: "Zigzag (ida y vuelta)" }, { value: "linear", label: "Lineal" }, { value: "diagonal", label: "Diagonal (C2C)" },
+];
+export const CORNERS: { value: Corner; label: string }[] = [
+  { value: "br", label: "Abajo derecha" }, { value: "bl", label: "Abajo izquierda" }, { value: "tr", label: "Arriba derecha" }, { value: "tl", label: "Arriba izquierda" },
+];
+/** The stitch, with the reading it asks for: C2C is read diagonally and the rest are not. */
+export const withStitch = (settings: Settings, stitch: StitchId): Settings => ({
+  ...settings, stitch, reading: stitch === "c2c" ? "diagonal" : settings.reading === "diagonal" ? "zigzag" : settings.reading,
+});
+
 export function SetupPanel({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...settings, [k]: v });
   const preset = STITCHES.find((s) => s.id === settings.stitch);
@@ -16,7 +27,7 @@ export function SetupPanel({ settings, onChange }: { settings: Settings; onChang
         <Field label="Filas"><NumberField value={settings.rows} max={400} onChange={(v) => set("rows", v)} /></Field>
       </div>
       <Field label="Tipo de puntada" hint={preset?.note ?? ""}>
-        <NativeSelect<StitchId> value={settings.stitch} onChange={(v) => onChange({ ...settings, stitch: v, reading: v === "c2c" ? "diagonal" : settings.reading === "diagonal" ? "zigzag" : settings.reading })}
+        <NativeSelect<StitchId> value={settings.stitch} onChange={(v) => onChange(withStitch(settings, v))}
           options={STITCHES.map((s) => ({ value: s.id, label: s.label }))} />
       </Field>
       {settings.stitch === "custom" ? (
@@ -34,14 +45,10 @@ export function SetupPanel({ settings, onChange }: { settings: Settings; onChang
       )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Lectura">
-          <NativeSelect<ReadingMode> value={settings.reading} onChange={(v) => set("reading", v)} options={[
-            { value: "zigzag", label: "Zigzag (ida y vuelta)" }, { value: "linear", label: "Lineal" }, { value: "diagonal", label: "Diagonal (C2C)" },
-          ]} />
+          <NativeSelect<ReadingMode> value={settings.reading} onChange={(v) => set("reading", v)} options={READINGS} />
         </Field>
         <Field label="Esquina de inicio">
-          <NativeSelect<Corner> value={settings.start} onChange={(v) => set("start", v)} options={[
-            { value: "br", label: "Abajo derecha" }, { value: "bl", label: "Abajo izquierda" }, { value: "tr", label: "Arriba derecha" }, { value: "tl", label: "Arriba izquierda" },
-          ]} />
+          <NativeSelect<Corner> value={settings.start} onChange={(v) => set("start", v)} options={CORNERS} />
         </Field>
       </div>
       <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">

@@ -1,16 +1,19 @@
-import { useEffect, useRef } from 'react';
-import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
+import { useCallback, useEffect, useRef } from 'react';
+import { TransformWrapper, TransformComponent, type ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
 import { LocateFixed, Minus, Plus, Scan } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PatternRulers, type RulerMarks } from './PatternRulers';
 import { useFollowZoom, type Box } from './useFollow';
+import { fitView } from './fit-view';
 import type { Corner, Pattern, PaletteColor } from '@/lib/crochet/types';
 
-export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,completed,showGrid=true,start,marks,follow=false}: {
+export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,completed,showGrid=true,start,marks,follow=false,fit=false}: {
   pattern:Pattern; palette:PaletteColor[]; ratio?:number; onCell?:(i:number)=>void;
   active?:number[]; completed?:Set<number>; showGrid?:boolean; start:Corner; marks?:RulerMarks;
   /** El dibujo se mueve para tener a la vista las casillas de `active`. */
   follow?:boolean;
+  /** Se ve entero, y se vuelve a encajar al cambiar de tamaño él o su caja. */
+  fit?:boolean;
 }) {
   const ref=useRef<HTMLCanvasElement>(null);
   const surface=useRef<HTMLDivElement>(null);
@@ -23,6 +26,21 @@ export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,complete
     target={x:left*cw,y:top*ch,width:(xs.reduce((a,b)=>Math.max(a,b))-left+1)*cw,height:(ys.reduce((a,b)=>Math.max(a,b))-top+1)*ch};
   }
   const camera=useFollowZoom({enabled:follow,target,stepKey:active?.join()??'',surfaceRef:surface,minScale:0.15});
+  const zoom=useRef<ReactZoomPanPinchRef>(null);
+  const width=pattern.cols*cw,height=pattern.rows*ch;
+  const fitNow=useCallback(()=>{
+    const box=zoom.current?.instance.wrapperComponent;
+    if(!box?.clientWidth||!box.clientHeight)return;
+    const view=fitView({width:box.clientWidth,height:box.clientHeight},{width,height});
+    zoom.current!.setTransform(view.x,view.y,view.scale,0);
+  },[width,height]);
+  useEffect(()=>{
+    const box=surface.current?.querySelector('.pattern-transform');
+    if(!fit||!box||typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(()=>fitNow());
+    observer.observe(box);
+    return()=>observer.disconnect();
+  },[fit,fitNow]);
   useEffect(()=>{
     const canvas=ref.current; if(!canvas)return;
     canvas.width=pattern.cols*cw;canvas.height=pattern.rows*ch;
@@ -46,9 +64,9 @@ export function PatternCanvas({pattern,palette,ratio=1.15,onCell,active,complete
   },[pattern,palette,ratio,active,completed,showGrid]);
   const cell=(e:React.PointerEvent<HTMLCanvasElement>)=>{const c=ref.current;if(!c)return; const r=c.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)/r.width*pattern.cols),y=Math.floor((e.clientY-r.top)/r.height*pattern.rows);if(x>=0&&x<pattern.cols&&y>=0&&y<pattern.rows)onCell?.(y*pattern.cols+x);};
   return <div className="pattern-surface" ref={surface}>
-    <TransformWrapper initialScale={0.72} minScale={0.15} maxScale={12} {...camera.wrapper} wheel={{step:0.07}} panning={{disabled:!!onCell,velocityDisabled:follow}} doubleClick={{disabled:true}}>
+    <TransformWrapper ref={zoom} initialScale={0.72} minScale={fit?0.02:0.15} maxScale={12} {...camera.wrapper} wheel={{step:0.07}} panning={{disabled:!!onCell,velocityDisabled:follow}} doubleClick={{disabled:true}}>
       {({zoomIn,zoomOut,centerView})=><>
-        <div className="view-tools"><Button variant="secondary" size="icon" title="Alejar" aria-label="Alejar" onClick={()=>zoomOut()}><Minus/></Button><span className="view-label">Vista del patrón</span><Button variant="secondary" size="icon" title="Acercar" aria-label="Acercar" onClick={()=>zoomIn()}><Plus/></Button><Button variant="secondary" size="icon" title="Centrar patrón" aria-label="Centrar patrón" onClick={()=>{camera.moved();centerView(0.72,follow?0:undefined);}}><Scan/></Button></div>
+        <div className="view-tools"><Button variant="secondary" size="icon" title="Alejar" aria-label="Alejar" onClick={()=>zoomOut()}><Minus/></Button><span className="view-label">Vista del patrón</span><Button variant="secondary" size="icon" title="Acercar" aria-label="Acercar" onClick={()=>zoomIn()}><Plus/></Button><Button variant="secondary" size="icon" title="Centrar patrón" aria-label="Centrar patrón" onClick={()=>{if(fit){fitNow();return;}camera.moved();centerView(0.72,follow?0:undefined);}}><Scan/></Button></div>
         {camera.lost&&<Button variant="secondary" size="icon" className="absolute right-2 top-8 z-[5] size-11" title="Centrar" aria-label="Centrar" onClick={camera.center}><LocateFixed/></Button>}
         <TransformComponent wrapperClass="pattern-transform" contentClass="pattern-content">
           <canvas ref={ref} aria-label="Cuadrícula del patrón" className={onCell?'pattern-board editing':'pattern-board'}

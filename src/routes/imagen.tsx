@@ -11,8 +11,6 @@ import { downloadUnreadable, exportProject, rememberStep, type ProjectSummary } 
 import { IMAGE_STEPS, imageStep, type ImageStep } from '@/lib/crochet/routes';
 import { readImport } from '@/lib/crochet/import-file';
 import { MAX_NAME } from '@/lib/crochet/project-schema';
-import { SetupPanel } from '@/components/crochet/SetupPanel';
-import { Composer } from '@/components/crochet/Composer';
 import { Compiler } from '@/components/crochet/Compiler';
 import { KnittingScreen } from '@/components/crochet/knitting/KnittingScreen';
 import { ExportPdfButton } from '@/components/crochet/ExportPdfButton';
@@ -21,12 +19,15 @@ import { ProjectsDialog } from '@/components/crochet/ProjectsDialog';
 import { Welcome } from '@/components/crochet/Welcome';
 import { storeImport } from '@/components/crochet/menu/open-work';
 import { readPhotos } from '@/components/crochet/read-photos';
-import { OutdatedNotice } from '@/components/crochet/OutdatedNotice';
 import { ScrollBox } from '@/components/crochet/shell/ScrollBox';
 import { WorkShell } from '@/components/crochet/shell/WorkShell';
 import { Sheet } from '@/components/crochet/shell/Sheet';
 import { useSheet } from '@/components/crochet/shell/useSheet';
 import { PhotoStep } from '@/components/crochet/image/PhotoStep';
+import { SizeStep } from '@/components/crochet/image/SizeStep';
+import { ColorsStep } from '@/components/crochet/image/ColorsStep';
+import { UpdateNotice } from '@/components/crochet/image/UpdateNotice';
+import { useAutoCompile } from '@/components/crochet/image/useAutoCompile';
 import { useTheme } from '@/components/crochet/shell/useTheme';
 import { useWorkGuard } from '@/components/crochet/shell/useWorkGuard';
 
@@ -41,8 +42,6 @@ export const Route=createFileRoute('/imagen')({
   component:Index,
 });
 const STEP_LABELS:Record<ImageStep,string>={foto:'Foto',medidas:'Tamaño y puntada',colores:'Colores',retoques:'Retoques',tejer:'Tejer'};
-// Lo que dice cada pantalla que todavía no se ha rehecho.
-const HINTS:Record<ImageStep,string>={foto:'',medidas:'Lienzo y puntada',colores:'Patrón y colores',retoques:'Patrón y colores',tejer:'Tu progreso'};
 const saveLabels:Record<SaveStatus,string>={idle:'Local',saving:'Guardando…',saved:'Guardado',error:'No se pudo guardar',blocked:'Sin guardar'};
 function Index(){
   const {id,project,update,create,open,flush,saved,loaded,choosing,unreadable,discardUnreadable}=useProject();
@@ -57,6 +56,8 @@ function Index(){
   const input=useRef<HTMLInputElement>(null);
   const more=useSheet('mas');
   const switching=useRef(false);
+  // Un solo cálculo para toda la ruta: cada paso muestra su aviso.
+  const compile=useAutoCompile({project,update,active:loaded&&!choosing&&(step==='colores'||step==='retoques'||step==='tejer'),onReplaced:()=>{}});
   // The links to the fabrics and the back button also save first.
   const {leave}=useWorkGuard({name:project.name,flush});
   const newProject=()=>leave(async()=>{
@@ -98,26 +99,26 @@ function Index(){
   </>;
   if(loaded&&!choosing&&step==='tejer')return <KnittingScreen key={`${id}-${dark?'dark':'light'}`} source={{kind:'image',project,update}} name={project.name} status={saved}
     onBack={toMenu} onDesign={()=>setStep('foto')}
-    notice={<>{alerts}<OutdatedNotice project={project} onCompile={()=>setStep('colores')}/></>}/>;
+    notice={<>{alerts}<UpdateNotice compile={compile}/></>}/>;
   // Los demás pasos no tienen de qué partir hasta que haya una foto a la vista o un patrón.
   const bare=!project.layers.some(l=>l.visible)&&!project.pattern;
-  const photo=loaded&&!choosing&&step==='foto';
+  // Estos pasos ocupan la pantalla entera: el dibujo arriba y sus ajustes abajo.
+  const full=loaded&&!choosing&&(step==='foto'||step==='medidas'||step==='colores');
   return <WorkShell name={choosing?'Punto a Punto':project.name} status={saved}
     onBack={toMenu}
     steps={choosing?undefined:IMAGE_STEPS.map(s=>({id:s,label:STEP_LABELS[s],...(bare&&s!=='foto'&&{disabled:'Primero elige una foto.'})}))} step={step} onStep={setStep} stepsLabel="Fases del proyecto"
-    {...(photo&&{onMore:more.show})}
+    {...(full&&{onMore:more.show})}
     controls={null}
-    canvas={photo?<div className="photo-screen" key={`${id}-${dark?'dark':'light'}`}>{alerts}<PhotoStep project={project} update={update}/></div>:<ScrollBox view={`${id}:${choosing?'choosing':step}`}>
+    canvas={full?<div className="photo-screen" key={`${id}-${dark?'dark':'light'}`}>{alerts}{step==='foto'?<PhotoStep project={project} update={update}/>:step==='medidas'?<SizeStep project={project} update={update}/>:<ColorsStep project={project} update={update} compile={compile}/>}</div>:<ScrollBox view={`${id}:${choosing?'choosing':step}`}>
     <div className="app-header"><Link to="/" className="brand"><span className="brand-symbol"><Flower2 strokeWidth={1.4}/></span><span>Punto a Punto<small>TU TALLER DE CROCHET</small></span></Link><div className="header-actions"><Button asChild variant="ghost" size="sm"><Link to="/tejidos">Tejidos</Link></Button><span className="local-tag"><ShieldCheck/>Solo en tu dispositivo</span><Button variant="ghost" size="icon" title={dark?'Modo claro':'Modo oscuro'} aria-label={dark?'Modo claro':'Modo oscuro'} onClick={toggle}>{dark?<Sun/>:<Moon/>}</Button><Button variant="ghost" size="icon" title="Ayuda" aria-label="Ayuda" onClick={()=>setHelp(true)}><CircleHelp/></Button></div></div>
     <div className="project-bar">{!choosing&&<div className="project-title"><span className="label-xs">MI PROYECTO</span><input aria-label="Nombre del proyecto" maxLength={MAX_NAME} value={project.name} onChange={e=>update(p=>({...p,name:e.target.value}))}/><span className="save-status">{saved==='saved'?<Check/>:<span className="save-dot"/>}{saveLabels[saved]}</span></div>}<div className="project-actions"><Button variant="ghost" size="sm" disabled={!loaded} onClick={()=>void newProject()}><Plus/>Nuevo</Button><Button variant="outline" size="sm" disabled={!loaded} onClick={()=>setLibrary(true)}><Library/><span>Mis proyectos</span></Button><Button variant="outline" size="sm" disabled={!loaded} onClick={()=>input.current?.click()}><FolderOpen/><span>Importar</span></Button>{!choosing&&<><Button variant="outline" size="sm" onClick={()=>exportProject(project)}><Download/><span>Exportar proyecto</span></Button><ExportPdfButton project={project}/><ExportPngButton project={project}/></>}</div></div>
     {alerts}
-    {!choosing&&<p className="step-hint">{HINTS[step]}</p>}
-    {loaded&&!choosing&&(step==='colores'||step==='retoques')&&<OutdatedNotice project={project}/>}
-    <main className="studio-main" key={`${id}-${dark?'dark':'light'}`}>{!loaded?<div className="loading-project">Abriendo tu taller…</div>:choosing?<Welcome onPhotos={startPhotos} onExample={startExample} onFabric={()=>void navigate({to:'/tejidos'})}/>:step==='medidas'||step==='foto'?<div className="design-layout"><aside className="studio-sidebar design-settings"><SetupPanel settings={project.settings} onChange={s=>update(p=>({...p,settings:s}))}/><div className="design-note"><Flower2/><strong>Cada punto, una posibilidad.</strong><span>{project.settings.cols} × {project.settings.rows} · {project.settings.cols*project.settings.rows} puntos</span></div><Button className="w-full" onClick={()=>setStep('colores')}><WandSparkles/>Continuar a compilar<ChevronRight/></Button></aside><Composer settings={project.settings} layers={project.layers} background={project.compile.background} onLayers={fn=>update(p=>({...p,layers:fn(p.layers)}))} onAddImage={layer=>update(p=>addImage(p,layer))}/></div>:<Compiler project={project} update={update}/>}</main>
+    {!choosing&&<p className="step-hint">Patrón y colores</p>}
+    <main className="studio-main" key={`${id}-${dark?'dark':'light'}`}>{!loaded?<div className="loading-project">Abriendo tu taller…</div>:choosing?<Welcome onPhotos={startPhotos} onExample={startExample} onFabric={()=>void navigate({to:'/tejidos'})}/>:<Compiler project={project} update={update} compile={compile}/>}</main>
     <footer className="app-footer"><span><ShieldCheck/>Tus imágenes y tu progreso se quedan contigo.</span><span>Una imagen. Muchos puntos. Algo tuyo.</span><span>Hecho para crear, punto a punto.<Flower2/></span></footer>
     </ScrollBox>}>
     <input type="file" ref={input} accept=".json,application/json" hidden onChange={async e=>{const f=e.target.files?.[0];if(!f)return;const field=e.target;await openFile(f);field.value='';}}/>
-    <Sheet title="Más" open={photo&&more.open} onClose={()=>more.close()}>
+    <Sheet title="Más" open={full&&more.open} onClose={()=>more.close()}>
       <div className="knit-sheet">
         <label>Nombre del proyecto<input className="field" maxLength={MAX_NAME} value={project.name} onChange={e=>update(p=>({...p,name:e.target.value}))}/></label>
         <p className="save-status">{saveLabels[saved]} · Solo en tu dispositivo</p>

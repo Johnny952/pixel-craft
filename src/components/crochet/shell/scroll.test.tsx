@@ -68,13 +68,13 @@ function scrollDown(container: HTMLElement) {
 }
 
 describe("desplazamiento al cambiar de paso o de trabajo en /imagen", () => {
-  // La pantalla que se desplaza es la de «medidas»; «Foto» ocupa lo que hay.
+  // Solo «Retoques» se desplaza; los demás pasos ocupan lo que hay.
   async function example() {
-    const view = await open("/imagen?paso=medidas");
+    const view = await open("/imagen?paso=retoques");
     await screen.findByText("Mis proyectos");
     click(/Probar con el ejemplo/);
     await screen.findByRole("button", { name: "Más" });
-    step(/Tamaño/);
+    step(/Retoques/);
     await screen.findByText("Mis proyectos");
     return view;
   }
@@ -83,13 +83,15 @@ describe("desplazamiento al cambiar de paso o de trabajo en /imagen", () => {
     const { container } = await example();
     scrollDown(container);
     step(/Colores/);
+    await screen.findByRole("tab", { name: "Paleta" });
+    step(/Retoques/);
     await waitFor(() => expect(box(container).scrollTop).toBe(0));
   });
 
   it("vuelve arriba al abrir otro proyecto sin cambiar de paso", async () => {
     await saveProject("a", { ...defaultProject(), name: "Mi manta", layers: [] });
     await saveProject("b", { ...defaultProject(), name: "Gorro", layers: [] });
-    const { container } = await open("/imagen?paso=medidas");
+    const { container } = await open("/imagen?paso=retoques");
     await screen.findByText("Mis proyectos");
     scrollDown(container);
     click("Mis proyectos");

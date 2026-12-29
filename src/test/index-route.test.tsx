@@ -34,8 +34,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// La barra del proyecto, con el nombre a la vista, está en «medidas».
-async function openApp(url = "/imagen?paso=medidas") {
+// La barra del proyecto, con el nombre a la vista, está en «retoques».
+async function openApp(url = "/imagen?paso=retoques") {
   const { router, ...view } = renderApp(url);
   await screen.findByText("Mis proyectos");
   await waitFor(() => expect(screen.queryByText("Abriendo tu taller…")).toBeNull());
@@ -45,7 +45,7 @@ async function openExample() {
   const view = await openApp();
   fireEvent.click(screen.getByRole("button", { name: "Probar con el ejemplo" }));
   await screen.findByRole("button", { name: "Más" });
-  await act(() => view.router.navigate({ to: "/imagen", search: { paso: "medidas" } }));
+  await act(() => view.router.navigate({ to: "/imagen", search: { paso: "retoques" } }));
   return view;
 }
 /** En «Foto» el nombre está en la hoja «Más». */

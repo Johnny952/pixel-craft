@@ -14,7 +14,6 @@ import {
   RotateCw,
   Trash2,
 } from "lucide-react";
-import * as SliderPrimitive from "@radix-ui/react-slider";
 import { Button } from "@/components/ui/button";
 import { usePhone } from "@/hooks/use-phone";
 import { addImage, keepLayerInside } from "@/lib/crochet/layers";
@@ -22,6 +21,7 @@ import { drawLayer, hitLayer, layerSize } from "@/lib/crochet/render";
 import { worldSize } from "@/lib/crochet/stitches";
 import type { Layer, Project } from "@/lib/crochet/types";
 import { readPhotos } from "../read-photos";
+import { Slider } from "./controls";
 import { useGestures, type Point } from "./gestures";
 
 type Edge = "left" | "right" | "top" | "bottom";
@@ -82,56 +82,6 @@ function cropEdge(l: Layer, edge: Edge, dx: number, dy: number): Layer {
     x: l.x + sx * Math.cos(a) - sy * Math.sin(a),
     y: l.y + sx * Math.sin(a) + sy * Math.cos(a),
   };
-}
-
-function Slider({
-  label,
-  value,
-  min,
-  max,
-  step = 1,
-  suffix = "",
-  onChange,
-  onReset,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  suffix?: string;
-  onChange(value: number): void;
-  onReset(): void;
-}) {
-  return (
-    <div className="photo-slider">
-      <div className="photo-slider-head">
-        <span>
-          {label}{" "}
-          <span className="tabular-nums">
-            {value}
-            {suffix}
-          </span>
-        </span>
-        <button type="button" aria-label={`Restablecer ${label.toLowerCase()}`} onClick={onReset}>
-          Restablecer
-        </button>
-      </div>
-      <SliderPrimitive.Root
-        className="photo-track"
-        value={[value]}
-        min={min}
-        max={max}
-        step={step}
-        onValueChange={([v]) => onChange(v!)}
-      >
-        <SliderPrimitive.Track className="relative h-1.5 grow rounded-full bg-primary/20">
-          <SliderPrimitive.Range className="absolute h-full rounded-full bg-primary" />
-        </SliderPrimitive.Track>
-        <SliderPrimitive.Thumb className="photo-thumb" aria-label={label} />
-      </SliderPrimitive.Root>
-    </div>
-  );
 }
 
 /** Paso «Foto»: elegirla y encuadrarla con los dedos. */

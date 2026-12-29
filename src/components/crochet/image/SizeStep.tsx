@@ -1,0 +1,186 @@
+import { useState } from "react";
+import { usePhone } from "@/hooks/use-phone";
+import { defaultProject } from "@/lib/crochet/defaults";
+import { recalculation } from "@/lib/crochet/recalculation";
+import { cellRatio, passesPerRow, STITCHES } from "@/lib/crochet/stitches";
+import type { Project, Settings, StitchId } from "@/lib/crochet/types";
+import { sampleOf, settingsSize, sizeLabel, withSample } from "@/lib/crochet/yarn";
+import { CORNERS, READINGS, withStitch } from "../SetupPanel";
+import { Field, NativeSelect, NumberField } from "../ui";
+import { Resettable } from "./controls";
+import { Drawing } from "./Drawing";
+import { StepTabs } from "./StepTabs";
+
+type Tab = "size" | "stitch" | "reading";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "size", label: "Tamaño" },
+  { id: "stitch", label: "Puntada" },
+  { id: "reading", label: "Lectura" },
+];
+const MAX_SIDE = 400;
+const MAX_STITCHES = 10_000;
+/** The longest a side can be beside the other; never below what it already is. */
+const longest = (side: number, other: number) =>
+  Math.max(side, Math.max(1, Math.min(MAX_SIDE, Math.floor(MAX_STITCHES / other))));
+
+/** Paso «Tamaño y puntada». */
+export function SizeStep({
+  project,
+  update,
+}: {
+  project: Project;
+  update: (fn: (p: Project) => Project) => void;
+}) {
+  const phone = usePhone();
+  const [tab, setTab] = useState<Tab>("size");
+  const { settings, pattern, layers } = project;
+  const initial = defaultProject().settings;
+  const change = (next: (s: Settings) => Settings) =>
+    update((p) => ({ ...p, settings: next(p.settings) }));
+  const set = <K extends keyof Settings>(key: K, value: Settings[K]) =>
+    change((s) => ({ ...s, [key]: value }));
+
+  const { cols, rows } = settings;
+  const maxCols = longest(cols, rows);
+  const maxRows = longest(rows, cols);
+  const full = (cols + 1) * rows > MAX_STITCHES || cols * (rows + 1) > MAX_STITCHES;
+  const sample = sampleOf(settings);
+  const preset = STITCHES.find((s) => s.id === settings.stitch)!;
+  const hasPhoto = layers.some((l) => l.visible);
+  const stale = pattern && recalculation(project).state !== "current";
+
+  const sizePane = (
+    <>
+      <Resettable
+        reset="Restablecer columnas"
+        onReset={() => set("cols", Math.min(initial.cols, maxCols))}
+      >
+        <Field label="Columnas (puntos)">
+          <NumberField value={cols} max={maxCols} onChange={(v) => set("cols", v)} />
+        </Field>
+      </Resettable>
+      <Resettable
+        reset="Restablecer filas"
+        onReset={() => set("rows", Math.min(initial.rows, maxRows))}
+      >
+        <Field label="Filas">
+          <NumberField value={rows} max={maxRows} onChange={(v) => set("rows", v)} />
+        </Field>
+      </Resettable>
+      <p>
+        Medida final: <strong>≈ {sizeLabel(settingsSize(settings))}</strong>
+      </p>
+      <p className="step-note">
+        Proporción de celda 1 : {cellRatio(settings).toFixed(2)} ·{" "}
+        {(cols * rows).toLocaleString("es")} puntos
+        {passesPerRow(settings) > 1 && ` · ${rows * 2} pasadas reales`}
+      </p>
+      {full && <p className="step-note">Un patrón puede tener hasta 10.000 puntos.</p>}
+    </>
+  );
+
+  const stitchPane = (
+    <>
+      <Resettable
+        reset="Restablecer tipo de puntada"
+        onReset={() => change((s) => withStitch(s, initial.stitch))}
+      >
+        <Field label="Tipo de puntada">
+          <NativeSelect<StitchId>
+            value={settings.stitch}
+            onChange={(v) => change((s) => withStitch(s, v))}
+            options={STITCHES.map((s) => ({ value: s.id, label: s.label }))}
+          />
+        </Field>
+      </Resettable>
+      <p className="step-note">{preset.note}</p>
+      {settings.stitch === "custom" ? (
+        <Resettable
+          reset="Restablecer muestra"
+          onReset={() =>
+            change((s) => ({
+              ...s,
+              gaugeStitches: initial.gaugeStitches,
+              gaugeRows: initial.gaugeRows,
+            }))
+          }
+        >
+          <div className="photo-grid">
+            <Field label="Puntos en 10 cm">
+              <NumberField
+                value={settings.gaugeStitches}
+                max={100}
+                onChange={(v) => set("gaugeStitches", v)}
+              />
+            </Field>
+            <Field label="Filas en 10 cm">
+              <NumberField
+                value={settings.gaugeRows}
+                max={100}
+                onChange={(v) => set("gaugeRows", v)}
+              />
+            </Field>
+          </div>
+        </Resettable>
+      ) : (
+        <>
+          <Resettable
+            reset="Restablecer muestra"
+            onReset={() => change((s) => withSample(s, s.stitch, { stitches: undefined }))}
+          >
+            <Field label={`${sample.unit} en 10 cm`}>
+              <NumberField
+                value={sample.stitches}
+                max={100}
+                decimals
+                onChange={(v) => change((s) => withSample(s, s.stitch, { stitches: v }))}
+              />
+            </Field>
+          </Resettable>
+          <p className="step-note">
+            Mídelo en una muestra tuya para afinar el tamaño y la lana. Lo habitual:{" "}
+            {sample.typicalStitches.toLocaleString("es")}.
+          </p>
+        </>
+      )}
+    </>
+  );
+
+  const readingPane = (
+    <>
+      <Resettable
+        reset="Restablecer lectura"
+        onReset={() =>
+          change((s) => ({ ...s, reading: s.stitch === "c2c" ? "diagonal" : initial.reading }))
+        }
+      >
+        <Field label="Lectura">
+          <NativeSelect value={settings.reading} onChange={(v) => set("reading", v)} options={READINGS} />
+        </Field>
+      </Resettable>
+      <Resettable reset="Restablecer esquina" onReset={() => set("start", initial.start)}>
+        <Field label="Esquina de inicio">
+          <NativeSelect value={settings.start} onChange={(v) => set("start", v)} options={CORNERS} />
+        </Field>
+      </Resettable>
+    </>
+  );
+
+  return (
+    <div className={phone ? "photo-step" : "photo-step photo-wide"}>
+      <div className="step-drawing">
+        <Drawing project={project} />
+        {stale && (
+          <p className="step-note px-3">
+            {hasPhoto
+              ? "El dibujo se actualiza al entrar en Colores."
+              : "Sin foto, el patrón no se puede recalcular: se queda como está."}
+          </p>
+        )}
+      </div>
+      <StepTabs tabs={TABS} tab={tab} onTab={setTab}>
+        {tab === "size" ? sizePane : tab === "stitch" ? stitchPane : readingPane}
+      </StepTabs>
+    </div>
+  );
+}

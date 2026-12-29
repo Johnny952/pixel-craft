@@ -157,6 +157,29 @@ const onPhoto = (name, tab) => `(async () => {
     throw new Error("No se abrió la pestaña «" + tab + "»");
 })()`;
 
+const colors = { path: "/imagen?paso=colores", seedAt: "/imagen", seed: "colors-32.json" };
+const size = { ...colors, path: "/imagen?paso=medidas" };
+// Sent as source: fails if the 32-color seed is not the one open. Opens `tab` under the
+// pattern and, with `sheet`, the first thread's sheet.
+const onStep = (tab, sheet) => `(async () => {
+  if (!document.body.textContent.includes("Treinta y dos colores"))
+    throw new Error("No se cargó «Treinta y dos colores»");
+  if (!document.querySelector(".step-drawing canvas")) throw new Error("No se ve el dibujo");
+  const wait = () => new Promise((done) => setTimeout(done, 300));
+  const tab = ${JSON.stringify(tab)};
+  [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent.trim() === tab).click();
+  await wait();
+  if (document.querySelector('[role="tab"][aria-selected="true"]')?.textContent.trim() !== tab)
+    throw new Error("No se abrió la pestaña «" + tab + "»");
+  const yarns = document.querySelectorAll(".step-yarns button");
+  if (tab === "Paleta" && yarns.length !== 32)
+    throw new Error("La paleta tiene " + yarns.length + " colores, no 32");
+  if (!${!!sheet}) return;
+  yarns[0].click();
+  await wait();
+  if (!document.querySelector(".color-sheet")) throw new Error("No se abrió la hoja del color");
+})()`;
+
 export const STEPS = [
   {
     name: "menu",
@@ -186,6 +209,14 @@ export const STEPS = [
   { name: "photo-framing", ...framing, act: onPhoto("Foto de medida", "Encuadre") },
   { name: "photo-layers", ...framing, act: onPhoto("Foto de medida", "Capas") },
   { name: "photo-fine", ...framing, act: onPhoto("Foto de medida", "Ajuste fino") },
+  { name: "size-size", ...size, act: onStep("Tamaño") },
+  { name: "size-stitch", ...size, act: onStep("Puntada") },
+  { name: "size-reading", ...size, act: onStep("Lectura") },
+  { name: "colors-count", ...colors, act: onStep("Cantidad") },
+  { name: "colors-palette", ...colors, act: onStep("Paleta") },
+  { name: "colors-image", ...colors, act: onStep("Imagen") },
+  { name: "colors-advanced", ...colors, act: onStep("Avanzado") },
+  { name: "color-sheet", ...colors, act: onStep("Paleta", true) },
   { name: "image-knit", ...image, act: act("Muestra de medida") },
   {
     name: "fabric-start",

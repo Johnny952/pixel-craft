@@ -1,3 +1,4 @@
+import { uid } from './defaults';
 import type { Project } from './types';
 import { colorDist, hexToRgb } from './color';
 import { removeColor } from './reading';
@@ -24,3 +25,16 @@ export function removeFromPalette(project: Project, index: number, into?: number
   if(palette.length<2||target===undefined||target===index||!palette[index]||!palette[target])return project;
   return {...project,palette:palette.filter((_,i)=>i!==index),pattern:pattern?{...pattern,cells:removeColor(pattern.cells,index,target)}:null};
 }
+
+/** A palette change made by hand: from then on the yarns are the person's own. */
+export function editPalette(project: Project, change: (p: Project) => Project): Project {
+  const next = change(project);
+  if (next === project || !next.pattern) return next;
+  return { ...next, pattern: { ...next.pattern, paletteEdited: true } };
+}
+
+export const changeYarn = (project: Project, index: number, patch: Partial<Project['palette'][number]>): Project =>
+  editPalette(project, p => ({ ...p, palette: p.palette.map((c, i) => (i === index ? { ...c, ...patch } : c)) }));
+
+export const addYarn = (project: Project): Project =>
+  editPalette(project, p => ({ ...p, palette: [...p.palette, { id: uid(), hex: '#688e75', name: `Hilo ${p.palette.length + 1}` }] }));

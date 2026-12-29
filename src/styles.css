@@ -1172,3 +1172,138 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
   border-top: 0;
   border-left: 1px solid var(--border);
 }
+
+/* Pasos «Tamaño y puntada» y «Colores». */
+.photo-screen > [role="alert"]:not(.work-alert) {
+  margin: 4px 8px;
+}
+.step-drawing {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.step-drawing > p {
+  padding-block: 4px;
+  text-align: center;
+}
+.pattern-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.pattern-stage > .pattern-surface {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.pattern-stage .view-tools {
+  flex-direction: column;
+  left: auto;
+  right: 8px;
+  transform: none;
+}
+.pattern-stage .view-label {
+  display: none;
+}
+.pattern-stage > [role="alert"] {
+  margin: 4px 8px;
+}
+.framed-photo {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+  padding: 8px;
+}
+.step-setting {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.step-note {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.step-check {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+}
+.step-check input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.step-check input[type="color"] {
+  width: 64px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.step-yarns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.step-yarns > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.step-yarns .yarn-swatch {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.photo-pane .field,
+.color-sheet .field {
+  min-height: 44px;
+  font-size: 16px;
+}
+.photo-pane .label-xs,
+.color-sheet .label-xs {
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.color-sheet .color-hex {
+  min-height: 44px;
+  font-size: 16px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.color-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.color-sheet button,
+.color-sheet input[type="color"] {
+  min-height: 44px;
+  min-width: 44px;
+}
+.color-sheet-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.color-sheet-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.knit-canvas {
+  position: relative;
+}
+.knit-alerts > [role="alert"]:not(.work-alert) {
+  margin: 8px;
+}
