@@ -22,7 +22,7 @@ export const projectSchema=z.object({
   layers:z.array(layerSchema).max(MAX_LAYERS),
   compile:z.object({brightness:finite.min(-100).max(100),contrast:finite.min(-100).max(100),saturation:finite.min(-100).max(100),sharpen:finite.min(0).max(200),smoothing:finite.min(0).max(10),posterize:finite.min(0).max(16),resample:z.enum(['nearest','bilinear','lanczos','area']),colors:finite.int().min(2).max(32),quantizer:z.enum(['kmeans','median']),autoPalette:z.boolean(),dither:z.enum(['none','fs','ordered']),ditherStrength:finite.min(0).max(100),background:hexSchema}),
   palette:z.array(z.object({id:z.string(),name:z.string().max(MAX_NAME),hex:hexSchema})).max(32),
-  pattern:z.object({cols:dim,rows:dim,cells:z.array(finite.int().min(-1).max(31)).max(640000),edited:z.boolean().optional(),madeFor:z.object(shape).optional()}).nullable(),
+  pattern:z.object({cols:dim,rows:dim,cells:z.array(finite.int().min(-1).max(31)).max(640000),edited:z.boolean().optional(),madeFor:z.object(shape).optional(),madeWith:z.object({size:z.string(),stitch:z.string(),colors:z.string(),photo:z.string(),adjustments:z.string()}).optional(),paletteEdited:z.boolean().optional()}).nullable(),
   progress:z.object({mode:z.enum(['row','col','stitch']),step:finite.int().min(1).max(640000),position:finite.int().min(0).max(640000),trail:z.array(finite.int().min(0).max(640000)).max(MAX_TRAIL).optional()}),
   lineNotes:z.record(z.string().regex(/^[fcde]\d{1,6}$/),lineNoteSchema).refine(notes=>Object.keys(notes).length<=5000).optional(),
   workedSeconds:finite.int().min(0).optional(),

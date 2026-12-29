@@ -1,0 +1,127 @@
+// Does the saved pattern still match its photo and settings?
+import { projectStarted } from "./knitting";
+import { MAX_LAYERS } from "./project-schema";
+import type { InputPart, Pattern, Project } from "./types";
+
+export type { InputPart };
+
+const PART_NAMES: Record<InputPart, string> = {
+  size: "el tamaño",
+  stitch: "la puntada",
+  colors: "el número de colores",
+  photo: "la foto",
+  adjustments: "los ajustes",
+};
+
+/** cyrb53: short, synchronous and the same in every session. */
+function hash(text: string): string {
+  let a = 0xdeadbeef,
+    b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
+// Images are large data URLs and a drag replaces the layer on every move: hash each image once.
+const images = new Map<string, string>();
+function imageHash(src: string): string {
+  let mark = images.get(src);
+  if (mark === undefined) {
+    mark = hash(src);
+    if (images.size >= MAX_LAYERS) images.delete(images.keys().next().value!);
+    images.set(src, mark);
+  }
+  return mark;
+}
+
+const markOf = (value: unknown) => hash(JSON.stringify(value));
+
+/** One mark per group of inputs. The palette is a result, not an input. */
+export function inputMarks(project: Project): Record<InputPart, string> {
+  const { settings, compile, layers } = project;
+  const { colors, background, autoPalette, ...adjustments } = compile;
+  return {
+    size: markOf([settings.cols, settings.rows]),
+    // The sample only shapes the drawing with the custom stitch.
+    stitch: markOf(
+      settings.stitch === "custom"
+        ? [settings.stitch, settings.gaugeStitches, settings.gaugeRows]
+        : [settings.stitch],
+    ),
+    colors: markOf([colors, background, autoPalette]),
+    photo: markOf(
+      layers
+        .filter((l) => l.visible)
+        .map((l) => [
+          imageHash(l.src),
+          l.naturalW,
+          l.naturalH,
+          l.x,
+          l.y,
+          l.scale,
+          l.rotation,
+          l.flipX,
+          l.flipY,
+          l.opacity,
+          [l.crop.x, l.crop.y, l.crop.w, l.crop.h],
+        ]),
+    ),
+    adjustments: markOf(Object.entries(adjustments).sort(([a], [b]) => (a < b ? -1 : 1))),
+  };
+}
+
+/** The size and stitch a pattern saved before `madeWith` was drawn with. */
+function drawnWith({ settings }: Project, pattern: Pattern): Project["settings"] {
+  if (pattern.madeFor) return { ...settings, ...pattern.madeFor };
+  return {
+    ...settings,
+    cols: pattern.cols / (settings.stitch === "filet" ? 2 : 1),
+    rows: pattern.rows / (settings.stitch === "mosaic" ? 2 : 1),
+  };
+}
+
+/**
+ * Gives an older pattern its marks: the current inputs, except size and stitch,
+ * which come from the pattern. What was retouched cannot be known, so it counts
+ * as retouched.
+ */
+export function adoptPattern(project: Project): Project {
+  const { pattern } = project;
+  if (!pattern || pattern.madeWith) return project;
+  const madeWith = inputMarks({ ...project, settings: drawnWith(project, pattern) });
+  return { ...project, pattern: { ...pattern, madeWith, paletteEdited: true } };
+}
+
+export function recalculation(project: Project): {
+  state: "current" | "auto" | "ask";
+  changed: InputPart[];
+} {
+  // Without a photo there is nothing to calculate from.
+  if (!project.layers.some((l) => l.visible)) return { state: "current", changed: [] };
+  const { pattern, lineNotes } = adoptPattern(project);
+  if (!pattern) return { state: "auto", changed: [] };
+  const now = inputMarks(project);
+  const changed = (Object.keys(PART_NAMES) as InputPart[]).filter(
+    (part) => now[part] !== pattern.madeWith![part],
+  );
+  if (!changed.length) return { state: "current", changed };
+  const protectedWork =
+    pattern.edited ||
+    pattern.paletteEdited ||
+    Object.keys(lineNotes ?? {}).length > 0 ||
+    projectStarted(project);
+  return { state: protectedWork ? "ask" : "auto", changed };
+}
+
+export function changedText(changed: InputPart[]): string {
+  if (!changed.length) return "";
+  const names = changed.map((part) => PART_NAMES[part]);
+  const last = names.pop()!;
+  const list = names.length ? `${names.join(", ")} y ${last}` : last;
+  return `Cambiaste ${list}. El patrón sigue como estaba`;
+}

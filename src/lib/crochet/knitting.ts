@@ -31,6 +31,8 @@ const noteNotice = (note: LineNote): NonNullable<KnittingView["notice"]> => ({
 });
 
 /** Necesita `project.pattern`. */
+export const projectStarted = (p: Project) => !!p.pattern && p.progress.position > 0;
+
 export function imageKnitting(project: Project): KnittingView {
   const pattern = project.pattern!;
   const { progress, palette } = project;

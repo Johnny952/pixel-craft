@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { applyCompilation } from './compilation-result';
+import { defaultProject, emptyProject } from './defaults';
+import { adoptPattern, changedText, inputMarks, recalculation } from './recalculation';
+import type { Layer, Project } from './types';
+
+/** As saved before patterns noted what they were made with. */
+const fromVersionOne = (): Project => {
+  const p = defaultProject();
+  return { ...p, pattern: { cols: 64, rows: 64, cells: p.pattern!.cells } };
+};
+const compiled = (p: Project = defaultProject()): Project =>
+  applyCompilation(p, { cells: Array<number>(p.settings.cols * p.settings.rows).fill(0), palette: [[0, 0, 0]] }, p.settings.cols, p.settings.rows);
+const withColors = (p: Project, colors = 5): Project => ({ ...p, compile: { ...p.compile, colors } });
+const layer = (p: Project, patch: Partial<Layer>): Project => ({ ...p, layers: p.layers.map((l) => ({ ...l, ...patch })) });
+
+describe('old projects', () => {
+  it('un proyecto viejo, sin madeWith, no se recalcula solo', () => {
+    const old = adoptPattern(fromVersionOne());
+    expect(recalculation(old)).toEqual({ state: 'current', changed: [] });
+    expect(recalculation(withColors(old))).toEqual({ state: 'ask', changed: ['colors'] });
+  });
+  it('un proyecto viejo cuya medida ya no coincide pregunta', () => {
+    const p = defaultProject(); // has madeFor
+    const resized = adoptPattern({ ...p, settings: { ...p.settings, cols: 70 } });
+    expect(recalculation(resized)).toEqual({ state: 'ask', changed: ['size'] });
+    const other = adoptPattern({ ...p, settings: { ...p.settings, stitch: 'dc' } });
+    expect(recalculation(other)).toEqual({ state: 'ask', changed: ['stitch'] });
+  });
+  it('without madeFor the size comes from the pattern itself', () => {
+    const p = fromVersionOne();
+    expect(recalculation(adoptPattern({ ...p, settings: { ...p.settings, rows: 50 } }))).toEqual({ state: 'ask', changed: ['size'] });
+    // Filet has two stitches per cell: the pattern is twice as wide as the settings.
+    const filet: Project = { ...p, settings: { ...p.settings, stitch: 'filet', cols: 32 } };
+    expect(recalculation(adoptPattern(filet)).state).toBe('current');
+  });
+  it('adoptPattern dos veces da lo mismo', () => {
+    const once = adoptPattern(fromVersionOne());
+    expect(once.pattern).toMatchObject({ paletteEdited: true });
+    expect(adoptPattern(once)).toBe(once);
+  });
+  it('adoptPattern changes nothing but the pattern marks', () => {
+    const p = { ...fromVersionOne(), workedSeconds: 90, lineNotes: { f0: { text: 'Aumento' } } };
+    const { pattern, ...rest } = adoptPattern(p);
+    const { madeWith, paletteEdited, ...stitches } = pattern!;
+    expect({ ...rest, pattern: stitches }).toEqual(p);
+    expect([madeWith !== undefined, paletteEdited]).toEqual([true, true]);
+  });
+  it('leaves alone a project without a pattern or with its marks', () => {
+    const empty = emptyProject(), done = compiled();
+    expect(adoptPattern(empty)).toBe(empty);
+    expect(adoptPattern(done)).toBe(done);
+    expect(done.pattern?.paletteEdited).toBeUndefined();
+  });
+});
+
+describe('recalculation', () => {
+  it('applyCompilation notes the inputs and clears paletteEdited', () => {
+    const p = withColors(adoptPattern(fromVersionOne()));
+    const done = compiled(p);
+    expect(done.pattern?.madeWith).toEqual(inputMarks(p));
+    expect(done.pattern?.paletteEdited).toBeUndefined();
+    expect(recalculation(done)).toEqual({ state: 'current', changed: [] });
+  });
+  it('sin nada protegido se recalcula solo', () => {
+    expect(recalculation(withColors(compiled()))).toEqual({ state: 'auto', changed: ['colors'] });
+  });
+  it('a photo without a pattern yet is calculated alone', () => {
+    expect(recalculation({ ...emptyProject(), layers: defaultProject().layers })).toEqual({ state: 'auto', changed: [] });
+  });
+  it.each<[string, (p: Project) => Project]>([
+    ['edited', (p) => ({ ...p, pattern: { ...p.pattern!, edited: true } })],
+    ['paletteEdited', (p) => ({ ...p, pattern: { ...p.pattern!, paletteEdited: true } })],
+    ['nota', (p) => ({ ...p, lineNotes: { f0: { marked: true } } })],
+    ['avance', (p) => ({ ...p, progress: { ...p.progress, position: 1 } })],
+  ])('con %s pregunta', (_, protect) => {
+    expect(recalculation(withColors(protect(compiled()))).state).toBe('ask');
+    expect(recalculation(protect(compiled())).state).toBe('current');
+  });
+  it('sin foto visible nunca recalcula', () => {
+    const p = withColors(compiled());
+    for (const q of [layer(p, { visible: false }), { ...p, layers: [] }, emptyProject()])
+      expect(recalculation(q)).toEqual({ state: 'current', changed: [] });
+  });
+  it('cambiar un color de la paleta no cuenta como entrada', () => {
+    const p = compiled();
+    expect(inputMarks({ ...p, palette: [{ id: 'x', name: 'X', hex: '#123456' }] })).toEqual(inputMarks(p));
+  });
+  it('mover la foto cuenta como photo; el brillo, como adjustments', () => {
+    const p = compiled();
+    expect(recalculation(layer(p, { x: p.layers[0]!.x + 1 })).changed).toEqual(['photo']);
+    expect(recalculation(layer(p, { src: 'data:image/png;base64,AAAA' })).changed).toEqual(['photo']);
+    expect(recalculation({ ...p, compile: { ...p.compile, brightness: 10 } }).changed).toEqual(['adjustments']);
+    expect(recalculation({ ...p, compile: { ...p.compile, background: '#000000' } }).changed).toEqual(['colors']);
+    expect(recalculation({ ...p, compile: { ...p.compile, autoPalette: true } }).changed).toEqual(['colors']);
+  });
+  it('ignores what does not change the drawing', () => {
+    const p = compiled(), hidden = { ...p.layers[0]!, id: 'other', visible: false };
+    expect(inputMarks(layer(p, { name: 'Otro', id: 'z' }))).toEqual(inputMarks(p));
+    expect(inputMarks({ ...p, layers: [...p.layers, hidden] })).toEqual(inputMarks(p));
+    expect(inputMarks({ ...p, settings: { ...p.settings, reading: 'linear', start: 'tl', gaugeRows: 33, yarn: { ballMetres: 100 } } })).toEqual(inputMarks(p));
+  });
+  it('the sample gauge counts with the custom stitch', () => {
+    const d = defaultProject();
+    const p = compiled({ ...d, settings: { ...d.settings, stitch: 'custom' } });
+    expect(recalculation({ ...p, settings: { ...p.settings, gaugeRows: 33 } }).changed).toEqual(['stitch']);
+  });
+  it('gives short marks that do not depend on the order of the keys', () => {
+    const p = defaultProject();
+    const reversed = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).reverse()) as T;
+    expect(inputMarks({ ...p, compile: reversed(p.compile), layers: p.layers.map(reversed) })).toEqual(inputMarks(p));
+    for (const mark of Object.values(inputMarks(p))) expect(mark.length).toBeLessThanOrEqual(16);
+  });
+  it('changedText', () => {
+    expect(changedText(['colors'])).toBe('Cambiaste el número de colores. El patrón sigue como estaba');
+    expect(changedText(['size', 'stitch'])).toBe('Cambiaste el tamaño y la puntada. El patrón sigue como estaba');
+    expect(changedText(['size', 'photo', 'adjustments'])).toBe('Cambiaste el tamaño, la foto y los ajustes. El patrón sigue como estaba');
+  });
+});

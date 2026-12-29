@@ -2,9 +2,11 @@ import { beforeEach,describe,expect,it,vi } from 'vitest';
 import { installFakeIndexedDB } from '@/test/fake-indexeddb';
 import { defaultProject,emptyProject } from './defaults';
 import { projectSchema } from './project-schema';
+import { recalculation } from './recalculation';
 import { deleteProject,listProjects,loadProject,openProject,rememberStep,saveProject } from './storage';
 import { projectThumb } from './thumbnail';
 import type { Project } from './types';
+import { keepUnsaved } from './unsaved';
 
 vi.mock('./thumbnail',async(original)=>{
   const real=await original<typeof import('./thumbnail')>();
@@ -167,5 +169,33 @@ describe('project thumbnail',()=>{
     canvas.mockReturnValue(null);
     expect(thumb({...defaultProject(),pattern:{cols:1,rows:1,cells:[-1]}})).toBeUndefined();
     canvas.mockRestore();
+  });
+});
+
+describe('patterns saved before noting their inputs',()=>{
+  let db: ReturnType<typeof installFakeIndexedDB>;
+  beforeEach(()=>{db=installFakeIndexedDB();localStorage.clear();draw.mockReset().mockReturnValue('data:dibujo');});
+  const marked={pattern:{paletteEdited:true,madeWith:expect.any(Object)}};
+
+  it('loadProject y openProject devuelven el proyecto ya adoptado, sin cambiar updated',async()=>{
+    const now=vi.spyOn(Date,'now').mockReturnValue(1000);
+    await saveProject('a',defaultProject(),true);
+    now.mockReturnValue(9000);
+    expect((await loadProject()).project).toMatchObject(marked);
+    expect((await openProject('a')).project).toMatchObject(marked);
+    expect((await listProjects())[0]?.updated).toBe(1000);
+    now.mockRestore();
+  });
+  it('the single project of an earlier version is adopted too',async()=>{
+    db.seed('current',defaultProject());
+    expect((await loadProject()).project).toMatchObject(marked);
+  });
+  it('a change left unsaved still counts as a change',async()=>{
+    const p=defaultProject();
+    await saveProject('a',p,true);
+    keepUnsaved('a',p,{...p,compile:{...p.compile,colors:9}});
+    const opened=(await openProject('a')).project!;
+    expect(recalculation(opened)).toEqual({state:'ask',changed:['colors']});
+    expect((db.read('project:a') as Project).pattern).toMatchObject(marked.pattern);
   });
 });

@@ -2,6 +2,7 @@ import type { CompileResult } from './pipeline';
 import type { PatternShape, Project, Settings } from './types';
 import { rgbToHex } from './color';
 import { physicalDimensions } from './stitches';
+import { inputMarks } from './recalculation';
 
 const sameSize=(p:Project,cols:number,rows:number)=>p.pattern?.cols===cols&&p.pattern.rows===rows;
 
@@ -28,7 +29,7 @@ export function applyCompilation(project: Project, result: CompileResult, cols: 
   });
   const same=sameSize(project,cols,rows);
   const progress=same?project.progress:{...project.progress,position:0,trail:undefined};
-  return {...project,palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings)},progress,lineNotes:same?project.lineNotes:undefined};
+  return {...project,palette,pattern:{cols,rows,cells:result.cells,madeFor:patternShape(project.settings),madeWith:inputMarks(project)},progress,lineNotes:same?project.lineNotes:undefined};
 }
 
 /** Everything a compilation depends on; the yarn estimate is not part of it. */

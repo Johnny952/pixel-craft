@@ -1,8 +1,9 @@
 import type { Project } from "./types";
 import { read, readwrite } from "./db";
 import { emptyProject, uid } from "./defaults";
-import { imageKnitting } from "./knitting";
+import { imageKnitting, projectStarted } from "./knitting";
 import { projectSchema } from "./project-schema";
+import { adoptPattern } from "./recalculation";
 import { createDrawings, projectThumb } from "./thumbnail";
 import { forgetUnsaved, readUnsaved, withUnsaved } from "./unsaved";
 
@@ -40,7 +41,7 @@ const without = (library: Library, id: string): Library => ({
 
 const drawings = createDrawings();
 
-export const projectStarted = (p: Project) => !!p.pattern && p.progress.position > 0;
+export { projectStarted };
 
 /** Compares saved data, whatever the order of the keys. */
 function same(a: unknown, b: unknown): boolean {
@@ -92,7 +93,7 @@ function readProject(store: IDBObjectStore, library: Library, id: string, work: 
     const parsed = projectSchema.safeParse(stored);
     if (parsed.success) {
       work.id = id;
-      work.project = parsed.data;
+      work.project = adoptPattern(parsed.data);
       if (library.active !== id) store.put({ ...library, active: id }, LIBRARY);
       return;
     }
@@ -174,7 +175,8 @@ async function openStored(pick: (store: IDBObjectStore, library: Library, work: 
     }),
   );
   if (work.id && work.project) {
-    work.project = await restoreUnsaved(work.id, work.project);
+    // Adopted again: the changes left to save may carry a pattern from before the marks.
+    work.project = adoptPattern(await restoreUnsaved(work.id, work.project));
     await completeSummary(work.id).catch(() => {}); // the work opens with or without it
   }
   return work;

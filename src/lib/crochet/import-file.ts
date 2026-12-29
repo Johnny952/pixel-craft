@@ -1,6 +1,7 @@
 import { fabricSchema } from "./fabric/schema";
 import type { Fabric } from "./fabric/types";
 import { projectSchema } from "./project-schema";
+import { adoptPattern } from "./recalculation";
 import type { Project } from "./types";
 
 export type Imported = { kind: "project"; project: Project } | { kind: "fabric"; fabric: Fabric };
@@ -11,5 +12,5 @@ export async function readImport(file: File): Promise<Imported> {
   const raw: unknown = JSON.parse(await file.text());
   return (raw as { kind?: unknown } | null)?.kind === "tejido"
     ? { kind: "fabric", fabric: fabricSchema.parse(raw) }
-    : { kind: "project", project: projectSchema.parse(raw) };
+    : { kind: "project", project: adoptPattern(projectSchema.parse(raw)) };
 }

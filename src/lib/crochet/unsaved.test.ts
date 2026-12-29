@@ -1,6 +1,7 @@
 import { afterEach,beforeEach,describe,expect,it,vi } from 'vitest';
 import { installFakeIndexedDB } from '@/test/fake-indexeddb';
 import { defaultProject } from './defaults';
+import { adoptPattern } from './recalculation';
 import type { Project } from './types';
 import { deleteProject,loadProject,openProject,saveProject } from './storage';
 import { keepUnsaved } from './unsaved';
@@ -9,7 +10,8 @@ let db: ReturnType<typeof installFakeIndexedDB>;
 beforeEach(()=>{db=installFakeIndexedDB();localStorage.clear();});
 afterEach(()=>{vi.restoreAllMocks();localStorage.clear();});
 
-const base=():Project=>({...defaultProject(),name:'Manta',workedSeconds:10});
+// Loading adopts the pattern, so what comes back is compared with an adopted one.
+const base=():Project=>adoptPattern({...defaultProject(),name:'Manta',workedSeconds:10});
 const advanced=(p:Project,position:number):Project=>({...p,progress:{...p.progress,position}});
 const position=(p:unknown)=>(p as Project|null|undefined)?.progress.position;
 

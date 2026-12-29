@@ -65,12 +65,19 @@ export interface CompileOptions {
 /** The settings that decide a pattern's shape. */
 export type PatternShape = Pick<Settings, "stitch" | "cols" | "rows" | "gaugeStitches" | "gaugeRows">;
 
+/** The inputs a pattern is calculated from, grouped as the person knows them. */
+export type InputPart = "size" | "stitch" | "colors" | "photo" | "adjustments";
+
 export interface Pattern {
   cols: number;
   rows: number;
   cells: number[]; // palette index, -1 = empty
   edited?: boolean | undefined; // stitches painted by hand since the last compilation
   madeFor?: PatternShape | undefined; // settings it was compiled with; missing in older projects
+  /** A mark of each input at the last calculation. */
+  madeWith?: Record<InputPart, string> | undefined;
+  /** Yarns changed by hand since the last calculation. */
+  paletteEdited?: boolean | undefined;
 }
 
 export type AdvanceMode = "row" | "col" | "stitch";
