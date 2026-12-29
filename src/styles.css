@@ -991,3 +991,184 @@ img.thumb{filter:drop-shadow(0 0 1px var(--foreground)) drop-shadow(0 0 1px var(
     text-align: center;
   }
 }
+
+/* Paso Foto */
+.photo-screen {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+.photo-screen > .work-alert {
+  margin: 4px 8px;
+  max-height: 30%;
+  overflow-y: auto;
+  font-size: 14px;
+}
+.photo-empty {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow-y: auto;
+  padding: 16px;
+  text-align: center;
+}
+.photo-empty button {
+  min-height: 48px;
+  width: min(100%, 320px);
+  font-size: 16px;
+}
+.photo-step {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr) 262px;
+}
+.photo-surface {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.photo-surface canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.photo-handle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+.photo-handle::after {
+  content: "";
+  position: absolute;
+  inset: 13px;
+  border: 3px solid var(--primary);
+  border-radius: 50%;
+  background: var(--card);
+}
+.photo-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding-top: 6px;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+}
+.photo-panel button {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 14px;
+}
+.photo-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.photo-pane > * {
+  flex-shrink: 0;
+}
+.photo-pane p {
+  color: var(--muted-foreground);
+}
+.photo-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.photo-row > button {
+  flex: 1;
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.photo-grid > button {
+  height: auto;
+  white-space: normal;
+}
+.photo-pane li {
+  display: flex;
+  gap: 4px;
+}
+.photo-layer {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  padding: 0 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+.photo-layer[aria-pressed="true"] {
+  background: var(--secondary);
+  font-weight: 600;
+}
+.photo-layer img {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.photo-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.photo-slider-head button {
+  padding: 0 8px;
+  color: var(--primary);
+}
+.photo-track {
+  position: relative;
+  display: flex;
+  height: 44px;
+  align-items: center;
+  margin: 0 4px;
+  touch-action: none;
+  user-select: none;
+}
+.photo-thumb {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--card) 0 9px, var(--primary) 9px 12px, transparent 12px);
+}
+@media (max-height: 499px) {
+  .photo-step {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  }
+  .photo-panel {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+}
+.photo-step.photo-wide {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+.photo-wide .photo-panel {
+  border-top: 0;
+  border-left: 1px solid var(--border);
+}

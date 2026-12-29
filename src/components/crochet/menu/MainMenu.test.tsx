@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within, act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
 import { defaultProject, emptyProject, NEW_PROJECT_NAME } from "@/lib/crochet/defaults";
 import { sampleDoily } from "@/lib/crochet/fabric/edit";
 import { listFabrics, loadFabric, saveFabric } from "@/lib/crochet/fabric/storage";
@@ -13,6 +14,7 @@ let db: ReturnType<typeof installFakeIndexedDB>;
 beforeEach(() => {
   db = installFakeIndexedDB();
   localStorage.clear();
+  stubCanvas();
 });
 afterEach(() => {
   cleanup();
@@ -28,6 +30,11 @@ async function openMenu() {
 const stored = (name = "Mi manta") => ({ ...defaultProject(), name, layers: [] });
 const names = async () => (await listProjects()).map((p) => p.name).sort();
 const press = (name: RegExp | string) => fireEvent.click(screen.getByRole("button", { name }));
+/** La barra del taller dice qué proyecto está abierto. */
+async function openedProject(name: string) {
+  await screen.findByRole("button", { name: "Más" });
+  await within(screen.getByRole("banner")).findByText(name);
+}
 const at = (router: { state: { location: { pathname: string } } }, pathname: string) =>
   waitFor(() => expect(router.state.location.pathname).toBe(pathname));
 async function openSaved() {
@@ -94,7 +101,7 @@ describe("menu", () => {
   const tapAndReturn = async (router: Parameters<typeof at>[0]) => {
     press(/Desde una imagen/);
     await at(router, "/imagen");
-    await screen.findByDisplayValue(NEW_PROJECT_NAME);
+    await openedProject(NEW_PROJECT_NAME);
     press("Volver al menú");
     await screen.findByRole("button", { name: /Mis guardados/ });
   };
@@ -121,7 +128,7 @@ describe("menu", () => {
     await tapAndReturn(router);
     press(/Seguir tejiendo/);
     await at(router, "/imagen");
-    await screen.findByDisplayValue("Gorro");
+    await openedProject("Gorro");
     press("Volver al menú");
     await screen.findByRole("button", { name: /Mis guardados/ });
     await tapAndReturn(router);

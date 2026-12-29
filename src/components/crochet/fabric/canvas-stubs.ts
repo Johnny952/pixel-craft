@@ -17,9 +17,11 @@ export function stubCanvas() {
     "PointerEvent",
     class extends MouseEvent {
       isPrimary: boolean;
+      pointerId: number;
       constructor(type: string, init: PointerEventInit = {}) {
         super(type, init);
         this.isPrimary = init.isPrimary ?? true;
+        this.pointerId = init.pointerId ?? 1;
       }
     },
   );

@@ -26,6 +26,7 @@ let db: ReturnType<typeof installFakeIndexedDB>;
 beforeEach(() => {
   db = installFakeIndexedDB();
   localStorage.clear();
+  stubCanvas();
 });
 afterEach(() => {
   cleanup();
@@ -33,7 +34,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openApp(url = "/imagen") {
+// La barra del proyecto, con el nombre a la vista, está en «medidas».
+async function openApp(url = "/imagen?paso=medidas") {
   const { router, ...view } = renderApp(url);
   await screen.findByText("Mis proyectos");
   await waitFor(() => expect(screen.queryByText("Abriendo tu taller…")).toBeNull());
@@ -42,8 +44,14 @@ async function openApp(url = "/imagen") {
 async function openExample() {
   const view = await openApp();
   fireEvent.click(screen.getByRole("button", { name: "Probar con el ejemplo" }));
-  await screen.findByLabelText("Nombre del proyecto");
+  await screen.findByRole("button", { name: "Más" });
+  await act(() => view.router.navigate({ to: "/imagen", search: { paso: "medidas" } }));
   return view;
+}
+/** En «Foto» el nombre está en la hoja «Más». */
+async function nameInMore() {
+  fireEvent.click(await screen.findByRole("button", { name: "Más" }));
+  return screen.findByLabelText<HTMLInputElement>("Nombre del proyecto");
 }
 const name = () => screen.getByLabelText<HTMLInputElement>("Nombre del proyecto");
 const stored = () => ({ ...defaultProject(), name: "Mi manta", layers: [] });
@@ -57,8 +65,8 @@ describe("project page", () => {
     const file = new File([text], "otro.json");
     if (!file.text) file.text = async () => text;
     const confirm = vi.spyOn(window, "confirm");
-    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
-    await waitFor(() => expect(name().value).toBe("Otro"));
+    fireEvent.change(container.querySelector('input[accept*="json"]')!, { target: { files: [file] } });
+    expect((await nameInMore()).value).toBe("Otro");
     expect(confirm).not.toHaveBeenCalled();
     expect(await names()).toEqual(["Mi manta", "Otro"]);
   });
@@ -68,7 +76,7 @@ describe("project page", () => {
     fireEvent.change(name(), { target: { value: "Manta azul" } });
     fireEvent.click(screen.getByText("Nuevo"));
     fireEvent.click(screen.getByText("Nuevo")); // a double click adds only one
-    await waitFor(() => expect(name().value).toBe(NEW_PROJECT_NAME));
+    expect((await nameInMore()).value).toBe(NEW_PROJECT_NAME);
     expect(await names()).toEqual(["Manta azul", NEW_PROJECT_NAME].sort());
   });
   it("warns before leaving a project that could not be saved", async () => {
@@ -161,8 +169,8 @@ describe("storage alerts while knitting", () => {
     const text = JSON.stringify(patterned());
     const file = new File([text], "muestra.json");
     if (!file.text) file.text = async () => text;
-    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
-    await screen.findByLabelText("Nombre del proyecto");
+    fireEvent.change(container.querySelector('input[accept*="json"]')!, { target: { files: [file] } });
+    await screen.findByRole("button", { name: "Más" });
     await act(() => router.navigate({ to: "/imagen", search: { paso: "tejer" } }));
     await knitting();
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -224,7 +232,7 @@ describe("first visit", () => {
     await openApp("/imagen?paso=tejer");
     expect(choice()).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Probar con el ejemplo" }));
-    expect(await screen.findByText("Lienzo")).toBeTruthy();
+    expect(await screen.findByTestId("photo-surface")).toBeTruthy();
   });
   it("keeps the chosen example for the next visit", async () => {
     await openExample();
@@ -237,8 +245,8 @@ describe("first visit", () => {
   it("starts an own project with the chosen photos", async () => {
     await openApp("/imagen?paso=colores");
     pick([photo("gato.png"), photo("perro.png")]);
-    expect(await screen.findByText("Lienzo")).toBeTruthy();
-    expect(name().value).toBe(NEW_PROJECT_NAME);
+    expect(await screen.findByTestId("photo-surface")).toBeTruthy();
+    expect((await nameInMore()).value).toBe(NEW_PROJECT_NAME);
     await waitFor(async () => expect(await layers()).toEqual(["gato.png", "perro.png"]), {
       timeout: 2000,
     });
@@ -248,7 +256,7 @@ describe("first visit", () => {
     fireEvent.drop(screen.getByText(/arrástrala aquí/), {
       dataTransfer: { files: [photo("gato.png")] },
     });
-    await waitFor(() => expect(name().value).toBe(NEW_PROJECT_NAME));
+    expect((await nameInMore()).value).toBe(NEW_PROJECT_NAME);
   });
   it("keeps asking when the photo cannot be read", async () => {
     const error = vi.spyOn(toast, "error").mockReturnValue(1);
@@ -271,7 +279,7 @@ describe("first visit", () => {
   it("can start from an empty project instead", async () => {
     await openApp();
     fireEvent.click(screen.getByText("Nuevo"));
-    await waitFor(() => expect(name().value).toBe(NEW_PROJECT_NAME));
+    expect((await nameInMore()).value).toBe(NEW_PROJECT_NAME);
     expect(choice()).toBeNull();
   });
 });

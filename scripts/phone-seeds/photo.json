@@ -1,0 +1,59 @@
+{
+ "version": 1,
+ "name": "Foto de medida",
+ "settings": {
+  "cols": 40,
+  "rows": 40,
+  "stitch": "sc",
+  "gaugeStitches": 20,
+  "gaugeRows": 20,
+  "reading": "zigzag",
+  "start": "bl"
+ },
+ "layers": [
+  {
+   "id": "flor",
+   "name": "flor.png",
+   "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAAC0CAIAAAAl/ja/AAACvElEQVR42u3dsU0DQRiE0S2HSijCMeVQExE90IETZ1RAghwZyRJ3t7czT/oq+OeF9t64Xb+kmIYTCGgJaAloCWgBLQEtAS0BLQEtoCWgJaAloCWgBbQEtAS0BLQEtICWgJaAloCWgBbQEtAS0BLQEtACWgJaAloCWgJaQOuPPl/f/pMDAr08YriBTnZMNtCZjskGOpYy1kAHUsYa6EDKWAMdSBlroAMpYw10pmamgU7TzDTQUZSxBjpTM9ODZqaBpplpoGlmGmiamQaa5l7Tg2amgaaZaaBpZhpooIEGmuZe04NmpoGmmWmggQYaaJqZBhpooGlmGmiggQaaZqaBBhroWtCYNpsGGmigaWYa6CrQ3x8vzwQ00GcH/STlU7EGmuZtKJ+HNdBAb6l5ummggd6S8nTWQNO8i2amgZ4GeifNs0wDDTTQQKeA3lXzFNNA08w00EADDfSpQB+m+XjTQAMNNNArgz5Y88GmgQYaaKCBBhpooIEGGmiggQYaaKCBBhpooIEGGmiggQYaaKCBBhpooIEGGmi/tgMaaKCBBto/VoAGGmigmaYZaO9yAA000EAD7W07oJmmGej1QHsfGuhA0F7wBzrQtG+sAJ0G2lewgA4E7TuFQDNNM9BAAx0PmulazUADDTTTNAMNNNBAM00z0EADzTTNQAMNNNBM0ww00zQDzXSjZqCBBpppmoFmmmagmaYZaKaLNZeC7jFduGwp6AbTnbP2gs42XbtpNehU082DtoPOM12+JtA5rI0IdI5p8/2CvrxfdG9RzYa7B/TarI0FdAhrAwEdwtooQIewNgTQIawdH+gE2U4NdIJshwV6edwOCLQEtICWgJaAloCWgBbQEtAS0BLQEtACWgJaAloCWkBLQEtAS0BLQAtoCWgJaAloCWgBLQEtAS0BLQEtoCWgJaAloKVH/QC4DyBkl91URQAAAABJRU5ErkJggg==",
+   "naturalW": 240,
+   "naturalH": 180,
+   "x": 200,
+   "y": 200,
+   "scale": 1.4,
+   "rotation": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "crop": {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 1
+   },
+   "visible": true
+  }
+ ],
+ "compile": {
+  "brightness": 0,
+  "contrast": 0,
+  "saturation": 0,
+  "sharpen": 0,
+  "smoothing": 0,
+  "posterize": 0,
+  "resample": "area",
+  "colors": 2,
+  "quantizer": "kmeans",
+  "autoPalette": true,
+  "dither": "none",
+  "ditherStrength": 50,
+  "background": "#ffffff"
+ },
+ "palette": [],
+ "pattern": null,
+ "progress": {
+  "mode": "row",
+  "step": 1,
+  "position": 0
+ },
+ "id": "phone-photo"
+}

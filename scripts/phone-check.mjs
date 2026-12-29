@@ -137,6 +137,26 @@ const openSaved = (count) => `(async () => {
  *
  * @type {{ name: string, path: string, seedAt?: string, seed?: string | string[], times?: number, act?: string, pending?: boolean }[]}
  */
+const framing = { path: "/imagen?paso=foto", seedAt: "/imagen", seed: "photo.json" };
+// Sent as source: fails if the seed named `name` is not the one open. Without `tab`, the
+// photo step has no photo to show; with it, opens that tab over the photo.
+const onPhoto = (name, tab) => `(async () => {
+  if (!document.body.textContent.includes(${JSON.stringify(name)}))
+    throw new Error("No se cargó «" + ${JSON.stringify(name)} + "»");
+  const tab = ${JSON.stringify(tab ?? null)};
+  if (!tab) {
+    if (![...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Elegir foto"))
+      throw new Error("No se ve la pantalla sin foto");
+    return;
+  }
+  if (!document.querySelector('[data-testid="photo-surface"] canvas'))
+    throw new Error("No se ve la foto");
+  [...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent.trim() === tab).click();
+  await new Promise((done) => setTimeout(done, 300));
+  if (document.querySelector('[role="tab"][aria-selected="true"]')?.textContent.trim() !== tab)
+    throw new Error("No se abrió la pestaña «" + tab + "»");
+})()`;
+
 export const STEPS = [
   {
     name: "menu",
@@ -156,6 +176,16 @@ export const STEPS = [
   },
   { name: "home", path: "/imagen", pending: true },
   { name: "image-compile", path: "/imagen?paso=colores", pending: true },
+  {
+    name: "photo-empty",
+    path: "/imagen?paso=foto",
+    seedAt: "/imagen",
+    seed: "knit-image.json",
+    act: onPhoto("Muestra de medida"),
+  },
+  { name: "photo-framing", ...framing, act: onPhoto("Foto de medida", "Encuadre") },
+  { name: "photo-layers", ...framing, act: onPhoto("Foto de medida", "Capas") },
+  { name: "photo-fine", ...framing, act: onPhoto("Foto de medida", "Ajuste fino") },
   { name: "image-knit", ...image, act: act("Muestra de medida") },
   {
     name: "fabric-start",

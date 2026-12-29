@@ -7,6 +7,8 @@ import {
 } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
+import { defaultProject } from "@/lib/crochet/defaults";
+import { saveProject } from "@/lib/crochet/storage";
 import { sampleDoily } from "@/lib/crochet/fabric/edit";
 import * as storage from "@/lib/crochet/fabric/storage";
 import { Route as ImageRoute } from "@/routes/imagen";
@@ -66,27 +68,32 @@ function scrollDown(container: HTMLElement) {
 }
 
 describe("desplazamiento al cambiar de paso o de trabajo en /imagen", () => {
+  // La pantalla que se desplaza es la de «medidas»; «Foto» ocupa lo que hay.
   async function example() {
-    const view = await open("/imagen");
+    const view = await open("/imagen?paso=medidas");
     await screen.findByText("Mis proyectos");
     click(/Probar con el ejemplo/);
-    await screen.findByLabelText("Nombre del proyecto");
+    await screen.findByRole("button", { name: "Más" });
+    step(/Tamaño/);
+    await screen.findByText("Mis proyectos");
     return view;
   }
 
   it("vuelve arriba al cambiar de paso", async () => {
     const { container } = await example();
     scrollDown(container);
-    step(/Compilar/);
+    step(/Colores/);
     await waitFor(() => expect(box(container).scrollTop).toBe(0));
   });
 
-  it("vuelve arriba al crear otro proyecto sin cambiar de paso", async () => {
-    const { container } = await open("/imagen");
+  it("vuelve arriba al abrir otro proyecto sin cambiar de paso", async () => {
+    await saveProject("a", { ...defaultProject(), name: "Mi manta", layers: [] });
+    await saveProject("b", { ...defaultProject(), name: "Gorro", layers: [] });
+    const { container } = await open("/imagen?paso=medidas");
     await screen.findByText("Mis proyectos");
     scrollDown(container);
-    click(/Probar con el ejemplo/);
-    await screen.findByLabelText("Nombre del proyecto");
+    click("Mis proyectos");
+    fireEvent.click(await screen.findByRole("button", { name: /^Abrir / }));
     await waitFor(() => expect(box(container).scrollTop).toBe(0));
   });
 

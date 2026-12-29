@@ -526,7 +526,11 @@ describe("the colours of the marks", () => {
 
 describe("the way to the patterns", () => {
   const grid = (name = "Mi manta") => ({ ...defaultProject(), name, layers: [] });
-  const projectName = () => screen.findByRole("textbox", { name: "Nombre del proyecto" });
+  // Lo importado abre en «Foto», donde el nombre está en la hoja «Más».
+  const projectName = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Más" }));
+    return screen.findByRole("textbox", { name: "Nombre del proyecto" });
+  };
   const projects = async () => (await listProjects()).map((p) => p.name).sort();
   const fabrics = async () => (await storage.listFabrics()).map((f) => f.name).sort();
 
@@ -595,8 +599,9 @@ describe("the way to the patterns", () => {
     const file = grid();
     file.compile = { ...file.compile, autoPalette: true };
     await importWork(JSON.stringify(file));
-    expect(await projectName()).toHaveValue("Mi manta");
+    await screen.findByRole("button", { name: "Más" });
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await projectName()).toHaveValue("Mi manta");
     expect(router.state.location.pathname).toBe("/imagen");
     expect(router.state.location.search).toEqual({ paso: "foto" });
     expect(await fabrics()).toEqual(["Mantel azul"]);
