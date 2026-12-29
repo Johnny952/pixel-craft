@@ -233,7 +233,7 @@ export function PhotoStep({
       ...p,
       layers: p.layers.map((l) => (l.id === id ? { ...l, ...next } : l)),
     }));
-  /** Mover, escalar o girar no puede dejar la foto fuera de la rejilla. */
+  /** Mover, escalar, girar o recortar no puede dejar la foto fuera de la rejilla. */
   const place = (id: string, next: Partial<Layer>) =>
     update((p) => ({
       ...p,
@@ -281,7 +281,7 @@ export function PhotoStep({
         g.dx += dx / view.zoom;
         g.dy += dy / view.zoom;
         const next = cropEdge(g.start, g.edge, g.dx, g.dy);
-        change(g.start.id, { crop: next.crop, x: next.x, y: next.y });
+        place(g.start.id, { crop: next.crop, x: next.x, y: next.y });
       } else if (g.kind === "move") {
         g.x += dx / view.zoom;
         g.y += dy / view.zoom;
@@ -627,7 +627,7 @@ export function PhotoStep({
                   max={95}
                   suffix="%"
                   onChange={(v) =>
-                    patch({
+                    transform({
                       crop: {
                         ...current.crop,
                         x: v / 100,
@@ -635,7 +635,7 @@ export function PhotoStep({
                       },
                     })
                   }
-                  onReset={() => patch({ crop: { ...current.crop, x: 0 } })}
+                  onReset={() => transform({ crop: { ...current.crop, x: 0 } })}
                 />
                 <Slider
                   label="Arriba"
@@ -644,7 +644,7 @@ export function PhotoStep({
                   max={95}
                   suffix="%"
                   onChange={(v) =>
-                    patch({
+                    transform({
                       crop: {
                         ...current.crop,
                         y: v / 100,
@@ -652,7 +652,7 @@ export function PhotoStep({
                       },
                     })
                   }
-                  onReset={() => patch({ crop: { ...current.crop, y: 0 } })}
+                  onReset={() => transform({ crop: { ...current.crop, y: 0 } })}
                 />
                 <Slider
                   label="Ancho"
@@ -660,8 +660,8 @@ export function PhotoStep({
                   min={5}
                   max={Math.round((1 - current.crop.x) * 100)}
                   suffix="%"
-                  onChange={(v) => patch({ crop: { ...current.crop, w: v / 100 } })}
-                  onReset={() => patch({ crop: { ...current.crop, w: 1 - current.crop.x } })}
+                  onChange={(v) => transform({ crop: { ...current.crop, w: v / 100 } })}
+                  onReset={() => transform({ crop: { ...current.crop, w: 1 - current.crop.x } })}
                 />
                 <Slider
                   label="Alto"
@@ -669,8 +669,8 @@ export function PhotoStep({
                   min={5}
                   max={Math.round((1 - current.crop.y) * 100)}
                   suffix="%"
-                  onChange={(v) => patch({ crop: { ...current.crop, h: v / 100 } })}
-                  onReset={() => patch({ crop: { ...current.crop, h: 1 - current.crop.y } })}
+                  onChange={(v) => transform({ crop: { ...current.crop, h: v / 100 } })}
+                  onReset={() => transform({ crop: { ...current.crop, h: 1 - current.crop.y } })}
                 />
               </>
             )}

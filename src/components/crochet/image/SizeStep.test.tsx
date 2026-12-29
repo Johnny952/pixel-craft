@@ -319,4 +319,57 @@ describe("SizeStep: las capas al cambiar la cuadrícula", () => {
     fireEvent.blur(input);
     expect(current.layers).toEqual(expected(from, { cols: 120 }));
   });
+
+  const custom = (gaugeStitches = 18): Project => {
+    const from = initial();
+    const settings = { ...from.settings, stitch: "custom" as const, gaugeStitches };
+    const world = worldSize(settings);
+    return { ...from, settings, layers: [{ ...from.layers[0]!, y: world.height - 20 }] };
+  };
+  /** Las capas de `from`, acomodadas a la cuadrícula de los ajustes que quedaron puestos. */
+  const reshaped = (from: Project) => {
+    const world = worldSize(current.settings);
+    expect(world.height).toBeLessThan(worldSize(from.settings).height);
+    return from.layers.map((l) => keepLayerInside(l, world));
+  };
+
+  it("cambiar la puntada deja cada capa dentro del alto nuevo", () => {
+    const from = initial();
+    render(<Harness initial={from} />);
+    chooseStitch("c2c");
+    expect(current.layers).toEqual(reshaped(from));
+  });
+
+  it("restablecer la puntada también las acomoda", () => {
+    const tall = initial();
+    const settings = { ...tall.settings, stitch: "dc" as const };
+    const y = worldSize(settings).height - 20;
+    const from = { ...tall, settings, layers: [{ ...tall.layers[0]!, y }] };
+    render(<Harness initial={from} />);
+    tab("Puntada");
+    fireEvent.click(screen.getByRole("button", { name: "Restablecer tipo de puntada" }));
+    expect(current.layers).toEqual(reshaped(from));
+  });
+
+  it.each([
+    ["Puntos en 10 cm", ["", "1", "15"]],
+    ["Filas en 10 cm", ["", "4", "40"]],
+  ])("muestra, %s: acomoda desde como estaban antes de teclear", (label, keys) => {
+    const from = custom();
+    render(<Harness initial={from} />);
+    tab("Puntada");
+    const input = screen.getByLabelText(label);
+    fireEvent.focus(input);
+    for (const value of keys) fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+    expect(current.layers).toEqual(reshaped(from));
+  });
+
+  it("restablecer la muestra también las acomoda", () => {
+    const from = custom(30);
+    render(<Harness initial={from} />);
+    tab("Puntada");
+    fireEvent.click(screen.getByRole("button", { name: "Restablecer muestra" }));
+    expect(current.layers).toEqual(reshaped(from));
+  });
 });

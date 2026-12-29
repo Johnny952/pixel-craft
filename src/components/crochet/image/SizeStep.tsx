@@ -47,15 +47,20 @@ export function SizeStep({
     change((s) => ({ ...s, [key]: value }));
   // Al teclear «120» pasan «1» y «12»: las capas se acomodan desde como estaban al entrar al campo.
   const typing = useRef<Layer[] | null>(null);
-  const resize = (side: "cols" | "rows", value: number) => {
+  /** Lo que cambia el tamaño de la cuadrícula no puede dejar ninguna capa fuera. */
+  const reshape = (next: (p: Project) => Settings) => {
     const from = typing.current;
     update((p) => {
-      const next = { ...p.settings, [side]: value };
-      const world = worldSize(next);
+      const settings = next(p);
+      const world = worldSize(settings);
       const placed = (from ?? p.layers).map((l) => keepLayerInside(l, world));
-      return { ...p, settings: next, layers: placed };
+      return { ...p, settings, layers: placed };
     });
   };
+  const resize = (side: "cols" | "rows", value: number) =>
+    reshape((p) => ({ ...p.settings, [side]: value }));
+  const gauge = (value: Partial<Pick<Settings, "gaugeStitches" | "gaugeRows">>) =>
+    reshape((p) => ({ ...p.settings, ...value }));
   const whileTyping = {
     onFocus: () => void (typing.current = layers),
     onBlur: () => void (typing.current = null),
@@ -117,12 +122,12 @@ export function SizeStep({
     <>
       <Resettable
         reset="Restablecer tipo de puntada"
-        onReset={() => update((p) => ({ ...p, settings: withStitch(p, initial.stitch) }))}
+        onReset={() => reshape((p) => withStitch(p, initial.stitch))}
       >
         <Field label="Tipo de puntada">
           <NativeSelect<StitchId>
             value={settings.stitch}
-            onChange={(v) => update((p) => ({ ...p, settings: withStitch(p, v) }))}
+            onChange={(v) => reshape((p) => withStitch(p, v))}
             options={STITCHES.map((s) => ({ value: s.id, label: s.label }))}
           />
         </Field>
@@ -132,26 +137,22 @@ export function SizeStep({
         <Resettable
           reset="Restablecer muestra"
           onReset={() =>
-            change((s) => ({
-              ...s,
-              gaugeStitches: initial.gaugeStitches,
-              gaugeRows: initial.gaugeRows,
-            }))
+            gauge({ gaugeStitches: initial.gaugeStitches, gaugeRows: initial.gaugeRows })
           }
         >
-          <div className="photo-grid">
+          <div className="photo-grid" {...whileTyping}>
             <Field label="Puntos en 10 cm">
               <NumberField
                 value={settings.gaugeStitches}
                 max={100}
-                onChange={(v) => set("gaugeStitches", v)}
+                onChange={(v) => gauge({ gaugeStitches: v })}
               />
             </Field>
             <Field label="Filas en 10 cm">
               <NumberField
                 value={settings.gaugeRows}
                 max={100}
-                onChange={(v) => set("gaugeRows", v)}
+                onChange={(v) => gauge({ gaugeRows: v })}
               />
             </Field>
           </div>

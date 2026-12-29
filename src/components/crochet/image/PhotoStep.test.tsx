@@ -407,6 +407,39 @@ describe("PhotoStep keeps images on the grid", () => {
     expect(place()).toEqual({ x: -40, y: -30, scale: 1 });
   });
 
+  const cropped = () => ({ ...outside(), crop: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } });
+  it.each(
+    ["Izquierda", "Arriba", "Ancho", "Alto"].flatMap((name) => [
+      [`mover «${name}»`, () => nudge(name)],
+      [`restablecer «${name}»`, () => press(`Restablecer ${name.toLowerCase()}`)],
+    ]) as [string, () => void][],
+  )("recorte: %s acomoda la capa", (_, act) => {
+    open([cropped()]);
+    tab("Ajuste fino");
+    act();
+    expect(first().crop).not.toEqual(cropped().crop);
+    whole();
+  });
+
+  it("recortar con el dedo también la acomoda", () => {
+    open([outside()]);
+    drag(button("Borde izquierdo del recorte"), 30, 0);
+    expect(first().crop.x).toBeGreaterThan(0);
+    whole();
+  });
+
+  it("cancelar el recorte la devuelve exactamente como estaba", () => {
+    open([outside()]);
+    const before = first();
+    const edge = button("Borde izquierdo del recorte");
+    fireEvent.pointerDown(edge, { pointerId: 1, clientX: 200, clientY: 200, isPrimary: true });
+    fireEvent.pointerMove(edge, { pointerId: 1, clientX: 230, clientY: 200, isPrimary: true });
+    expect(first().crop).not.toEqual(before.crop);
+    const surface = screen.getByTestId("photo-surface");
+    fireEvent.pointerDown(surface, { pointerId: 2, clientX: 300, clientY: 260, isPrimary: false });
+    expect(first()).toEqual(before);
+  });
+
   it("moverla sí la acomoda", () => {
     // Asoma por el centro de la vista, que es donde cae el dedo.
     const x = world.width * 0.9;
