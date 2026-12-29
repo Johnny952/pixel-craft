@@ -7,7 +7,7 @@ import type { AutoCompile } from "./useAutoCompile";
  * container must be positioned; the rest takes its own place.
  */
 export function UpdateNotice({ compile }: { compile: AutoCompile }) {
-  const { state, changed, loss, run } = compile;
+  const { state, changed, loss, hasPattern, run } = compile;
   if (state === "idle") return null;
   if (state === "working")
     return (
@@ -21,18 +21,20 @@ export function UpdateNotice({ compile }: { compile: AutoCompile }) {
   const update = () => {
     if (!loss || window.confirm(`${loss}\n\n¿Actualizar de todos modos?`)) run();
   };
+  // Only a failure is an alarm: asking whether to update is just news.
+  const failed = state === "error";
   return (
     <div
-      role="alert"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive bg-card px-3 py-2 text-sm text-foreground"
+      role={failed ? "alert" : "status"}
+      className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-foreground ${failed ? "border-destructive" : "border-border"}`}
     >
       <p>
-        {state === "error"
-          ? "No se pudo calcular el patrón. Se conservó lo que tenías."
+        {failed
+          ? `No se pudo calcular el patrón.${hasPattern ? " Se conservó lo que tenías." : ""}`
           : changedText(changed)}
       </p>
       <Button variant="outline" className="min-h-11 min-w-11" onClick={update}>
-        {state === "error" ? "Reintentar" : "Actualizar"}
+        {failed ? "Reintentar" : "Actualizar"}
       </Button>
     </div>
   );

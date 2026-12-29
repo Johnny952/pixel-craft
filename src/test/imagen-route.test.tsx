@@ -76,7 +76,7 @@ describe("/imagen", () => {
     project.pattern = { ...project.pattern!, edited: true };
     project.compile = { ...project.compile, colors: 9 };
     await openAt("colores", project);
-    expect((await screen.findByRole("alert")).textContent).toContain("número de colores");
+    expect((await screen.findByRole("status")).textContent).toContain("número de colores");
     goTo(/Tejer/);
     await waitFor(() => expect(screen.queryByRole("region", { name: "Cantidad" })).toBeNull());
     expect(screen.getByRole("button", { name: "Actualizar" })).toBeTruthy();
@@ -113,6 +113,7 @@ describe("/imagen", () => {
     goTo(/Tejer/);
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Paleta de hilos" })).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Actualizar" })).toBeNull();
     expect(posted()).toHaveLength(0);
   });
 });

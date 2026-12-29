@@ -53,6 +53,7 @@ export function MainMenu() {
   useTheme();
   const navigate = useNavigate();
   const [saved, setSaved] = useState<Saved | null>(null);
+  const [noExample, setNoExample] = useState(false);
   const offline = useOfflineReady();
   const busy = useRef(false);
   const refresh = useCallback(() => void read().then(setSaved), []);
@@ -88,10 +89,10 @@ export function MainMenu() {
 
   const example = () =>
     void once(async () => {
-      if (!saved?.blocked) {
-        await saveProject(uid(), defaultProject(), true);
-        keepPaletteChoice();
-      }
+      // La foto del ejemplo llega guardada: sin almacenamiento se abriría vacía.
+      if (saved?.blocked) return setNoExample(true);
+      await saveProject(uid(), defaultProject(), true);
+      keepPaletteChoice();
       await navigate({ to: "/imagen", search: { paso: "foto" } });
     }, "No se pudo guardar el ejemplo. Inténtalo de nuevo.");
 
@@ -110,10 +111,15 @@ export function MainMenu() {
         <div className="menu-alerts">
           {saved.blocked && (
             <div className="menu-alert" role="alert">
-              <strong>Tus cambios no se están guardando.</strong>
+              {/* La negativa del ejemplo ocupa este mismo aviso: con dos no cabe en 360×560. */}
+              <strong>
+                {noExample
+                  ? "Tu navegador no deja guardar, así que el ejemplo no se puede abrir."
+                  : "Tus cambios no se están guardando."}
+              </strong>
               <span>
-                No pudimos abrir el almacenamiento de este navegador. Recarga la página para volver
-                a intentarlo.
+                {!noExample && "No pudimos abrir el almacenamiento de este navegador. "}
+                Recarga la página para volver a intentarlo.
               </span>
             </div>
           )}

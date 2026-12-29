@@ -1,6 +1,7 @@
 import { announceOffline } from "@/lib/offline/ready";
 import { cleanup, fireEvent, screen, waitFor, within, act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import { stubCanvas } from "@/components/crochet/fabric/canvas-stubs";
 import { defaultProject, emptyProject, NEW_PROJECT_NAME } from "@/lib/crochet/defaults";
 import { sampleDoily } from "@/lib/crochet/fabric/edit";
@@ -214,8 +215,9 @@ describe("menu", () => {
     const { router } = await openMenu();
     const sheet = await openSaved();
     const input = sheet.getByLabelText("Importar archivo");
+    const error = vi.spyOn(toast, "error");
     fireEvent.change(input, { target: { files: [jsonFile("{}")] } });
-    await act(async () => {});
+    await waitFor(() => expect(error).toHaveBeenCalledWith("El archivo no es un trabajo válido."));
     expect(await listProjects()).toEqual([]);
     fireEvent.change(input, {
       target: { files: [jsonFile({ ...sampleDoily(), name: "Importado" })] },
@@ -249,5 +251,16 @@ describe("menu", () => {
     expect(await screen.findByText("Tus cambios no se están guardando.")).toBeTruthy();
     press(/Desde una imagen/);
     await at(router, "/imagen");
+  });
+
+  it("con el almacenamiento bloqueado, el ejemplo se queda en el menú y lo dice", async () => {
+    db.fail.open = true;
+    const { router } = await openMenu();
+    const refusal = "Tu navegador no deja guardar, así que el ejemplo no se puede abrir.";
+    expect(screen.queryByText(refusal)).toBeNull();
+    press(/Probar con el ejemplo/);
+    expect((await screen.findByText(refusal)).closest('[role="alert"]')).toBeTruthy();
+    await act(async () => {});
+    expect(router.state.location.pathname).toBe("/");
   });
 });

@@ -17,11 +17,12 @@ export function Sheet({
   const phone = usePhone();
   return (
     <ui.Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      {/* El botón de cerrar de ui/sheet mide 16 px y habla inglés: se oculta. */}
+      {/* El botón de cerrar de ui/sheet mide 16 px: aquí va uno propio. */}
       <ui.SheetContent
         side={phone ? "bottom" : "right"}
         aria-describedby={undefined}
-        className={`flex flex-col gap-3 p-4 [&>button]:hidden ${phone ? "max-h-[85dvh] pb-[max(1rem,env(safe-area-inset-bottom))]" : ""}`}
+        hideClose
+        className={`flex flex-col gap-3 p-4 ${phone ? "max-h-[85dvh] pb-[max(1rem,env(safe-area-inset-bottom))]" : ""}`}
       >
         <div className="flex items-center justify-between gap-3">
           <ui.SheetTitle>{title}</ui.SheetTitle>

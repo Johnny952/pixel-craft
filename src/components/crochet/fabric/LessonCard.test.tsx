@@ -116,7 +116,7 @@ describe("the card from the stitch picker", () => {
     const open = screen.getByRole("button", { name: "Ficha de alto" });
     open.focus();
     fireEvent.click(open);
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
     await vi.waitFor(() => expect(open).toHaveFocus());
   });
 

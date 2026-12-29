@@ -260,7 +260,7 @@ describe("⋯", () => {
     fireEvent.click(sheet.getByRole("button", { name: "Ayuda" }));
     const help = await screen.findByRole("dialog", { name: "Cómo diseñar un tejido" });
     expect(help).toHaveClass("help-dialog");
-    fireEvent.click(within(help).getByRole("button", { name: "Close" }));
+    fireEvent.click(within(help).getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -326,7 +326,7 @@ describe("files", () => {
     await open("/tejidos?paso=vueltas");
     await roundTitle();
     await importWork(text);
-    await waitFor(() => expect(error).toHaveBeenCalledWith("El archivo no es un tejido válido."));
+    await waitFor(() => expect(error).toHaveBeenCalledWith("El archivo no es un trabajo válido."));
     expect((await storage.listFabrics()).map((f) => f.name)).toEqual(["Mantel"]);
   });
 });

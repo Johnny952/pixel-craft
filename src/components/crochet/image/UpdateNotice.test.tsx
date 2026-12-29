@@ -12,6 +12,7 @@ const compile = (patch: Partial<AutoCompile>): AutoCompile => ({
   state: "idle",
   changed: [],
   loss: null,
+  hasPattern: true,
   run: vi.fn(),
   ...patch,
 });
@@ -34,7 +35,9 @@ describe("UpdateNotice", () => {
       loss: "Se perderán los puntos que cambiaste a mano.",
     });
     render(<UpdateNotice compile={value} />);
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status")).not.toHaveClass("border-destructive");
+    expect(screen.getByRole("status")).toHaveTextContent(
       "Cambiaste el número de colores. El patrón sigue como estaba",
     );
     fireEvent.click(screen.getByRole("button", { name: "Actualizar" }));
@@ -57,7 +60,17 @@ describe("UpdateNotice", () => {
   it("tras un fallo ofrece Reintentar", () => {
     const value = compile({ state: "error" });
     render(<UpdateNotice compile={value} />);
+    expect(screen.getByRole("alert")).toHaveClass("border-destructive");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "No se pudo calcular el patrón. Se conservó lo que tenías.",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(value.run).toHaveBeenCalledTimes(1);
+  });
+  it("si falla sin patrón previo, no dice que conservó nada", () => {
+    render(<UpdateNotice compile={compile({ state: "error", hasPattern: false })} />);
+    expect(screen.getByRole("alert").querySelector("p")?.textContent).toBe(
+      "No se pudo calcular el patrón.",
+    );
   });
 });

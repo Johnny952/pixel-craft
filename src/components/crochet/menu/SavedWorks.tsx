@@ -35,7 +35,7 @@ export function SavedWorks({
       try {
         found = await readImport(file);
       } catch {
-        toast.error("El archivo no es un tejido válido.");
+        toast.error("El archivo no es un trabajo válido.");
         return;
       }
       const link = await storeImport(found);

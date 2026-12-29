@@ -23,6 +23,8 @@ export interface AutoCompile {
   changed: InputPart[];
   /** What updating would lose, or null. */
   loss: string | null;
+  /** There is a pattern already, which a failure leaves in place. */
+  hasPattern: boolean;
   /** Calculates now: the answer to "Actualizar" and "Reintentar". */
   run(): void;
 }
@@ -197,6 +199,7 @@ export function useAutoCompile({
     state: busy ? "working" : failed === key ? "error" : state === "ask" ? "ask" : "idle",
     changed,
     loss: lossOf(project),
+    hasPattern: !!project.pattern,
     run: () => void run(),
   };
 }
